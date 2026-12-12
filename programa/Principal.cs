@@ -374,6 +374,17 @@ namespace MiguelAngelusPress
                     ocupado = true;
                     try { return await Nuvem.MudarParaDrive(Andamento); } finally { ocupado = false; }
 
+                // ---------------------------------------------------------------- atualização (versões novas no GitHub)
+                case "atualizacao": return await Atualizacao.Verificar();
+                case "atualizar":
+                    {
+                        var url = S(m, "url");
+                        var arq = await Atualizacao.BaixarEConferir(url, (feito, total) => { if (total > 0) Andamento($"baixando a versão nova… {feito * 100 / total}%"); });
+                        Atualizacao.Instalar(arq);
+                        BeginInvoke(new Action(Close));
+                        return true;
+                    }
+
                 case "copiar": Clipboard.SetText(S(m, "texto")); return null;
                 case "link": Abrir(S(m, "url")); return null;
             }

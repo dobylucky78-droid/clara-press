@@ -457,4 +457,22 @@ window.addEventListener('beforeunload', ev => { if (sujo) { ev.preventDefault();
 const splashDesde = Date.now();
 const tirarSplash = () => setTimeout(() => { const s = $('#splash'); if (!s || s.classList.contains('saindo')) return; s.classList.add('saindo'); setTimeout(() => s.remove(), 400); }, Math.max(0, 2500 - (Date.now() - splashDesde)));
 setTimeout(tirarSplash, 30000);   // garantia
-comecar().catch(e => aviso(e.message, true)).finally(() => { if ($('#splashVersao') && EST) $('#splashVersao').textContent = 'Versão ' + EST.versao; tirarSplash(); });
+comecar().catch(e => aviso(e.message, true)).finally(() => { if ($('#splashVersao') && EST) $('#splashVersao').textContent = 'Versão ' + EST.versao; tirarSplash(); setTimeout(procurarVersaoNova, 4000); });
+
+// ------------------------------------------------------------ versão nova (GitHub)
+let ATUALIZACAO = null;
+async function procurarVersaoNova() {
+  try {
+    const a = await pedir('atualizacao');
+    if (!a || !a.nova || !a.url) return;
+    ATUALIZACAO = a;
+    $('#faixaAtualizarTexto').textContent = `Saiu a Clara Press ${a.nova} (você está na ${a.atual}).`;
+    $('#faixaAtualizar').hidden = false;
+  } catch (e) { /* sem internet: tenta na próxima vez que abrir */ }
+}
+$('#btnAtualizarDepois').addEventListener('click', () => { $('#faixaAtualizar').hidden = true; });
+$('#btnAtualizar').addEventListener('click', async () => {
+  if (!ATUALIZACAO) return;
+  try { await trabalhar('Baixando a versão nova…', () => pedir('atualizar', { url: ATUALIZACAO.url })); }
+  catch (e) { aviso('Não deu para atualizar: ' + e.message, true); }
+});

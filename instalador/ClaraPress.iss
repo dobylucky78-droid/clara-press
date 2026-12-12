@@ -4,7 +4,7 @@
 ; - O arquivo do site (.clarapress) abre com dois cliques no Clara Press.
 
 #define Nome "Clara Press"
-#define Versao "1.0.0"
+#define Versao "1.0.1"
 #define Editor "Paróquia São José Operário — PASCOM"
 #define Exe "ClaraPress.exe"
 
@@ -65,6 +65,8 @@ Name: "{autodesktop}\{#Nome}"; Filename: "{app}\{#Exe}"; Tasks: atalho
 
 [Run]
 Filename: "{app}\{#Exe}"; Description: "Abrir o {#Nome} agora"; Flags: nowait postinstall skipifsilent
+; atualização automática (instalação silenciosa): reabre o programa
+Filename: "{app}\{#Exe}"; Flags: nowait postinstall skipifnotsilent
 
 [Messages]
 pt.WelcomeLabel2=Este assistente vai instalar o [name/ver] neste computador.%n%nCom ele a equipe escreve, revisa e publica o site da paróquia — o Livro Tombo digital —, com fotos, animações e vídeos.%n%nSe você recebeu um arquivo do site (.clarapress), depois de instalar é só abrir o arquivo com dois cliques e digitar o código que o administrador passou.
