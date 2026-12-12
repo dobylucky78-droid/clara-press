@@ -1,0 +1,460 @@
+// Clara Press — tela. Conversa com o programa por mensagens: pedir(tipo, dados) → Promise.
+'use strict';
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+let seq = 0;
+const esperando = new Map();
+let EST = null;          // estado (logado, papel…)
+let LISTA = [];          // registros
+let SECOES = [];
+let ATUAL = null;        // registro aberto no editor
+let sujo = false;
+
+function pedir(tipo, dados = {}) {
+  return new Promise((ok, erro) => {
+    const id = ++seq;
+    esperando.set(id, { ok, erro });
+    // "pid" = número do pedido (não "id": vários pedidos levam o id do registro)
+    window.chrome.webview.postMessage(Object.assign({}, dados, { tipo, pid: id }));
+  });
+}
+window.chrome.webview.addEventListener('message', ev => {
+  const m = ev.data;
+  if (m.tipo === 'resp') {
+    const p = esperando.get(m.pid); if (!p) return;
+    esperando.delete(m.pid);
+    m.ok ? p.ok(m.dados) : p.erro(new Error(m.erro));
+  } else if (m.tipo === 'andamento') {
+    $('#trabalhandoTxt').textContent = m.texto;
+  }
+});
+
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+let avisoT;
+function aviso(t, ruim) {
+  const a = $('#aviso'); a.textContent = t; a.classList.toggle('ruim', !!ruim); a.hidden = false;
+  clearTimeout(avisoT); avisoT = setTimeout(() => a.hidden = true, ruim ? 7000 : 3500);
+}
+async function trabalhar(texto, f) {
+  $('#trabalhandoTxt').textContent = texto; $('#trabalhando').hidden = false;
+  try { return await f(); } finally { $('#trabalhando').hidden = true; }
+}
+function podePublicar() { return EST?.logado && (EST.logado.papel === 'revisor' || EST.logado.papel === 'admin'); }
+function admin() { return EST?.logado?.papel === 'admin'; }
+function papeis() {
+  $$('[data-papel="revisor"]').forEach(b => b.hidden = !podePublicar());
+  $$('[data-papel="admin"]').forEach(b => b.hidden = !admin());
+}
+
+// ------------------------------------------------------------ início
+async function comecar() {
+  EST = await pedir('estado');
+  if ($('#splashVersao')) $('#splashVersao').textContent = 'Versão ' + EST.versao;
+  if ($('#splashTexto') && EST.modoLocal) $('#splashTexto').textContent = 'Lendo as pastas de teste…';
+  $$('.tela').forEach(t => t.hidden = true);
+  desenharSites();
+  if (!EST.configurado) {
+    $('#telaConfig').hidden = false; $('#configVoltar').hidden = !EST.podeDesistir;
+    if (EST.conviteInicial && !$('#fConvite').convite.value) { $('#fConvite').convite.value = EST.conviteInicial; $('#fConvite').codigo.focus(); }
+    return;
+  }
+  if (!EST.logado) {
+    $('#telaLogin').hidden = false;
+    $('#loginPrimeiro').hidden = !EST.equipeVazia;
+    $('#btnEntrar').textContent = EST.equipeVazia ? 'Criar administrador e entrar' : 'Entrar';
+    $('#loginSub').textContent = EST.equipeVazia ? 'Primeiro acesso.' : 'Entre com o seu usuário da equipe.';
+    $('#loginRepos').textContent = 'Ligado a: ' + EST.repos + ' · versão ' + EST.versao;
+    const f = $('#fLogin'); f.usuario.value = EST.ultimoUsuario || ''; (EST.ultimoUsuario ? f.senha : f.usuario).focus();
+    return;
+  }
+  $('#telaPrincipal').hidden = false;
+  $('#quem').textContent = EST.logado.nome + ' · ' + { editor: 'editor', revisor: 'revisor', admin: 'administrador' }[EST.logado.papel];
+  papeis();
+  if (!SECOES.length) {
+    SECOES = await pedir('secoes');
+    $('#selSecao').innerHTML = SECOES.map(s => `<option value="${s.id}">${esc(s.nome)}</option>`).join('');
+  }
+  if (EST.logado.trocarSenha) abrirSenha(true);
+  await carregarLista();
+}
+
+// ------------------------------------------------------------ vários sites
+function desenharSites() {
+  const ops = (EST.sites || []).map(s => `<option value="${esc(s.id)}">${esc(s.nome)}</option>`).join('')
+    + (EST.modoLocal ? '' : '<option value="__novo">＋ Outro site…</option>');
+  $$('.selSite').forEach(sel => { sel.innerHTML = ops; sel.value = EST.siteAtual || ''; sel.disabled = EST.modoLocal; });
+  $$('.seletor-site').forEach(l => l.hidden = EST.modoLocal || (EST.sites || []).length === 0);
+}
+$$('.selSite').forEach(sel => sel.addEventListener('change', async () => {
+  const v = sel.value;
+  if (v === EST.siteAtual) return;
+  if (sujo && !confirm('Há mudanças não salvas neste registro. Trocar de site assim mesmo?')) { sel.value = EST.siteAtual; return; }
+  try {
+    if (v === '__novo') await pedir('novoSite'); else await pedir('trocarSite', { id: v });
+    sujo = false; location.reload();
+  } catch (e) { sel.value = EST.siteAtual; aviso(e.message, true); }
+}));
+$('#btnDesistir').addEventListener('click', async () => { await pedir('desistirNovo'); location.reload(); });
+$('#btnAbrirArquivo').addEventListener('click', async () => {
+  try { const tx = await pedir('abrirArquivoConvite'); if (tx) { $('#fConvite').convite.value = tx; $('#fConvite').codigo.focus(); } }
+  catch (e) { $('#configErro').textContent = e.message; }
+});
+
+$('#fConvite').addEventListener('submit', async ev => {
+  ev.preventDefault(); const f = ev.target; $('#configErro').textContent = '';
+  try { await trabalhar('Conferindo o convite…', () => pedir('abrirConvite', { convite: f.convite.value, codigo: f.codigo.value })); f.reset(); location.reload(); }
+  catch (e) { $('#configErro').textContent = e.message; }
+});
+$('#fAdmin').addEventListener('submit', async ev => {
+  ev.preventDefault(); const f = ev.target; $('#configErro').textContent = '';
+  try {
+    await trabalhar('Conferindo os repositórios no GitHub…', () => pedir('configurarAdmin', { nome: f.nome.value, dono: f.dono.value, redacao: f.redacao.value, site: f.site.value, token: f.token.value }));
+    f.token.value = ''; location.reload();
+  } catch (e) { $('#configErro').textContent = e.message; }
+});
+$('#fLogin').addEventListener('submit', async ev => {
+  ev.preventDefault(); const f = ev.target; $('#loginErro').textContent = '';
+  try {
+    if (EST.equipeVazia) await trabalhar('Criando a equipe…', () => pedir('criarAdmin', { usuario: f.usuario.value, nome: f.nome.value, senha: f.senha.value }));
+    else await trabalhar('Entrando…', () => pedir('entrar', { usuario: f.usuario.value, senha: f.senha.value }));
+    f.senha.value = ''; comecar();
+  } catch (e) { $('#loginErro').textContent = e.message; }
+});
+$('#btnSair').addEventListener('click', async () => {
+  if (sujo && !confirm('Há mudanças não salvas neste registro. Sair assim mesmo?')) return;
+  await pedir('sair'); ATUAL = null; sujo = false; fecharEditor(); comecar();
+});
+
+// ------------------------------------------------------------ lista
+async function carregarLista(manterId) {
+  try { LISTA = await pedir('lista'); } catch (e) { aviso(e.message, true); LISTA = []; }
+  desenharLista(manterId ?? ATUAL?.id);
+}
+function desenharLista(selId) {
+  const q = $('#busca').value.trim().toLowerCase();
+  const l = LISTA.filter(r => !q || (r.titulo + ' ' + r.data + ' ' + r.autor).toLowerCase().includes(q));
+  const grupos = [
+    ['Para revisar', l.filter(r => r.estado === 'revisao')],
+    ['Rascunhos', l.filter(r => r.estado === 'rascunho')],
+    ['No site', l.filter(r => r.estado === 'publicada')],
+  ];
+  $('#lista').innerHTML = grupos.filter(g => g[1].length).map(([nome, itens]) => `<div class="grupo"><h4>${nome} (${itens.length})</h4>` +
+    itens.map(r => `<button class="item${r.id === selId ? ' sel' : ''}" data-id="${esc(r.id)}">
+      <span class="t">${esc(r.titulo)}${selo(r)}</span>
+      <span class="d">${esc(r.dataTexto)} · ${esc(r.secaoNome)}${r.autor ? ' · ' + esc(r.autor) : ''}</span></button>`).join('') + '</div>').join('')
+    || '<p class="dica">Nenhum registro ainda. Comece pelo ＋ Novo registro.</p>';
+  $$('#lista .item').forEach(b => b.addEventListener('click', () => abrir(b.dataset.id)));
+}
+function selo(r) {
+  if (r.estado === 'revisao') return `<span class="selo rev">${r.publicada ? 'alteração p/ revisar' : 'p/ revisar'}</span>`;
+  if (r.estado === 'rascunho') return `<span class="selo ${r.publicada ? 'alt' : 'ras'}">${r.publicada ? 'alteração' : 'rascunho'}</span>`;
+  return '<span class="selo pub">no site</span>';
+}
+$('#busca').addEventListener('input', () => desenharLista(ATUAL?.id));
+
+// ------------------------------------------------------------ editor
+function fecharEditor() { $('#fEntrada').hidden = true; $('#editorVazio').hidden = false; }
+async function abrir(id) {
+  if (sujo && !confirm('Há mudanças não salvas neste registro. Trocar assim mesmo?')) return;
+  try { const e = await trabalhar('Abrindo…', () => pedir('abrir', { id })); mostrar(e); desenharLista(id); }
+  catch (e) { aviso(e.message, true); }
+}
+$('#btnNova').addEventListener('click', () => {
+  if (sujo && !confirm('Há mudanças não salvas neste registro. Começar outro assim mesmo?')) return;
+  mostrar({ id: '', titulo: '', data: '', dataAproximada: false, secao: 'acontecimentos', texto: '', fotos: [], fontes: '', aConfirmar: false, estado: 'novo' });
+  desenharLista(null); $('#fEntrada').titulo.focus();
+});
+function mostrar(e) {
+  ATUAL = e; sujo = false;
+  const f = $('#fEntrada');
+  f.titulo.value = e.titulo; f.data.value = e.data; f.dataAproximada.checked = e.dataAproximada; f.secao.value = e.secao || 'acontecimentos';
+  f.texto.value = e.texto; f.fontes.value = e.fontes; f.aConfirmar.checked = e.aConfirmar;
+  const info = LISTA.find(r => r.id === e.id);
+  const pub = !!info?.publicada;
+  const est = e.estado === 'novo' ? 'Novo registro (ainda não salvo)'
+    : e.estado === 'publicada' ? 'No site' + (e.revisor ? ` · aprovado por ${e.revisor}` : '') + (e.publicada ? ` em ${e.publicada}` : '')
+    : (e.estado === 'revisao' ? 'Aguardando revisão' : 'Rascunho') + (pub ? ' de uma alteração (a versão no site continua a antiga até aprovar)' : '');
+  $('#situacao').textContent = est + (e.autor ? ` · escrito por ${e.autor}` : '') + (e.atualizada ? ` · salvo em ${e.atualizada}` : '');
+  $('#obs').hidden = !e.observacao; $('#obs').textContent = e.observacao ? '↩ Recado do revisor: ' + e.observacao : '';
+  desenharMidias();
+  $('#editorVazio').hidden = true; f.hidden = false;
+  botoes();
+}
+function botoes() {
+  const e = ATUAL, rascunho = e.estado === 'rascunho' || e.estado === 'revisao';
+  const pub = !!LISTA.find(r => r.id === e.id)?.publicada;
+  $('#btnExcluir').hidden = !rascunho;
+  $('#btnDespublicar').hidden = !(podePublicar() && pub);
+  $('#btnDevolver').hidden = !(podePublicar() && e.estado === 'revisao');
+  $('#btnPublicar').hidden = !podePublicar();
+  $('#btnRevisao').hidden = e.estado === 'revisao' || podePublicar();
+  $('#btnSalvar').textContent = e.estado === 'publicada' ? 'Salvar como alteração (rascunho)' : 'Salvar rascunho';
+}
+$('#fEntrada').addEventListener('input', () => sujo = true);
+
+function coletar() {
+  const f = $('#fEntrada');
+  return Object.assign({}, ATUAL, {
+    titulo: f.titulo.value, data: f.data.value.trim(), dataAproximada: f.dataAproximada.checked, secao: f.secao.value,
+    texto: f.texto.value, fontes: f.fontes.value, aConfirmar: f.aConfirmar.checked,
+    fotos: ATUAL.fotos.map((m, i) => Object.assign({}, m, {
+      legenda: $(`#midias [data-i="${i}"] [name=legenda]`)?.value ?? m.legenda,
+      credito: $(`#midias [data-i="${i}"] [name=credito]`)?.value ?? m.credito,
+    })),
+    estado: ATUAL.estado === 'novo' ? 'rascunho' : ATUAL.estado,
+  });
+}
+async function salvar(revisao) {
+  try {
+    const e = await trabalhar(revisao ? 'Enviando para revisão…' : 'Salvando…', () => pedir('salvar', { entrada: coletar(), revisao }));
+    await carregarLista(e.id);
+    mostrar(e);
+    aviso(revisao ? 'Enviado para revisão.' : 'Rascunho salvo.');
+    return e;
+  } catch (er) { aviso(er.message, true); return null; }
+}
+$('#btnSalvar').addEventListener('click', () => salvar(false));
+$('#btnRevisao').addEventListener('click', () => salvar(true));
+$('#btnPublicar').addEventListener('click', async () => {
+  if (!confirm('Aprovar este registro e publicá-lo no site?')) return;
+  const e = await salvar(true); if (!e) return;
+  try {
+    await trabalhar('Publicando…', () => pedir('publicar', { id: e.id }));
+    await carregarLista(e.id); await abrir(e.id); aviso('Publicado! Em cerca de 1 minuto aparece no site.');
+  } catch (er) { aviso(er.message, true); }
+});
+$('#btnDevolver').addEventListener('click', async () => {
+  const obs = await pedirTexto('Devolver para ajustes', 'Escreva o recado para quem escreveu (o que precisa mudar). Não vai para o site.');
+  if (obs == null) return;
+  try { await trabalhar('Devolvendo…', () => pedir('devolver', { id: ATUAL.id, obs })); await carregarLista(); await abrir(ATUAL.id); aviso('Devolvido com o recado.'); }
+  catch (er) { aviso(er.message, true); }
+});
+$('#btnDespublicar').addEventListener('click', async () => {
+  if (!confirm('Tirar este registro do site? Ele volta a ser rascunho (nada é perdido).')) return;
+  try { await trabalhar('Tirando do site…', () => pedir('despublicar', { id: ATUAL.id })); await carregarLista(); await abrir(ATUAL.id); aviso('Tirado do site.'); }
+  catch (er) { aviso(er.message, true); }
+});
+$('#btnExcluir').addEventListener('click', async () => {
+  const pub = !!LISTA.find(r => r.id === ATUAL.id)?.publicada;
+  if (!confirm(pub ? 'Apagar esta alteração? A versão que está no site continua.' : 'Apagar este rascunho? (fica no histórico do repositório, mas some da lista)')) return;
+  try {
+    await trabalhar('Apagando…', () => pedir('excluir', { id: ATUAL.id }));
+    sujo = false; await carregarLista();
+    if (pub) await abrir(ATUAL.id); else { ATUAL = null; fecharEditor(); }
+    aviso('Apagado.');
+  } catch (er) { aviso(er.message, true); }
+});
+
+// ferramentas do texto
+$$('.ferramentas [data-f]').forEach(b => b.addEventListener('click', async () => {
+  const t = $('#fEntrada').texto, a = t.selectionStart, z = t.selectionEnd, sel = t.value.slice(a, z);
+  let novo;
+  switch (b.dataset.f) {
+    case 'negrito': novo = `**${sel || 'texto'}**`; break;
+    case 'italico': novo = `*${sel || 'texto'}*`; break;
+    case 'subtitulo': novo = `\n\n## ${sel || 'Subtítulo'}\n\n`; break;
+    case 'citacao': novo = '\n\n' + (sel || 'trecho do documento ou depoimento').split('\n').map(l => '> ' + l).join('\n') + '\n\n'; break;
+    case 'link': {
+      const url = await pedirTexto('Link', 'Endereço (começando com https://)'); if (!url) return;
+      novo = `[${sel || 'texto do link'}](${url.trim()})`; break;
+    }
+  }
+  t.setRangeText(novo, a, z, 'end'); t.focus(); sujo = true;
+}));
+
+// ------------------------------------------------------------ mídias
+function urlMidia(m) {
+  const pasta = ATUAL.id || '_nova';
+  return `https://fotos.local/${encodeURIComponent(pasta)}/${encodeURIComponent(m.arquivo)}`;
+}
+function idYoutube(u) { const r = /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/.exec(u || ''); return r ? r[1] : null; }
+function desenharMidias() {
+  const nomes = { foto: 'foto', gif: 'GIF', video: 'vídeo', youtube: 'YouTube' };
+  $('#midias').innerHTML = ATUAL.fotos.map((m, i) => {
+    let ver;
+    if (m.tipo === 'youtube') ver = `<img src="https://i.ytimg.com/vi/${idYoutube(m.url)}/hqdefault.jpg" alt="">`;
+    else if (m.tipo === 'video') ver = `<video src="${urlMidia(m)}" muted loop onmouseenter="this.play()" onmouseleave="this.pause()"></video>`;
+    else ver = `<img src="${urlMidia(m)}" alt="">`;
+    return `<div class="midia" data-i="${i}">
+      <div class="ver">${ver}<span class="tipo">${nomes[m.tipo] || m.tipo}</span>${i === 0 ? '<span class="capa">capa</span>' : ''}</div>
+      <div class="campos">
+        <input name="legenda" placeholder="Legenda (o que/quem aparece, onde, quando)" value="${esc(m.legenda)}">
+        <input name="credito" placeholder="Autor / acervo" value="${esc(m.credito)}">
+        <div class="mbot"><button type="button" data-a="esq" ${i === 0 ? 'disabled' : ''}>◀</button><button type="button" data-a="dir" ${i === ATUAL.fotos.length - 1 ? 'disabled' : ''}>▶</button><button type="button" data-a="tirar">Tirar</button></div>
+      </div></div>`;
+  }).join('');
+  $$('#midias .midia').forEach(d => {
+    const i = +d.dataset.i;
+    d.querySelectorAll('input').forEach(inp => inp.addEventListener('input', () => { ATUAL.fotos[i][inp.name] = inp.value; }));
+    d.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => {
+      const f = ATUAL.fotos;
+      if (b.dataset.a === 'tirar') f.splice(i, 1);
+      else { const j = b.dataset.a === 'esq' ? i - 1 : i + 1; [f[i], f[j]] = [f[j], f[i]]; }
+      sujo = true; desenharMidias();
+    }));
+  });
+}
+$('#btnMidia').addEventListener('click', async () => {
+  try {
+    const r = await pedir('addMidia', { id: ATUAL.id || '' });
+    if (r.midias?.length) { ATUAL.fotos.push(...r.midias.map(m => Object.assign({ legenda: '', credito: '', url: '' }, m))); sujo = true; desenharMidias(); }
+    if (r.erros?.length) aviso(r.erros.join(' · '), true);
+  } catch (e) { aviso(e.message, true); }
+});
+$('#btnYoutube').addEventListener('click', async () => {
+  const url = await pedirTexto('Vídeo do YouTube', 'Cole o endereço do vídeo (youtube.com/watch?v=… ou youtu.be/…)'); if (!url) return;
+  try { const m = await pedir('youtube', { url }); ATUAL.fotos.push(Object.assign({ legenda: '', credito: '' }, m)); sujo = true; desenharMidias(); }
+  catch (e) { aviso(e.message, true); }
+});
+
+// ------------------------------------------------------------ prévia
+async function previa(entrada) {
+  try {
+    const url = await trabalhar('Montando a prévia…', () => pedir('previa', entrada ? { entrada } : {}));
+    $('#framePrevia').src = url + '?t=' + Date.now(); $('#dPrevia').showModal();
+  } catch (e) { aviso(e.message, true); }
+}
+$('#btnPrevia').addEventListener('click', () => previa(coletar()));
+$('#btnVerPrevia').addEventListener('click', () => previa(null));
+$('#fecharPrevia').addEventListener('click', () => $('#dPrevia').close());
+$('#btnPublicarTudo').addEventListener('click', async () => {
+  if (!confirm('Gerar o site de novo e mandar? (só os registros aprovados entram)')) return;
+  try { await trabalhar('Atualizando o site…', () => pedir('publicarSite')); aviso('Site atualizado.'); } catch (e) { aviso(e.message, true); }
+});
+
+// ------------------------------------------------------------ janelas: texto, senha, site, equipe
+$$('dialog .fechar').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
+function pedirTexto(titulo, dica) {
+  return new Promise(res => {
+    const d = $('#dTexto'); $('#textoTitulo').textContent = titulo; $('#textoDica').textContent = dica; $('#textoValor').value = '';
+    let ok = false;
+    $('#textoOk').onclick = () => { ok = true; d.close(); };
+    d.onclose = () => res(ok ? $('#textoValor').value : null);
+    d.showModal(); $('#textoValor').focus();
+  });
+}
+function abrirSenha(obrigatorio) {
+  const d = $('#dSenha'); $('#fSenha').reset(); $('#senhaErro').textContent = '';
+  $('#senhaAtual').hidden = obrigatorio; $('#senhaCancelar').hidden = obrigatorio;
+  $('#senhaAviso').textContent = obrigatorio ? 'Primeiro acesso: escolha uma senha só sua.' : '';
+  d.oncancel = ev => { if (obrigatorio) ev.preventDefault(); };
+  d.showModal();
+}
+$('#btnSenha').addEventListener('click', () => abrirSenha(false));
+$('#fSenha').addEventListener('submit', async ev => {
+  ev.preventDefault(); const f = ev.target;
+  if (f.nova.value !== f.nova2.value) { $('#senhaErro').textContent = 'as duas senhas novas não são iguais'; return; }
+  try { await pedir('trocarSenha', { atual: f.atual.value, nova: f.nova.value }); $('#dSenha').close(); EST = await pedir('estado'); aviso('Senha trocada.'); }
+  catch (e) { $('#senhaErro').textContent = e.message; }
+});
+
+const CAMPOS_SITE = ['titulo', 'paroquia', 'subtitulo', 'apresentacao', 'horarios', 'endereco', 'dominio', 'contato', 'tema', 'fonteTitulos', 'logo2Texto', 'congregacao', 'rodape'];
+const LOGOS = { 1: '', 2: '' };
+async function mostrarLogo(n) {
+  const img = $('#logo' + n + 'Img'), vazio = $('#logo' + n + 'Vazio');
+  const url = LOGOS[n] ? await pedir('urlLogo', { nome: LOGOS[n] }) : null;
+  img.hidden = !url; vazio.hidden = !!url; if (url) img.src = url;
+}
+$$('#fSite .aba').forEach(b => b.addEventListener('click', () => {
+  $$('#fSite .aba').forEach(x => x.classList.toggle('sel', x === b));
+  $$('#fSite .painel-aba').forEach(p => p.hidden = p.dataset.aba !== b.dataset.aba);
+}));
+$('#corDoTema').addEventListener('change', () => { $('#corDestaque').disabled = $('#corDoTema').checked; });
+$$('.trocarLogo').forEach(b => b.addEventListener('click', async () => {
+  try { const n = await trabalhar('Enviando o logo…', () => pedir('escolherLogo')); if (n) { LOGOS[b.dataset.logo] = n; await mostrarLogo(b.dataset.logo); } }
+  catch (e) { $('#siteErro').textContent = e.message; }
+}));
+$$('.tirarLogo').forEach(b => b.addEventListener('click', () => { LOGOS[b.dataset.logo] = ''; mostrarLogo(b.dataset.logo); }));
+$('#btnSite').addEventListener('click', async () => {
+  try {
+    const s = await pedir('site'); const f = $('#fSite');
+    if (!$('#selTema').options.length) $('#selTema').innerHTML = (await pedir('temas')).map(x => `<option value="${x.id}">${esc(x.nome)}</option>`).join('');
+    for (const k of CAMPOS_SITE) f[k].value = s[k] || '';
+    if (!f.tema.value) f.tema.value = 'livro';
+    if (!f.fonteTitulos.value) f.fonteTitulos.value = 'classica';
+    $('#corDoTema').checked = !s.corDestaque; $('#corDestaque').value = s.corDestaque || '#8b1e1e'; $('#corDestaque').disabled = !s.corDestaque;
+    LOGOS[1] = s.logo || ''; LOGOS[2] = s.logo2 || ''; await mostrarLogo(1); await mostrarLogo(2);
+    $$('#fSite .aba')[0].click();
+    $('#siteErro').textContent = ''; $('#dSite').showModal();
+  } catch (e) { aviso(e.message, true); }
+});
+$('#fSite').addEventListener('submit', async ev => {
+  ev.preventDefault(); const f = ev.target; const site = {};
+  for (const k of CAMPOS_SITE) site[k] = f[k].value;
+  site.corDestaque = $('#corDoTema').checked ? '' : $('#corDestaque').value;
+  site.logo = LOGOS[1]; site.logo2 = LOGOS[2];
+  try { await pedir('salvarSite', { site }); $('#dSite').close(); aviso('Dados do site salvos. Use ⟳ Atualizar o site para mandar.'); }
+  catch (e) { $('#siteErro').textContent = e.message; }
+});
+
+const NOMES_PAPEL = { editor: 'Editor', revisor: 'Revisor', admin: 'Administrador' };
+async function desenharEquipe() {
+  const l = await pedir('equipe');
+  $('#tEquipe').innerHTML = l.map(p => `<tr class="${p.ativo ? '' : 'inativo'}"><td>${esc(p.nome)}</td><td>${esc(p.usuario)}</td><td>${NOMES_PAPEL[p.papel] || p.papel}${p.ativo ? '' : ' (desativado)'}${p.trocarSenha ? ' · senha provisória' : ''}</td><td><button type="button" data-u="${esc(p.usuario)}">Editar</button></td></tr>`).join('');
+  $$('#tEquipe [data-u]').forEach(b => b.addEventListener('click', () => {
+    const p = l.find(x => x.usuario === b.dataset.u); const f = $('#fPessoa');
+    f.nome.value = p.nome; f.usuario.value = p.usuario; f.usuario.readOnly = true; f.papel.value = p.papel; f.ativo.checked = p.ativo; f.senha.value = '';
+    f.senha.placeholder = 'deixe vazio para manter'; $('#pessoaTitulo').textContent = 'Editar ' + p.nome;
+  }));
+}
+function limparPessoa() { const f = $('#fPessoa'); f.reset(); f.usuario.readOnly = false; f.senha.placeholder = ''; $('#pessoaTitulo').textContent = 'Nova pessoa'; }
+$('#btnEquipe').addEventListener('click', async () => {
+  $('#equipeErro').textContent = ''; limparPessoa(); $('#saidaConvite').hidden = true; $('#tokenConvite').value = '';
+  $('#blocoConvite').hidden = EST.modoLocal; $('#blocoNuvem').hidden = EST.modoLocal;
+  if (!EST.modoLocal) desenharNuvem().catch(e => $('#equipeErro').textContent = e.message);
+  try { await desenharEquipe(); $('#dEquipe').showModal(); } catch (e) { aviso(e.message, true); }
+});
+$('#pessoaLimpar').addEventListener('click', limparPessoa);
+$('#fPessoa').addEventListener('submit', async ev => {
+  ev.preventDefault(); const f = ev.target; $('#equipeErro').textContent = '';
+  try {
+    await trabalhar('Salvando…', () => pedir('salvarPessoa', { usuario: f.usuario.value, nome: f.nome.value, papel: f.papel.value, senha: f.senha.value, ativo: f.ativo.checked }));
+    limparPessoa(); await desenharEquipe(); aviso('Equipe atualizada.');
+  } catch (e) { $('#equipeErro').textContent = e.message; }
+});
+$('#btnGerarConvite').addEventListener('click', async () => {
+  $('#equipeErro').textContent = '';
+  try {
+    const r = await trabalhar('Conferindo a chave…', () => pedir('convite', { token: $('#tokenConvite').value, mesmaChave: $('#mesmaChave').checked }));
+    $('#tokenConvite').value = ''; $('#txtConvite').value = r.convite; $('#txtConvite').dataset.nome = r.nome || ''; $('#txtCodigo').textContent = r.codigo; $('#saidaConvite').hidden = false;
+  } catch (e) { $('#equipeErro').textContent = e.message; }
+});
+// ------------------------------------------------------------ nuvem (Drive da paróquia)
+async function desenharNuvem() {
+  const n = await pedir('nuvem');
+  $('#nuvemOnde').textContent = n.noDrive ? `— no Google Drive (${n.conta})` : `— hoje no GitHub (${n.github})`;
+  $('#nuvemPassos').hidden = n.noDrive; $('#nuvemPronto').hidden = !n.noDrive;
+  $('#nuvemEntrar').disabled = !n.temCliente; $('#nuvemMudar').disabled = !n.conectada;
+  $('#nuvemConta').textContent = n.conectada ? '✔ conta Google ligada — pode mudar a redação' : n.temCliente ? '✔ JSON carregado — agora entre com a conta Google' : '';
+}
+$('#nuvemJson').addEventListener('click', async () => { $('#equipeErro').textContent = '';
+  try { if (await pedir('nuvemCliente')) await desenharNuvem(); } catch (e) { $('#equipeErro').textContent = e.message; }
+});
+$('#nuvemEntrar').addEventListener('click', async () => { $('#equipeErro').textContent = '';
+  try { const em = await trabalhar('Entre com a conta Google no navegador que abriu…', () => pedir('nuvemConectar')); await desenharNuvem(); $('#nuvemConta').textContent = '✔ ligado como ' + em + ' — pode mudar a redação'; }
+  catch (e) { $('#equipeErro').textContent = e.message; }
+});
+$('#nuvemReligar').addEventListener('click', async () => { $('#equipeErro').textContent = '';
+  try { const em = await trabalhar('Entre com a conta Google no navegador que abriu…', () => pedir('nuvemConectar')); aviso('Conta Google reconectada: ' + em); }
+  catch (e) { $('#equipeErro').textContent = e.message; }
+});
+$('#nuvemMudar').addEventListener('click', async () => { $('#equipeErro').textContent = '';
+  try {
+    const em = await trabalhar('Copiando a redação para o Drive…', () => pedir('nuvemMudar'));
+    if (em) { await desenharNuvem(); EST = await pedir('estado'); aviso('Pronto: a redação está no Google Drive (' + em + '). Gere arquivos do site novos para a equipe.'); }
+  } catch (e) { $('#equipeErro').textContent = e.message; }
+});
+$('#mesmaChave').addEventListener('change', () => { $('#rotTokenConvite').hidden = $('#mesmaChave').checked; });
+$('#salvarConvite').addEventListener('click', async () => {
+  try { const c = await pedir('salvarConvite', { convite: $('#txtConvite').value, nome: $('#txtConvite').dataset.nome || 'site' }); if (c) aviso('Arquivo salvo: ' + c + ' — mande o código por outro caminho.'); }
+  catch (e) { $('#equipeErro').textContent = e.message; }
+});
+$('#copiarConvite').addEventListener('click', () => pedir('copiar', { texto: $('#txtConvite').value }).then(() => aviso('Convite copiado.')));
+$('#copiarCodigo').addEventListener('click', () => pedir('copiar', { texto: $('#txtCodigo').textContent }).then(() => aviso('Código copiado.')));
+
+window.addEventListener('beforeunload', ev => { if (sujo) { ev.preventDefault(); ev.returnValue = ''; } });
+// tela de abertura: fica pelo menos 2,5 s e sai quando a primeira sincronização termina
+const splashDesde = Date.now();
+const tirarSplash = () => setTimeout(() => { const s = $('#splash'); if (!s || s.classList.contains('saindo')) return; s.classList.add('saindo'); setTimeout(() => s.remove(), 400); }, Math.max(0, 2500 - (Date.now() - splashDesde)));
+setTimeout(tirarSplash, 30000);   // garantia
+comecar().catch(e => aviso(e.message, true)).finally(() => { if ($('#splashVersao') && EST) $('#splashVersao').textContent = 'Versão ' + EST.versao; tirarSplash(); });

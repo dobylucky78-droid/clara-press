@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Clara Press</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<!-- tela de abertura, como a do MiguelAngelus, do Cast e do Clara Studio (aqui em marrom de couro) -->
+<div id="splash" class="splash">
+  <div class="splash-cartao">
+    <div class="splash-curva"></div>
+    <div class="splash-marca">
+      <img src="icone.svg" alt="">
+      <div class="splash-nome"><b>Clara</b> <span class="splash-press">Press</span></div>
+      <div class="splash-sub">O Livro Tombo digital da paróquia</div>
+      <div class="splash-serie">da série MiguelAngelus</div>
+    </div>
+    <div class="splash-info">
+      <div class="splash-gratis"><b>Gratuito · programa livre</b></div>
+      <div id="splashVersao">&nbsp;</div>
+      <div>© 2026</div>
+      <div><b>PASCOM</b></div>
+      <div><b>São José Operário Ilha</b></div>
+    </div>
+    <div class="splash-status"><span class="splash-pontos"><i></i><i></i><i></i></span><span id="splashTexto">Sincronizando com a nuvem…</span></div>
+  </div>
+</div>
+
+<!-- ============ configurar este computador ============ -->
+<section id="telaConfig" class="tela centro" hidden>
+  <div class="caixa larga">
+    <h1><img class="logo" src="icone.svg" alt=""> Clara Press</h1>
+    <p class="sub">Editor do Livro Tombo digital da paróquia. Ligue este computador a um site.</p>
+    <p id="configVoltar" hidden><button type="button" id="btnDesistir">← Voltar ao site anterior</button></p>
+    <div class="duas">
+      <form id="fConvite" class="cartao">
+        <h2>Recebi um convite</h2>
+        <p class="dica">O administrador manda duas coisas: o <b>arquivo do site</b> (<i>.clarapress</i>, ou o texto que começa com PRESS1:) e um <b>código</b> (ex.: ABCD-2345), por caminhos diferentes.</p>
+        <p><button type="button" id="btnAbrirArquivo">📂 Abrir o arquivo do site…</button></p>
+        <label>Convite<textarea name="convite" rows="4" required placeholder="PRESS1:… (ou use o botão acima)"></textarea></label>
+        <label>Código<input name="codigo" required autocomplete="off" placeholder="ABCD-2345"></label>
+        <button class="pri">Ligar este computador</button>
+      </form>
+      <form id="fAdmin" class="cartao">
+        <h2>Sou o administrador (primeira vez)</h2>
+        <p class="dica">Precisa: os dois repositórios criados no GitHub (a <b>redação</b>, privada, e o <b>site</b>, público com GitHub Pages) e uma chave (token) com permissão <i>Contents: Read and write</i> só nesses dois.</p>
+        <label>Nome do site <span class="dica">(ex.: Paróquia São José Operário, Capela Santa Rita)</span><input name="nome" required></label>
+        <label>Conta ou organização no GitHub<input name="dono" required placeholder="paroquia-sjo"></label>
+        <label>Repositório da redação (privado)<input name="redacao" required placeholder="livro-tombo-redacao"></label>
+        <label>Repositório do site (público)<input name="site" required placeholder="livro-tombo"></label>
+        <label>Chave do GitHub (token)<input name="token" type="password" required autocomplete="off"></label>
+        <button class="pri">Conferir e ligar</button>
+      </form>
+    </div>
+    <p class="erro" id="configErro"></p>
+  </div>
+</section>
+
+<!-- ============ entrar ============ -->
+<section id="telaLogin" class="tela centro" hidden>
+  <form id="fLogin" class="caixa">
+    <h1><img class="logo" src="icone.svg" alt=""> Clara Press</h1>
+    <p class="sub" id="loginSub">Entre com o seu usuário da equipe.</p>
+    <label class="seletor-site" hidden>Site<select class="selSite"></select></label>
+    <div id="loginPrimeiro" hidden>
+      <p class="dica">A equipe ainda está vazia: crie o <b>administrador</b> (você).</p>
+      <label>Seu nome<input name="nome" autocomplete="name"></label>
+    </div>
+    <label>Usuário<input name="usuario" required autocomplete="username"></label>
+    <label>Senha<input name="senha" type="password" required autocomplete="current-password"></label>
+    <button class="pri" id="btnEntrar">Entrar</button>
+    <p class="erro" id="loginErro"></p>
+    <p class="rodinha" id="loginRepos"></p>
+  </form>
+</section>
+
+<!-- ============ principal ============ -->
+<section id="telaPrincipal" class="tela" hidden>
+  <header class="barra">
+    <div class="marca"><img class="logo" src="icone.svg" alt=""> <b>Clara Press</b> <select class="selSite" title="Trocar de site"></select></div>
+    <div class="acoes">
+      <button id="btnVerPrevia" title="Ver o site inteiro como está (com o que já foi publicado)">👁 Ver o site</button>
+      <button id="btnPublicarTudo" data-papel="revisor" title="Gerar o site de novo e mandar (use depois de mudar os dados do site)">⟳ Atualizar o site</button>
+      <button id="btnSite" data-papel="admin">⚙ Dados do site</button>
+      <button id="btnEquipe" data-papel="admin">👥 Equipe</button>
+      <span class="quem" id="quem"></span>
+      <button id="btnSenha" title="Trocar a minha senha">🔑</button>
+      <button id="btnSair">Sair</button>
+    </div>
+  </header>
+  <div class="corpo">
+    <aside class="lateral">
+      <button class="pri cheio" id="btnNova">＋ Novo registro</button>
+      <input id="busca" type="search" placeholder="Procurar…">
+      <div id="lista"></div>
+    </aside>
+    <main class="editor" id="editor">
+      <div class="vazio" id="editorVazio">
+        <p class="grande"><img src="icone.svg" alt="" class="logo-grande"></p>
+        <p>Escolha um registro à esquerda ou crie um novo.</p>
+        <p class="dica">Cada registro é uma página do Livro Tombo: um acontecimento, uma pessoa, uma obra, uma data.</p>
+      </div>
+      <form id="fEntrada" hidden>
+        <div class="situacao" id="situacao"></div>
+        <div class="obs" id="obs" hidden></div>
+        <label>Título<input name="titulo" required maxlength="140" placeholder="Ex.: Lançamento da pedra fundamental da igreja matriz"></label>
+        <div class="linha">
+          <label>Data<input name="data" required placeholder="1957, 1957-03 ou 1957-03-19"></label>
+          <label class="check"><input type="checkbox" name="dataAproximada"> data aproximada</label>
+          <label>Seção<select name="secao" id="selSecao"></select></label>
+          <label class="check"><input type="checkbox" name="aConfirmar"> a confirmar (relato sem documento)</label>
+        </div>
+        <div class="texto-bloco">
+          <div class="ferramentas">
+            <button type="button" data-f="negrito" title="Negrito"><b>N</b></button>
+            <button type="button" data-f="italico" title="Itálico"><i>I</i></button>
+            <button type="button" data-f="subtitulo" title="Subtítulo">T²</button>
+            <button type="button" data-f="citacao" title="Citação (documento, depoimento)">❝</button>
+            <button type="button" data-f="link" title="Link">🔗</button>
+            <span class="dica">Linha em branco = novo parágrafo.</span>
+          </div>
+          <textarea name="texto" rows="14" placeholder="Conte o que aconteceu: quem, quando, onde, como. Se houver um trecho de documento ou depoimento, use a citação ❝."></textarea>
+        </div>
+        <div class="midias-bloco">
+          <div class="midias-topo">
+            <b>Fotos e animações</b>
+            <span>
+              <button type="button" id="btnMidia">＋ Fotos, GIFs ou vídeos curtos</button>
+              <button type="button" id="btnYoutube">＋ Vídeo do YouTube</button>
+            </span>
+          </div>
+          <p class="dica">Fotos são reduzidas sozinhas. GIF até 8 MB e vídeo até 25 MB ficam no próprio site; vídeos maiores, pelo YouTube. A primeira mídia vira a capa do registro. Fotos de pessoas só com autorização; de crianças, não.</p>
+          <div id="midias" class="midias"></div>
+        </div>
+        <label>Fontes <span class="dica">(de onde vem a informação: documento, livro, jornal, depoimento de quem, quando)</span>
+          <textarea name="fontes" rows="3"></textarea></label>
+        <div class="botoes">
+          <button type="button" id="btnPrevia">👁 Pré-visualizar</button>
+          <span class="espaco"></span>
+          <button type="button" id="btnExcluir" class="perigo">Apagar rascunho</button>
+          <button type="button" id="btnDespublicar" class="perigo" data-papel="revisor">Tirar do site</button>
+          <button type="button" id="btnDevolver" data-papel="revisor">↩ Devolver com recado</button>
+          <button type="button" id="btnSalvar">Salvar rascunho</button>
+          <button type="button" id="btnRevisao" class="pri">Enviar para revisão</button>
+          <button type="button" id="btnPublicar" class="pri ouro" data-papel="revisor">✓ Aprovar e publicar</button>
+        </div>
+      </form>
+    </main>
+  </div>
+</section>
+
+<!-- ============ janelas ============ -->
+<div id="fundo" hidden></div>
+
+<dialog id="dPrevia" class="previa">
+  <div class="previa-topo"><b>Pré-visualização</b> <span class="dica">— é assim que vai ficar no site (nada foi publicado ainda)</span><span class="espaco"></span><button id="fecharPrevia">Fechar</button></div>
+  <iframe id="framePrevia" title="Pré-visualização"></iframe>
+</dialog>
+
+<dialog id="dEquipe">
+  <h2>Equipe</h2>
+  <table class="tabela"><thead><tr><th>Nome</th><th>Usuário</th><th>Papel</th><th></th></tr></thead><tbody id="tEquipe"></tbody></table>
+  <form id="fPessoa" class="cartao">
+    <h3 id="pessoaTitulo">Nova pessoa</h3>
+    <div class="linha">
+      <label>Nome<input name="nome" required></label>
+      <label>Usuário<input name="usuario" required autocomplete="off"></label>
+      <label>Papel<select name="papel"><option value="editor">Editor (escreve)</option><option value="revisor">Revisor (aprova e publica)</option><option value="admin">Administrador</option></select></label>
+    </div>
+    <div class="linha">
+      <label>Senha inicial <span class="dica">(a pessoa troca no primeiro acesso)</span><input name="senha" type="password" autocomplete="new-password"></label>
+      <label class="check"><input type="checkbox" name="ativo" checked> ativo</label>
+    </div>
+    <div class="botoes"><button type="button" id="pessoaLimpar">Limpar</button><span class="espaco"></span><button class="pri">Salvar pessoa</button></div>
+  </form>
+  <details class="cartao" id="blocoNuvem">
+    <summary><b>☁ Redação na nuvem (Google Drive da paróquia)</b> <span class="dica" id="nuvemOnde"></span></summary>
+    <div id="nuvemPronto" hidden>
+      <p class="dica">✔ A redação (rascunhos, registros, fotos originais e a equipe) está na pasta <i>Clara Press — redação</i> do Google Drive. Os arquivos do site gerados agora já levam o acesso ao Drive.</p>
+      <div class="linha"><button type="button" id="nuvemReligar">Reconectar a conta Google</button></div>
+    </div>
+    <div id="nuvemPassos">
+      <p class="dica">Os rascunhos, registros, fotos originais e a equipe passam a ficar numa pasta do Google Drive da paróquia (como a nuvem dos outros MiguelAngelus). O GitHub fica só com o site publicado. O Clara Press só enxerga a pasta que ele mesmo cria.</p>
+      <ol class="dica">
+        <li>No Google Cloud (o mesmo projeto dos outros MiguelAngelus): ative a <i>Google Drive API</i> e baixe o JSON do ID do cliente <i>"App para computador"</i>.</li>
+        <li>Carregue o JSON e entre com a <b>conta Google da paróquia</b> (abre o navegador).</li>
+        <li>Mude a redação para o Drive. Depois, gere <b>arquivos do site novos</b> para a equipe (os antigos param de funcionar).</li>
+      </ol>
+      <div class="linha"><button type="button" id="nuvemJson">1. Carregar o JSON do Google…</button><button type="button" id="nuvemEntrar">2. Entrar com a conta Google</button><button type="button" id="nuvemMudar" class="pri">3. Mudar a redação para o Drive</button></div>
+      <p class="dica" id="nuvemConta"></p>
+    </div>
+  </details>
+  <details class="cartao" id="blocoConvite">
+    <summary><b>Convidar um computador novo</b></summary>
+    <ol class="dica">
+      <li><b>Mais simples:</b> marque "usar a mesma chave deste computador". <b>Mais seguro:</b> crie no GitHub uma chave só para o computador novo (<i>Settings › Developer settings › Fine-grained tokens</i>, só os dois repositórios, <i>Contents: Read and write</i>) — assim dá para cortar só aquele computador depois.</li>
+      <li>Gere o convite e <b>salve o arquivo do site</b> (.clarapress). Mande o arquivo por um caminho (e-mail) e o <b>código</b> por outro (WhatsApp ou falado).</li>
+      <li>A pessoa abre o Clara Press, escolhe "Abrir o arquivo do site…" e digita o código. Depois entra com o usuário que você criou acima.</li>
+    </ol>
+    <label class="check"><input type="checkbox" id="mesmaChave" checked> usar a mesma chave deste computador</label>
+    <div class="linha"><label id="rotTokenConvite" hidden>Chave do computador novo<input id="tokenConvite" type="password" autocomplete="off"></label><button type="button" id="btnGerarConvite" class="pri">Gerar convite</button></div>
+    <div id="saidaConvite" hidden>
+      <label>Convite<textarea id="txtConvite" rows="3" readonly></textarea></label>
+      <div class="linha"><button type="button" id="salvarConvite" class="pri">💾 Salvar arquivo do site…</button><button type="button" id="copiarConvite">Copiar convite</button><span>Código: <b id="txtCodigo" class="codigo"></b></span><button type="button" id="copiarCodigo">Copiar código</button></div>
+    </div>
+  </details>
+  <p class="erro" id="equipeErro"></p>
+  <div class="botoes"><span class="espaco"></span><button class="fechar">Fechar</button></div>
+</dialog>
+
+<dialog id="dSite">
+  <h2>Dados do site</h2>
+  <form id="fSite">
+    <div class="abas"><button type="button" class="aba sel" data-aba="textos">Textos</button><button type="button" class="aba" data-aba="aparencia">🎨 Aparência</button></div>
+    <div class="painel-aba" data-aba="aparencia" hidden>
+      <div class="linha">
+        <label>Tema<select name="tema" id="selTema"></select></label>
+        <label>Cor de destaque<span class="cor"><input type="color" id="corDestaque"><label class="check"><input type="checkbox" id="corDoTema" checked> a do tema</label></span></label>
+        <label>Letra dos títulos<select name="fonteTitulos"><option value="classica">Clássica (de livro)</option><option value="moderna">Moderna</option></select></label>
+      </div>
+      <div class="linha logos-edit">
+        <div class="logo-edit"><b>Logo principal</b><span class="dica">topo, capa e rodapé (brasão da paróquia)</span><div class="logo-caixa"><img id="logo1Img" alt=""><span id="logo1Vazio" class="dica">sem logo — aparece a cruz ✠</span></div><span><button type="button" data-logo="1" class="trocarLogo">Trocar…</button> <button type="button" data-logo="1" class="tirarLogo">Tirar</button></span></div>
+        <div class="logo-edit"><b>Segundo logo</b><span class="dica">só no rodapé (ex.: Pascom)</span><div class="logo-caixa"><img id="logo2Img" alt=""><span id="logo2Vazio" class="dica">sem segundo logo</span></div><span><button type="button" data-logo="2" class="trocarLogo">Trocar…</button> <button type="button" data-logo="2" class="tirarLogo">Tirar</button></span>
+          <input name="logo2Texto" placeholder="nome do segundo logo (ex.: Pascom)"></div>
+      </div>
+      <div class="linha">
+        <label>Congregação que cuida da paróquia <span class="dica">(vazio = não aparece a seção dela)</span><input name="congregacao"></label>
+        <label>Frase do rodapé<input name="rodape" placeholder="Mantido pela Pascom da paróquia"></label>
+      </div>
+      <p class="dica">Para ver como ficou: salve e use <b>👁 Ver o site</b> (a prévia já mostra o tema novo).</p>
+    </div>
+    <div class="painel-aba" data-aba="textos">
+    <label>Nome da paróquia (título do site)<input name="paroquia"></label>
+    <div class="linha">
+      <label>Chamada<input name="titulo" placeholder="Livro Tombo digital"></label>
+      <label>Subtítulo<input name="subtitulo"></label>
+    </div>
+    <label>Apresentação <span class="dica">(aparece na página inicial)</span><textarea name="apresentacao" rows="5"></textarea></label>
+    <div class="linha">
+      <label>Horários <span class="dica">(missas, secretaria — uma linha por horário)</span><textarea name="horarios" rows="4"></textarea></label>
+      <label>Endereço<textarea name="endereco" rows="4"></textarea></label>
+    </div>
+    <div class="linha">
+      <label>Domínio próprio <span class="dica">(ex.: paroquiasjo.org.br — deixe vazio enquanto não tiver)</span><input name="dominio"></label>
+      <label>Contato no rodapé<input name="contato" placeholder="secretaria@…"></label>
+    </div>
+    </div>
+    <p class="erro" id="siteErro"></p>
+    <div class="botoes"><button type="button" class="fechar">Cancelar</button><span class="espaco"></span><button class="pri">Salvar</button></div>
+  </form>
+  <p class="dica">Depois de salvar, use <b>⟳ Atualizar o site</b> para mandar a mudança.</p>
+</dialog>
+
+<dialog id="dSenha">
+  <h2>Trocar a senha</h2>
+  <form id="fSenha">
+    <p class="dica" id="senhaAviso"></p>
+    <label id="senhaAtual">Senha atual<input name="atual" type="password" autocomplete="current-password"></label>
+    <label>Nova senha (pelo menos 8 caracteres)<input name="nova" type="password" required autocomplete="new-password"></label>
+    <label>Repita a nova senha<input name="nova2" type="password" required autocomplete="new-password"></label>
+    <p class="erro" id="senhaErro"></p>
+    <div class="botoes"><button type="button" class="fechar" id="senhaCancelar">Cancelar</button><span class="espaco"></span><button class="pri">Trocar</button></div>
+  </form>
+</dialog>
+
+<dialog id="dTexto">
+  <h2 id="textoTitulo"></h2>
+  <p class="dica" id="textoDica"></p>
+  <textarea id="textoValor" rows="4"></textarea>
+  <div class="botoes"><button type="button" class="fechar">Cancelar</button><span class="espaco"></span><button type="button" class="pri" id="textoOk">OK</button></div>
+</dialog>
+
+<div id="aviso" class="aviso" hidden></div>
+<div id="trabalhando" class="trabalhando" hidden><div class="roda"></div><p id="trabalhandoTxt">Um momento…</p></div>
+
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,395 @@
+// As entradas do Livro Tombo (registros): rascunho → revisão → publicada.
+// No repositório "redação":  rascunhos/<id>.json · entradas/<id>.json (publicadas) · fotos/<id>/<arquivo>.jpg · site.json
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+
+namespace MiguelAngelusPress
+{
+    // mídia de uma entrada: foto, animação (GIF ou vídeo curto, guardados no site) ou vídeo do YouTube (só o link)
+    sealed class Foto
+    {
+        public string Tipo { get; set; } = "foto";       // foto | gif | video | youtube
+        public string Url { get; set; } = "";            // youtube: o endereço
+        public string Arquivo { get; set; } = "";
+        public string Legenda { get; set; } = "";
+        public string Credito { get; set; } = "";
+    }
+
+    sealed class Entrada
+    {
+        public string Id { get; set; } = "";
+        public string Titulo { get; set; } = "";
+        public string Data { get; set; } = "";            // "1957", "1957-03" ou "1957-03-19"
+        public bool DataAproximada { get; set; }
+        public string Secao { get; set; } = "acontecimentos";
+        public string Texto { get; set; } = "";
+        public List<Foto> Fotos { get; set; } = new List<Foto>();
+        public string Fontes { get; set; } = "";
+        public bool AConfirmar { get; set; }
+        public string Estado { get; set; } = "rascunho";  // rascunho | revisao | publicada
+        public string Autor { get; set; } = "";
+        public string Revisor { get; set; } = "";
+        public string Criada { get; set; } = "";
+        public string Atualizada { get; set; } = "";
+        public string Publicada { get; set; } = "";
+        public string Observacao { get; set; } = "";       // recado do revisor para quem escreveu (não vai para o site)
+    }
+
+    sealed class SiteCfg
+    {
+        // o site é o da paróquia; o funcionamento é o de um livro tombo digital
+        public string Paroquia { get; set; } = "Paróquia São José Operário";
+        public string Titulo { get; set; } = "Livro Tombo digital";
+        public string Subtitulo { get; set; } = "Ilha do Governador · Rio de Janeiro · Missionários da Sagrada Família";
+        public string Apresentacao { get; set; } = "";
+        public string Endereco { get; set; } = "";       // "Visite-nos" na página inicial
+        public string Horarios { get; set; } = "";       // missas e secretaria (texto livre, uma linha por horário)
+        public string Dominio { get; set; } = "";
+        public string Contato { get; set; } = "";
+        public string Congregacao { get; set; } = "Missionários da Sagrada Família";   // quem cuida da paróquia (vazio = não mostra a seção)
+
+        // aparência (editor de layout simplificado). Os valores iniciais são os do primeiro site (SJO);
+        // um site novo começa com SiteCfg.Novo(): sem logos e sem congregação.
+        public string Tema { get; set; } = "livro";              // livro | azul | verde | vinho | moderno
+        public string CorDestaque { get; set; } = "";            // "#rrggbb" (vazio = a do tema)
+        public string FonteTitulos { get; set; } = "classica";   // classica | moderna
+        public string Logo { get; set; } = "embutido:brasao-paroquia.png";   // topo, capa e rodapé
+        public string Logo2 { get; set; } = "embutido:logo-pascom.png";      // rodapé (ex.: logo da Pascom)
+        public string Logo2Texto { get; set; } = "Pascom — Pastoral da Comunicação";
+        public string Rodape { get; set; } = "Mantido pela Pascom da paróquia";
+
+        public static SiteCfg Novo(string nome) => new SiteCfg
+        {
+            Paroquia = string.IsNullOrWhiteSpace(nome) ? "Nossa paróquia" : nome.Trim(), Subtitulo = "", Congregacao = "",
+            Logo = "", Logo2 = "", Logo2Texto = "", Rodape = "",
+        };
+    }
+
+    static class Secoes
+    {
+        public static readonly (string id, string nome, string desc)[] Todas =
+        {
+            ("origens", "Origens e fundação", "Como a paróquia começou"),
+            ("msf", "Missionários da Sagrada Família", "A congregação fundada pelo Pe. João Batista Berthier e a sua presença aqui"),
+            ("parocos", "Párocos e vigários", "Os padres que serviram a comunidade"),
+            ("matriz", "A igreja matriz", "A construção, as reformas e o que guarda"),
+            ("capelas", "Capelas e comunidades", "As comunidades que formam a paróquia"),
+            ("pastorais", "Pastorais e movimentos", "Quem serve e como"),
+            ("acontecimentos", "Acontecimentos", "Festas, visitas, celebrações e marcos"),
+        };
+        public static string Nome(string id) => Todas.FirstOrDefault(s => s.id == id).nome ?? "Acontecimentos";
+        // as seções deste site: a da congregação só aparece se houver uma (e leva o nome dela)
+        public static List<(string id, string nome, string desc)> Do(SiteCfg s) => Todas
+            .Where(x => x.id != "msf" || !string.IsNullOrWhiteSpace(s.Congregacao))
+            .Select(x => x.id == "msf" && s.Congregacao != "Missionários da Sagrada Família" ? (x.id, s.Congregacao.Trim(), "A congregação que cuida da paróquia e a sua presença aqui") : x)
+            .ToList();
+        public static string Nome(SiteCfg s, string id) => Do(s).FirstOrDefault(x => x.id == id).nome ?? Nome(id);
+    }
+
+    static class Entradas
+    {
+        static readonly JsonSerializerOptions js = new JsonSerializerOptions { WriteIndented = true };
+        static string CacheJson => Path.Combine(Program.PastaSite, "cache", "json");
+        public static string PastaFotos => Path.Combine(Program.PastaSite, "fotos");
+        static string Agora => DateTime.Now.ToString("yyyy-MM-dd HH:mm");
+        static string Quem => Equipe.Logado?.Nome ?? "?";
+
+        // ---------------------------------------------------------------- ler (com cache pelo sha: só baixa o que mudou)
+        static async Task<Entrada> LerJson(string caminho, string sha)
+        {
+            Directory.CreateDirectory(CacheJson);
+            var c = Path.Combine(CacheJson, sha + ".json");
+            byte[] b = File.Exists(c) ? File.ReadAllBytes(c) : null;
+            if (b == null) { b = await Repos.Redacao.Ler(caminho); if (b == null) return null; File.WriteAllBytes(c, b); }
+            return JsonSerializer.Deserialize<Entrada>(b);
+        }
+
+        // todas: (publicadas, rascunhos) — rascunho de uma publicada = alteração pendente
+        public static async Task<(List<Entrada> pub, List<Entrada> ras)> Todas()
+        {
+            var lista = await Repos.Redacao.Listar();
+            if (!Config.Atual.NoDrive && lista.ContainsKey(Nuvem.Marcador)) throw new ErroUsuario("a redação deste site mudou para o Google Drive da paróquia — peça ao administrador um arquivo do site (convite) novo");
+            async Task<List<Entrada>> De(string pasta)
+            {
+                var t = lista.Where(k => k.Key.StartsWith(pasta + "/") && k.Key.EndsWith(".json")).Select(k => LerJson(k.Key, k.Value)).ToList();
+                return (await Task.WhenAll(t)).Where(e => e != null).ToList();
+            }
+            return (await De("entradas"), await De("rascunhos"));
+        }
+
+        public static async Task<Entrada> Abrir(string id)
+        {
+            var b = await Repos.Redacao.Ler($"rascunhos/{id}.json") ?? await Repos.Redacao.Ler($"entradas/{id}.json");
+            if (b == null) return null;
+            var e = JsonSerializer.Deserialize<Entrada>(b);
+            await BaixarFotos(e);
+            return e;
+        }
+
+        public static async Task BaixarFotos(Entrada e)
+        {
+            var pasta = Path.Combine(PastaFotos, e.Id); Directory.CreateDirectory(pasta);
+            foreach (var f in e.Fotos)
+            {
+                if (f.Tipo == "youtube" || f.Arquivo == "") continue;
+                var local = Path.Combine(pasta, f.Arquivo);
+                if (File.Exists(local)) continue;
+                var b = await Repos.Redacao.Ler($"fotos/{e.Id}/{f.Arquivo}");
+                if (b != null) File.WriteAllBytes(local, b);
+            }
+        }
+
+        // ---------------------------------------------------------------- novo id: ano + título (sem acento)
+        public static string Slug(string s, int max = 50)
+        {
+            var n = (s ?? "").Normalize(NormalizationForm.FormD); var sb = new StringBuilder();
+            foreach (var ch in n)
+            {
+                if (CharUnicodeInfo.GetUnicodeCategory(ch) == UnicodeCategory.NonSpacingMark) continue;
+                var c = char.ToLowerInvariant(ch);
+                if (c >= 'a' && c <= 'z' || c >= '0' && c <= '9') sb.Append(c);
+                else if (sb.Length > 0 && sb[^1] != '-') sb.Append('-');
+            }
+            var r = sb.ToString().Trim('-');
+            return r.Length > max ? r.Substring(0, max).Trim('-') : r;
+        }
+        static async Task<string> NovoId(Entrada e)
+        {
+            var ano = e.Data.Length >= 4 ? e.Data.Substring(0, 4) : "sem-data";
+            var bas = ano + "-" + (Slug(e.Titulo) is string s && s != "" ? s : "registro");
+            var existentes = (await Repos.Redacao.Listar()).Keys.Select(k => Path.GetFileNameWithoutExtension(k)).ToHashSet();
+            var id = bas; for (int i = 2; existentes.Contains(id); i++) id = bas + "-" + i;
+            return id;
+        }
+
+        public static string ValidarData(string d)
+        {
+            d = (d ?? "").Trim();
+            if (d == "") return "falta a data (pode ser só o ano, ex.: 1957)";
+            var ok = DateTime.TryParseExact(d, new[] { "yyyy", "yyyy-MM", "yyyy-MM-dd" }, CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
+            return ok ? null : "a data deve ser 1957, 1957-03 ou 1957-03-19";
+        }
+
+        // ---------------------------------------------------------------- salvar rascunho (ou mandar para revisão)
+        public static async Task<Entrada> Salvar(Entrada e, bool paraRevisao)
+        {
+            if (string.IsNullOrWhiteSpace(e.Titulo)) throw new ErroUsuario("falta o título");
+            if (ValidarData(e.Data) is string ed) throw new ErroUsuario(ed);
+            e.Titulo = e.Titulo.Trim(); e.Data = e.Data.Trim();
+            bool novo = string.IsNullOrEmpty(e.Id);
+            if (novo) { e.Id = await NovoId(e); e.Criada = Agora; e.Autor = Quem; Fotos.MoverNovas(e); }
+            e.Estado = paraRevisao ? "revisao" : "rascunho";
+            e.Atualizada = Agora;
+            var mud = new Dictionary<string, byte[]> { [$"rascunhos/{e.Id}.json"] = JsonSerializer.SerializeToUtf8Bytes(e, js) };
+            // fotos novas (as que estão só neste computador)
+            var noRepo = await Repos.Redacao.Listar($"fotos/{e.Id}");
+            foreach (var f in e.Fotos)
+            {
+                if (f.Tipo == "youtube" || f.Arquivo == "") continue;
+                var cam = $"fotos/{e.Id}/{f.Arquivo}";
+                if (noRepo.ContainsKey(cam)) continue;
+                var local = Path.Combine(PastaFotos, e.Id, f.Arquivo);
+                if (File.Exists(local)) mud[cam] = File.ReadAllBytes(local);
+            }
+            await Repos.Redacao.Gravar(mud, (paraRevisao ? "Para revisão: " : "Rascunho: ") + e.Titulo, Quem);
+            return e;
+        }
+
+        // ---------------------------------------------------------------- aprovar e publicar (revisor)
+        public static async Task Publicar(string id, Action<string> andamento)
+        {
+            if (Equipe.Logado?.PodePublicar != true) throw new ErroUsuario("só revisores publicam");
+            var b = await Repos.Redacao.Ler($"rascunhos/{id}.json") ?? throw new ErroUsuario("não achei o rascunho");
+            var e = JsonSerializer.Deserialize<Entrada>(b);
+            e.Estado = "publicada"; e.Revisor = Quem; e.Publicada = Agora; e.Observacao = "";
+            var mud = new Dictionary<string, byte[]>
+            {
+                [$"entradas/{id}.json"] = JsonSerializer.SerializeToUtf8Bytes(e, js),
+                [$"rascunhos/{id}.json"] = null,
+            };
+            // fotos que saíram da entrada: apagar
+            var usadas = e.Fotos.Select(f => $"fotos/{id}/{f.Arquivo}").ToHashSet();
+            foreach (var k in (await Repos.Redacao.Listar($"fotos/{id}")).Keys) if (!usadas.Contains(k)) mud[k] = null;
+            andamento?.Invoke("guardando o registro aprovado…");
+            await Repos.Redacao.Gravar(mud, "Publicado: " + e.Titulo, Quem);
+            await Gerador.PublicarSite(andamento, "Publicado: " + e.Titulo);
+        }
+
+        public static async Task Devolver(string id, string observacao)
+        {
+            if (Equipe.Logado?.PodePublicar != true) throw new ErroUsuario("só revisores devolvem");
+            var b = await Repos.Redacao.Ler($"rascunhos/{id}.json") ?? throw new ErroUsuario("não achei o rascunho");
+            var e = JsonSerializer.Deserialize<Entrada>(b);
+            e.Estado = "rascunho"; e.Observacao = (observacao ?? "").Trim(); e.Atualizada = Agora;
+            await Repos.Redacao.Gravar(new Dictionary<string, byte[]> { [$"rascunhos/{id}.json"] = JsonSerializer.SerializeToUtf8Bytes(e, js) }, "Devolvido para ajustes: " + e.Titulo, Quem);
+        }
+
+        public static async Task Despublicar(string id, Action<string> andamento)
+        {
+            if (Equipe.Logado?.PodePublicar != true) throw new ErroUsuario("só revisores tiram registros do site");
+            var b = await Repos.Redacao.Ler($"entradas/{id}.json") ?? throw new ErroUsuario("não achei o registro publicado");
+            var e = JsonSerializer.Deserialize<Entrada>(b);
+            e.Estado = "rascunho"; e.Atualizada = Agora;
+            var mud = new Dictionary<string, byte[]> { [$"entradas/{id}.json"] = null };
+            if (await Repos.Redacao.Ler($"rascunhos/{id}.json") == null) mud[$"rascunhos/{id}.json"] = JsonSerializer.SerializeToUtf8Bytes(e, js);
+            await Repos.Redacao.Gravar(mud, "Tirado do site: " + e.Titulo, Quem);
+            await Gerador.PublicarSite(andamento, "Tirado do site: " + e.Titulo);
+        }
+
+        // apaga o rascunho; se a entrada nunca foi publicada, apaga também as fotos
+        public static async Task ExcluirRascunho(string id)
+        {
+            var b = await Repos.Redacao.Ler($"rascunhos/{id}.json") ?? throw new ErroUsuario("não achei o rascunho");
+            var e = JsonSerializer.Deserialize<Entrada>(b);
+            if (Equipe.Logado?.PodePublicar != true && e.Autor != Quem) throw new ErroUsuario("só quem escreveu (ou um revisor) pode apagar este rascunho");
+            var mud = new Dictionary<string, byte[]> { [$"rascunhos/{id}.json"] = null };
+            var pub = await Repos.Redacao.Ler($"entradas/{id}.json");
+            var usadas = pub == null ? new HashSet<string>() : JsonSerializer.Deserialize<Entrada>(pub).Fotos.Select(f => $"fotos/{id}/{f.Arquivo}").ToHashSet();
+            foreach (var k in (await Repos.Redacao.Listar($"fotos/{id}")).Keys) if (!usadas.Contains(k)) mud[k] = null;
+            await Repos.Redacao.Gravar(mud, "Rascunho apagado: " + e.Titulo, Quem);
+        }
+
+        // ---------------------------------------------------------------- site.json
+        public static async Task<SiteCfg> LerSite()
+        {
+            var b = await Repos.Redacao.Ler("site.json");
+            var s = b == null ? new SiteCfg() : JsonSerializer.Deserialize<SiteCfg>(b) ?? new SiteCfg();
+            if (!Repos.ModoLocal) Sites.Renomear(s.Paroquia);   // a lista de sites mostra o nome da paróquia
+            return s;
+        }
+        // primeiro site.json de um site novo (só se a redação ainda não tiver um)
+        public static async Task IniciarSite(string nome)
+        {
+            if (await Repos.Redacao.Ler("site.json") != null) return;
+            await Repos.Redacao.Gravar(new Dictionary<string, byte[]> { ["site.json"] = JsonSerializer.SerializeToUtf8Bytes(SiteCfg.Novo(nome), js) }, "Site novo: " + nome, "Clara Press");
+        }
+
+        // logos: reduz (lado maior 600, mantém o fundo transparente), guarda na redação em layout/ e no cache local
+        public static string PastaLayout => Path.Combine(PastaFotos, "_layout");
+        public static async Task<string> NovoLogo(string origem)
+        {
+            if (Equipe.Logado?.Admin != true) throw new ErroUsuario("só o administrador muda a aparência do site");
+            var ext = Path.GetExtension(origem).ToLowerInvariant();
+            if (!new[] { ".png", ".jpg", ".jpeg", ".bmp", ".gif" }.Contains(ext)) throw new ErroUsuario("use uma imagem PNG (de preferência com fundo transparente) ou JPG");
+            byte[] png;
+            using (var img = System.Drawing.Image.FromFile(origem))
+            {
+                double k = Math.Min(1.0, 600.0 / Math.Max(img.Width, img.Height));
+                int w = Math.Max(1, (int)(img.Width * k)), h = Math.Max(1, (int)(img.Height * k));
+                using var bmp = new System.Drawing.Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+                using (var g = System.Drawing.Graphics.FromImage(bmp)) { g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic; g.Clear(System.Drawing.Color.Transparent); g.DrawImage(img, 0, 0, w, h); }
+                using var ms = new MemoryStream(); bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png); png = ms.ToArray();
+            }
+            var nome = "logo-" + DateTime.Now.ToString("yyyyMMddHHmmss") + ".png";
+            Directory.CreateDirectory(PastaLayout); File.WriteAllBytes(Path.Combine(PastaLayout, nome), png);
+            await Repos.Redacao.Gravar(new Dictionary<string, byte[]> { ["layout/" + nome] = png }, "Logo novo", Quem);
+            return nome;
+        }
+        public static async Task<byte[]> LerLogo(string nome)
+        {
+            if (string.IsNullOrWhiteSpace(nome)) return null;
+            if (nome.StartsWith("embutido:")) { var e = Path.Combine(Program.Pasta, "modelo-site", "img", nome.Substring(9)); return File.Exists(e) ? File.ReadAllBytes(e) : null; }
+            var local = Path.Combine(PastaLayout, nome);
+            if (File.Exists(local)) return File.ReadAllBytes(local);
+            var b = await Repos.Redacao.Ler("layout/" + nome);
+            if (b != null) { Directory.CreateDirectory(PastaLayout); File.WriteAllBytes(local, b); }
+            return b;
+        }
+
+        public static async Task SalvarSite(SiteCfg s)
+        {
+            if (Equipe.Logado?.Admin != true) throw new ErroUsuario("só o administrador muda os dados do site");
+            s.Dominio = (s.Dominio ?? "").Trim().ToLowerInvariant().Replace("https://", "").Replace("http://", "").TrimEnd('/');
+            if (!new[] { "livro", "azul", "verde", "vinho", "moderno" }.Contains(s.Tema)) s.Tema = "livro";
+            if (!Regex.IsMatch(s.CorDestaque ?? "", "^#[0-9a-fA-F]{6}$")) s.CorDestaque = "";
+            if (s.FonteTitulos != "moderna") s.FonteTitulos = "classica";
+            await Repos.Redacao.Gravar(new Dictionary<string, byte[]> { ["site.json"] = JsonSerializer.SerializeToUtf8Bytes(s, js) }, "Dados do site", Quem);
+        }
+    }
+
+    // ---------------------------------------------------------------- fotos: reduz (lado maior 1600) e grava em JPEG
+    static class Fotos
+    {
+        public const long MaxGif = 8L << 20, MaxVideo = 25L << 20;   // o GitHub aceita até 100 MB por arquivo e ~1 GB no site todo
+        public static readonly string[] ExtImagem = { ".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff" };
+        public static readonly string[] ExtVideo = { ".mp4", ".webm" };
+
+        // devolve (tipo, nome do arquivo guardado). Fotos são reduzidas; GIF e vídeo curto vão como estão (com limite de tamanho).
+        public static (string tipo, string nome) Preparar(string origem, string idEntrada)
+        {
+            var pasta = Path.Combine(Entradas.PastaFotos, string.IsNullOrEmpty(idEntrada) ? "_nova" : idEntrada);
+            Directory.CreateDirectory(pasta);
+            var ext = Path.GetExtension(origem).ToLowerInvariant();
+            var bas = DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Entradas.Slug(Path.GetFileNameWithoutExtension(origem), 30);
+            var tam = new FileInfo(origem).Length;
+            if (ext == ".gif")
+            {
+                if (tam > MaxGif) throw new ErroUsuario($"o GIF tem {tam >> 20} MB — o limite é {MaxGif >> 20} MB. Salve como vídeo MP4 (fica bem menor) ou publique no YouTube e use o link.");
+                File.Copy(origem, Path.Combine(pasta, bas + ".gif")); return ("gif", bas + ".gif");
+            }
+            if (ExtVideo.Contains(ext))
+            {
+                if (tam > MaxVideo) throw new ErroUsuario($"o vídeo tem {tam >> 20} MB — o limite para guardar no site é {MaxVideo >> 20} MB (animações curtas). Vídeos maiores: publique no YouTube e use \"Vídeo do YouTube\".");
+                File.Copy(origem, Path.Combine(pasta, bas + ext)); return ("video", bas + ext);
+            }
+            if (!ExtImagem.Contains(ext)) throw new ErroUsuario("tipo de arquivo não aceito: " + ext);
+            using var img = Image.FromFile(origem);
+            Orientar(img);
+            Reduzir(img, 1600, Path.Combine(pasta, bas + ".jpg"), 84);
+            return ("foto", bas + ".jpg");
+        }
+
+        // youtube.com/watch?v=ID, youtu.be/ID, youtube.com/shorts/ID → ID (null se não for do YouTube)
+        public static string IdYoutube(string url)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(url ?? "", @"(?:youtube\.com/(?:watch\?(?:.*&)?v=|shorts/|embed/|live/)|youtu\.be/)([A-Za-z0-9_-]{11})");
+            return m.Success ? m.Groups[1].Value : null;
+        }
+        // a câmera do celular grava a foto "deitada" e diz como girar (EXIF 0x0112)
+        static void Orientar(Image img)
+        {
+            if (!img.PropertyIdList.Contains(0x0112)) return;
+            var o = img.GetPropertyItem(0x0112).Value[0];
+            var r = o switch { 3 => RotateFlipType.Rotate180FlipNone, 6 => RotateFlipType.Rotate90FlipNone, 8 => RotateFlipType.Rotate270FlipNone, _ => RotateFlipType.RotateNoneFlipNone };
+            if (r != RotateFlipType.RotateNoneFlipNone) img.RotateFlip(r);
+            img.RemovePropertyItem(0x0112);
+        }
+        public static void Reduzir(Image img, int lado, string destino, long qualidade)
+        {
+            double k = Math.Min(1.0, (double)lado / Math.Max(img.Width, img.Height));
+            int w = Math.Max(1, (int)Math.Round(img.Width * k)), h = Math.Max(1, (int)Math.Round(img.Height * k));
+            using var bmp = new Bitmap(w, h);
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.HighQuality; g.SmoothingMode = SmoothingMode.HighQuality;
+                g.Clear(Color.White); g.DrawImage(img, 0, 0, w, h);
+            }
+            var cod = ImageCodecInfo.GetImageEncoders().First(c => c.MimeType == "image/jpeg");
+            using var ps = new EncoderParameters(1); ps.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, qualidade);
+            bmp.Save(destino, cod, ps);
+        }
+        // fotos de uma entrada nova (ainda sem id) passam para a pasta da entrada depois de salvar
+        public static void MoverNovas(Entrada e)
+        {
+            var de = Path.Combine(Entradas.PastaFotos, "_nova"); if (!Directory.Exists(de)) return;
+            var para = Path.Combine(Entradas.PastaFotos, e.Id); Directory.CreateDirectory(para);
+            foreach (var f in e.Fotos)
+            {
+                var o = Path.Combine(de, f.Arquivo);
+                if (File.Exists(o) && !File.Exists(Path.Combine(para, f.Arquivo))) File.Move(o, Path.Combine(para, f.Arquivo));
+            }
+        }
+    }
+
+    sealed class ErroUsuario : Exception { public ErroUsuario(string m) : base(m) { } }
+}
