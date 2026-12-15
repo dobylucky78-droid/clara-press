@@ -159,3 +159,25 @@ img.logo { width: 1.25em; height: 1.25em; vertical-align: -0.25em; border-radius
 /* versão nova disponível */
 .faixa-atualizar { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; gap: 10px; justify-content: center; padding: 8px 14px; background: #6b3f22; color: #fff3df; font-size: 14px; }
 .faixa-atualizar[hidden] { display: none; }
+/* (13/12/2026, MAT-0049) menu preso no topo ao rolar a tela, como no Cast */
+header.barra { position: sticky; top: 0; z-index: 60; }
+/* (13/12/2026) Sobre: abre no ícone ou no nome, como nos outros programas da série */
+.marca-sobre { cursor: pointer; border-radius: 6px; padding: 2px 4px; }
+.marca-sobre:hover, .marca-sobre:focus-visible { background: var(--painel2); outline: none; }
+dialog.sobre { width: min(680px, 92vw); max-height: 94vh; }
+dialog.sobre p { margin: 0 0 10px; }
+.sobre-topo { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+.sobre-topo img { width: 56px; height: 56px; border-radius: 12px; }
+.sobre-nome { font-size: 24px; font-weight: 800; letter-spacing: -.3px; font-family: "Palatino Linotype", Georgia, serif; }
+.sobre-nome .ouro { color: var(--ouro); }
+.sobre-nome .press { color: var(--rubrica); font-style: italic; }
+.creditos { display: flex; flex-direction: column; gap: 10px; padding: 12px 0; margin: 4px 0 10px; border-top: 1px solid var(--borda); border-bottom: 1px solid var(--borda); }
+.credito { display: flex; align-items: center; gap: 12px; }
+.credito > div:last-child { display: flex; flex-direction: column; }
+.credito .foto { width: 54px; height: 54px; object-fit: cover; border: 2px solid var(--ouro); border-radius: 50%; flex: 0 0 auto; }
+.sobre-brasoes { display: flex; justify-content: center; gap: 14px; }
+.sobre-brasoes figure { margin: 0; flex: 0 1 220px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.sobre-brasoes img { height: 70px; width: 100%; object-fit: contain; background: #fff; border-radius: 10px; padding: 8px; }
+.sobre-brasoes figcaption { font-size: 12px; color: var(--cinza); text-align: center; }
+.sobre-redes { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 12px 0 4px; }
+.sobre-redes button { border-radius: 18px; padding: 5px 12px; font-size: 13px; }

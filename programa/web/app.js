@@ -470,6 +470,25 @@ async function procurarVersaoNova() {
     $('#faixaAtualizar').hidden = false;
   } catch (e) { /* sem internet: tenta na próxima vez que abrir */ }
 }
+// (13/12/2026) Sobre: clique no ícone ou no nome (padrão da série)
+function abrirSobre() { $('#sobreVersao').textContent = 'versão ' + (EST?.versao || ''); const d = $('#dlgSobre'); if (!d.open) d.showModal(); }
+$('.marca-sobre').addEventListener('click', abrirSobre);
+$('.marca-sobre').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirSobre(); } });
+document.querySelectorAll('#dlgSobre [data-link]').forEach(b => b.addEventListener('click', () => pedir('link', { url: b.dataset.link }).catch(() => { })));
+$('#dlgSobre').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close(); });   // clique fora fecha
+// (13/12/2026) ⬆ Buscar atualização: procura na hora (além da procura sozinha ao abrir) e diz o resultado
+$('#btnBuscarVersao').addEventListener('click', async () => {
+  try {
+    const a = await trabalhar('Procurando versão nova…', () => pedir('atualizacao'));
+    if (a && a.nova && a.url) {
+      ATUALIZACAO = a;
+      $('#faixaAtualizarTexto').textContent = `Saiu a Clara Press ${a.nova} (você está na ${a.atual}).`;
+      $('#faixaAtualizar').hidden = false;
+    } else if (a && a.erro) aviso(a.erro, true);
+    else if (a && a.ligada === false) aviso(`Esta cópia (${a.atual}) não é a instalada assinada: a atualização automática fica desligada.`);
+    else aviso(`Você já está na versão mais nova (${a?.atual || EST.versao}).`);
+  } catch (e) { aviso('Não deu para procurar agora (sem internet?): ' + e.message, true); }
+});
 $('#btnAtualizarDepois').addEventListener('click', () => { $('#faixaAtualizar').hidden = true; });
 $('#btnAtualizar').addEventListener('click', async () => {
   if (!ATUALIZACAO) return;

@@ -65,7 +65,8 @@ main { flex: 1; width: 100%; max-width: 1080px; margin: 0 auto; padding: 0 20px 
 .folha h1 { font-family: var(--titulo); font-weight: normal; font-size: clamp(28px, 5vw, 40px); line-height: 1.2; margin: 0 0 10px; }
 .intro { color: var(--tinta-suave); font-style: italic; margin: 0; }
 .apresentacao > p:first-of-type::first-letter, .registro .texto > p:first-of-type::first-letter {
-  float: left; font-family: var(--titulo); font-size: 3.4em; line-height: .9; padding: 6px 8px 0 0; color: var(--rubrica);
+  /* (1.0.2) letra grande na mesma linha: o texto continua na base dela, não no alto */
+  font-family: var(--titulo); font-size: 3.4em; line-height: 1; padding-right: 3px; color: var(--rubrica);
 }
 .vazio { color: var(--tinta-suave); font-style: italic; text-align: center; }
 .miudo { font-size: 14px; color: var(--tinta-suave); }

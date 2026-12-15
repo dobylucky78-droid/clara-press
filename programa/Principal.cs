@@ -77,7 +77,7 @@ namespace MiguelAngelusPress
 
         static void Abrir(string url)
         {
-            if (url.StartsWith("https://") || url.StartsWith("http://")) try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { }
+            if (url.StartsWith("https://") || url.StartsWith("http://") || url.StartsWith("mailto:")) try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { }
         }
         void Enviar(object o) { if (web.CoreWebView2 != null && !IsDisposed) web.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(o, js)); }
         void Andamento(string t) { if (InvokeRequired) BeginInvoke(new Action(() => Enviar(new { tipo = "andamento", texto = t }))); else Enviar(new { tipo = "andamento", texto = t }); }

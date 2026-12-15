@@ -79,12 +79,13 @@
 <div id="faixaAtualizar" class="faixa-atualizar" hidden><span id="faixaAtualizarTexto"></span> <button type="button" id="btnAtualizar" class="pri">Atualizar agora</button> <button type="button" id="btnAtualizarDepois">Depois</button></div>
 <section id="telaPrincipal" class="tela" hidden>
   <header class="barra">
-    <div class="marca"><img class="logo" src="icone.svg" alt=""> <b>Clara Press</b> <select class="selSite" title="Trocar de site"></select></div>
+    <div class="marca"><span class="marca-sobre" role="button" tabindex="0" title="Sobre a Clara Press"><img class="logo" src="icone.svg" alt=""> <b>Clara Press</b></span> <select class="selSite" title="Trocar de site"></select></div>
     <div class="acoes">
       <button id="btnVerPrevia" title="Ver o site inteiro como está (com o que já foi publicado)">👁 Ver o site</button>
       <button id="btnPublicarTudo" data-papel="revisor" title="Gerar o site de novo e mandar (use depois de mudar os dados do site)">⟳ Atualizar o site</button>
       <button id="btnSite" data-papel="admin">⚙ Dados do site</button>
       <button id="btnEquipe" data-papel="admin">👥 Equipe</button>
+      <button id="btnBuscarVersao" title="Procurar agora se saiu uma versão nova da Clara Press">⬆ Buscar atualização</button>
       <span class="quem" id="quem"></span>
       <button id="btnSenha" title="Trocar a minha senha">🔑</button>
       <button id="btnSair">Sair</button>
@@ -154,6 +155,37 @@
 <!-- ============ janelas ============ -->
 <div id="fundo" hidden></div>
 
+<!-- (13/12/2026) Sobre: abre no ícone ou no nome do programa, como nos outros da série -->
+<dialog id="dlgSobre" class="sobre">
+  <form method="dialog">
+    <div class="sobre-topo"><img src="icone.svg" alt=""><div><div class="sobre-nome"><span class="ouro">Clara</span> <span class="press">Press</span></div>
+      <div class="dica">O Livro Tombo digital da paróquia · da série MiguelAngelus · <span id="sobreVersao"></span></div></div></div>
+    <p>A <b>Clara Press</b> é o programa da Pascom da <b>Paróquia São José Operário</b> para escrever, revisar e publicar o site da
+      paróquia como um <b>Livro Tombo digital</b>: a história da comunidade, os acontecimentos e as celebrações, com fotos e vídeos,
+      registrados por uma equipe e guardados para quem vier depois.</p>
+    <p>O nome é uma homenagem à <b>Ana Clara</b>, coroinha da paróquia e especialista em vídeos para as redes sociais — a mesma
+      inspiração do <b>Clara Studio</b>.</p>
+    <p class="dica"><b>Clara</b>, de quem ilumina e deixa as coisas claras; <b>Press</b>, de imprensa: o registro do que a comunidade vive.
+      Faz parte da série, ao lado do <b>MiguelAngelus</b>, da <b>Secretaria</b>, do <b>Cast</b>, da <b>Mesa</b> e do <b>Clara Studio</b>.</p>
+    <div class="creditos">
+      <div class="credito"><img class="foto" src="img/foto-ana-clara.webp" alt="Ana Clara">
+        <div><span class="dica">Inspirou o nome</span><b>Ana Clara</b></div></div>
+      <div class="credito"><img class="foto" src="img/foto-marcio.webp" alt="Marcio">
+        <div><span class="dica">Idealizou e desenvolveu a Clara Press</span><b>Marcio Aurelio Rios Martins</b></div></div>
+    </div>
+    <div class="sobre-brasoes">
+      <figure><img src="img/brasao-paroquia.webp" alt="Brasão da Paróquia São José Operário"><figcaption>Paróquia São José Operário (RJ)</figcaption></figure>
+      <figure><img src="img/brasao-pascom.webp" alt="Pascom"><figcaption>Pascom São José Operário</figcaption></figure>
+    </div>
+    <div class="sobre-redes">
+      <button type="button" data-link="https://pascom-sjo.github.io/">🌐 pascom-sjo.github.io</button>
+      <button type="button" data-link="https://www.youtube.com/@SaoJos%C3%A9Oper%C3%A1rioIlha">▶ São José Operário Ilha</button>
+      <button type="button" data-link="mailto:contato.miguelangelus@gmail.com">✉ contato.miguelangelus@gmail.com</button>
+    </div>
+    <p class="dica" style="text-align:center;margin:6px 0 0">Programa livre (licença MIT), feito para as paróquias.</p>
+    <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="pri" value="ok">OK</button></div>
+  </form>
+</dialog>
 <dialog id="dPrevia" class="previa">
   <div class="previa-topo"><b>Pré-visualização</b> <span class="dica">— é assim que vai ficar no site (nada foi publicado ainda)</span><span class="espaco"></span><button id="fecharPrevia">Fechar</button></div>
   <iframe id="framePrevia" title="Pré-visualização"></iframe>
