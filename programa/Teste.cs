@@ -551,7 +551,8 @@ namespace MiguelAngelusPress
         {
             if (!Repos.ModoLocal) { Console.WriteLine("só roda com PRESS_REPO_LOCAL (nunca publica no site de verdade)"); return 2; }
             foreach (var v in new[] { "PRESS_REDES_TESTE", "PRESS_AGENDA_TESTE", "PRESS_AOVIVO_TESTE", "PRESS_INFANTIL_TESTE", "PRESS_TIRINHAS_TESTE", "PRESS_PASTORAIS_TESTE", "PRESS_CAMPANHAS_TESTE", "PRESS_NOTICIAS_TESTE" })
-                Environment.SetEnvironmentVariable(v, null);
+                // (24/12) PRESS_MANTER_TESTE=PRESS_TIRINHAS_TESTE,… mantém essas pastas de teste (prévia com dados reais + um item de mentira)
+                if (!(Environment.GetEnvironmentVariable("PRESS_MANTER_TESTE") ?? "").Split(',').Contains(v)) Environment.SetEnvironmentVariable(v, null);
             if (await Equipe.Vazia()) await Equipe.CriarPrimeiroAdmin("teste", "Teste da nuvem", "ler-nuvem-" + Guid.NewGuid().ToString("N")[..12]);
             else Console.WriteLine("(usando a equipe que já está nesta pasta de teste)");
             var s = await Entradas.LerSite(); s.Modelo = "paroquia";

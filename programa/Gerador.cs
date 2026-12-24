@@ -492,7 +492,7 @@ namespace MiguelAngelusPress
             var dia = DateTime.TryParse(t.Data, out var d) ? d.ToString("d 'de' MMMM", new System.Globalization.CultureInfo("pt-BR")) : t.Data;
             var hoje = t.Data == DateTime.Today.ToString("yyyy-MM-dd");
             return $"<figure class=\"tirinha{(grande ? " grande" : "")}\"><a href=\"tirinhas/{H(t.Arquivo)}\" target=\"_blank\" rel=\"noopener\"><img src=\"tirinhas/{H(t.Arquivo)}\" alt=\"{H(t.Alt)}\" loading=\"lazy\"></a>"
-                + $"<figcaption><b>{H(t.Santo)}</b>{(Tem(t.Titulo) ? " · " + H(t.Titulo) : "")}<span>{(hoje ? "Hoje, " : "")}{H(dia)}</span></figcaption></figure>";
+                + $"<figcaption><b>{H(t.Santo)}</b>{(Tem(t.Titulo) ? "<i class=\"tirinha-titulo\">" + H(t.Titulo) + "</i>" : "")}<span>{(hoje ? "Hoje, " : "")}{H(dia)}</span></figcaption></figure>";
         }
 
         static string CartaoInfantil(VideoInfantil v) =>

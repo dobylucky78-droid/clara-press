@@ -43,6 +43,31 @@ namespace MiguelAngelusPress
                 + $"<span class=\"pt-txt\">{Chapeu(icone + " " + nome + tipo, "rede-" + p.Rede)}<span class=\"pt-titulo\">{(Tem(p.Titulo) ? H(p.Titulo) : "Ver a postagem")}</span><span class=\"pt-data\">{DataRede(p.Data)}</span></span></a>";
         }
 
+        // (24/12/2026) tirinha deitada, estilo gibi: recorta os quadros da imagem em pé que o Studio manda
+        // (largura 1080; cabeçalho 176; quadros de 1044×810 com margem 18) e põe lado a lado, com cortes tortos
+        const double TirW = 1080, TirCab = 176, TirQW = 1044, TirQH = 810, TirM = 18, TirRod = 60;
+        static string TirinhaDeitada(TirinhaSite t, bool temPagina)
+        {
+            int n = Math.Max(1, System.Text.RegularExpressions.Regex.Matches(t.Alt ?? "", @"Quadro \d+:").Count);
+            if (n > 4) n = 4;
+            double altura = TirCab + n * TirQH + (n + 1) * TirM + TirRod;
+            string P(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);
+            var src = "tirinhas/" + H(t.Arquivo);
+            var sb = new StringBuilder("<section class=\"pt-secao gibi\" aria-label=\"Tirinha do santo do dia\">");
+            sb.Append($"<div class=\"gibi-topo\"><span class=\"gibi-selo\">Tirinha do dia</span><span class=\"gibi-santo\">{H(t.Santo)}</span>{(Tem(t.Titulo) ? $"<span class=\"gibi-titulo\">{H(t.Titulo)}</span>" : "")}</div>");
+            // a imagem inteira (celular, leitor de tela) e os quadros deitados (tela larga; decorativos — o texto está no alt)
+            sb.Append($"<a class=\"gibi-empe\" href=\"{src}\" target=\"_blank\" rel=\"noopener\"><img src=\"{src}\" alt=\"{H(t.Alt)}\" loading=\"lazy\"></a>");
+            sb.Append($"<div class=\"gibi-quadros q{n}\" aria-hidden=\"true\">");
+            for (int i = 0; i < n; i++)
+            {
+                double y = TirCab + TirM + i * (TirQH + TirM);
+                sb.Append($"<a class=\"gibi-q gibi-q{i + 1}\" href=\"{src}\" target=\"_blank\" rel=\"noopener\" tabindex=\"-1\"><span class=\"gibi-recorte\">"
+                    + $"<img src=\"{src}\" alt=\"\" loading=\"lazy\" style=\"width:{P(TirW / TirQW * 100)}%;left:-{P(TirM / TirQW * 100)}%;top:-{P(y / TirQH * 100)}%\"></span></a>");
+            }
+            sb.Append("</div>");
+            if (temPagina) sb.Append("<p class=\"mais\"><a href=\"infantil.html\">Mais tirinhas e vídeos para as crianças →</a></p>");
+            return sb.Append("</section>\n").ToString();
+        }
         static string CartaoCampanha(CampanhaSite c, bool grande)
         {
             var pct = Math.Max(0, Math.Min(100, c.Pct));
@@ -159,6 +184,9 @@ namespace MiguelAngelusPress
             else if (Tem(s.Apresentacao)) c.Append($"<section class=\"apresentacao folha\">{Marcacao(s.Apresentacao)}</section>\n");
             c.Append(FaixaJubileu(s, areas));
 
+            // (24/12/2026) a tirinha do dia logo abaixo do jubileu, DEITADA como gibi (os quadros recortados da imagem em pé);
+            // no celular fica a imagem em pé
+            if (tirinhasAtual.Count > 0) c.Append(TirinhaDeitada(tirinhasAtual[0], areas.Contains("infantil")));
             c.Append("<div class=\"pt-colunas\"><div class=\"pt-principal\">\n");
             // ---- redes: uma coluna por rede (as mais novas de cada), como as "editorias"
             var resto = posts.Where(p => !usados.Contains(p)).ToList();
@@ -211,13 +239,11 @@ namespace MiguelAngelusPress
                 if (areas.Contains("pastorais")) c.Append("<p class=\"mais\"><a href=\"pastorais.html\">Todas as pastorais →</a></p>");
                 c.Append("</section>\n");
             }
-            // ---- infantil
-            if (tirinhasAtual.Count > 0 || infantilAtual.Count > 0)
+            // ---- infantil: os vídeos (a tirinha está lá em cima)
+            if (infantilAtual.Count > 0)
             {
                 c.Append("<section class=\"pt-secao pt-infantil\"><h2 class=\"pt-faixa\">🧸 Para as crianças</h2><div class=\"inf-inicio\">");
-                if (tirinhasAtual.Count > 0) c.Append(CartaoTirinha(tirinhasAtual[0], true, true));
-                if (infantilAtual.Count > 0) c.Append("<div class=\"videos-inf um\">" + CartaoInfantil(infantilAtual[0]) + "</div>");
-                c.Append("</div>");
+                c.Append("<div class=\"videos-inf um\">" + CartaoInfantil(infantilAtual[0]) + "</div></div>");
                 if (areas.Contains("infantil")) c.Append("<p class=\"mais\"><a href=\"infantil.html\">Mais tirinhas e vídeos →</a></p>");
                 c.Append("</section>\n");
             }
@@ -236,8 +262,7 @@ namespace MiguelAngelusPress
                 c.Append("<section class=\"pt-secao\"><h2 class=\"pt-faixa\">🌍 Notícias da Igreja</h2><ul class=\"pt-noticias\">");
                 foreach (var n in nots) c.Append(ItemNoticia(n));
                 c.Append("</ul><p class=\"pt-fonte\">Manchetes dos sites citados; a notícia abre no site de origem.</p></section>\n");
-            }
-            c.Append("</div>\n<aside class=\"pt-lateral\">\n");
+            }            c.Append("</div>\n<aside class=\"pt-lateral\">\n");
             c.Append(CaixaPadroeiro(s, true));
             c.Append(ProximasCelebracoes(2, 10, areas.Contains("comunidades")));
             var semCartaz = agendaAtual.Where(e => !cartazes.Contains(e)).Take(5).ToList();
