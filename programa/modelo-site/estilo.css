@@ -169,3 +169,137 @@ blockquote { margin: 22px 0; padding: 6px 22px; border-left: 3px solid var(--our
 .rodape .logos { display: flex; justify-content: center; align-items: center; gap: 34px; margin: 4px 0 14px; }
 .rodape .logos img { height: 84px; width: auto; max-width: 260px; object-fit: contain; }
 @media (max-width: 600px) { .brasao-capa { width: 140px; } .rodape .logos img { height: 64px; } }
+/* (23/12/2026) site da paróquia montado pelo wizard: submenu do Livro Tombo, dízimo/PIX e áreas de texto */
+.subnav { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 6px; margin: 18px auto 0; max-width: 820px; font-size: 15px; }
+.subnav a { text-decoration: none; color: var(--tinta-suave); padding: 4px 10px; border: 1px solid var(--linha); border-radius: 999px; background: var(--folha); }
+.subnav a:hover { color: var(--tinta); background: var(--papel-escuro); }
+.subnav a[aria-current] { color: var(--rubrica); border-color: var(--rubrica); }
+.area-texto .texto h2 { font-family: var(--titulo); font-weight: normal; color: var(--rubrica); margin: 1.4em 0 .4em; }
+.pix { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 18px 0 8px; padding: 14px 16px; border: 1px dashed var(--ouro); border-radius: 6px; background: var(--papel); }
+.pix-rotulo { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--tinta-suave); }
+.pix code { font-size: 18px; font-family: Consolas, "Courier New", monospace; color: var(--tinta); word-break: break-all; }
+.pix .copiar { font: inherit; font-size: 14px; padding: 5px 14px; border: 1px solid var(--rubrica); background: var(--folha); color: var(--rubrica); border-radius: 4px; cursor: pointer; }
+.pix .copiar:hover { background: var(--rubrica); color: #fff; }
+.pix-nome { flex-basis: 100%; font-size: 14px; color: var(--tinta-suave); }
+.pix-qr { margin: 14px 0; text-align: center; }
+.pix-qr img { width: 220px; max-width: 70%; background: #fff; padding: 10px; border: 1px solid var(--linha); border-radius: 6px; }
+.pix-qr figcaption { font-size: 13px; color: var(--tinta-suave); }
+/* (23/12/2026) Nas redes: postagens do YouTube, Facebook e Instagram (vindas do Clara Mídias) */
+.posts-rede { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; max-width: 1100px; margin: 0 auto; padding: 0 12px; }
+.post-rede { display: flex; flex-direction: column; text-decoration: none; color: var(--tinta); background: var(--folha); border: 1px solid var(--linha); border-radius: 6px; overflow: hidden; box-shadow: var(--sombra); transition: transform .15s; }
+.post-rede[hidden] { display: none; }
+.post-rede:hover { transform: translateY(-2px); }
+.post-capa { aspect-ratio: 1 / 1; background: var(--papel-escuro); display: grid; place-items: center; overflow: hidden; }
+.rede-youtube .post-capa { aspect-ratio: 16 / 9; }
+.post-capa img { width: 100%; height: 100%; object-fit: cover; }
+.post-capa.sem { font-size: 42px; color: var(--tinta-suave); }
+.post-txt { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px 12px; }
+.post-onde { font-size: 13px; color: var(--tinta-suave); }
+.post-onde .icone { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; color: #fff; font-size: 11px; background: #888; }
+.rede-youtube .icone { background: #c4302b; }
+.rede-facebook .icone { background: #1877f2; }
+.rede-instagram .icone { background: linear-gradient(45deg, #f09433, #dc2743, #bc1888); }
+.post-titulo { font-size: 15px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.filtro-redes { margin-bottom: 16px; }
+/* (23/12/2026) Agenda: eventos da Secretaria (o que passou sai sozinho) */
+.eventos { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); align-items: start; gap: 16px; max-width: 1100px; margin: 0 auto; padding: 0 12px; }
+.evento { display: flex; flex-direction: column; background: var(--folha); border: 1px solid var(--linha); border-radius: 6px; overflow: hidden; box-shadow: var(--sombra); }
+.evento-cartaz { width: 100%; height: auto; max-height: 720px; object-fit: contain; background: var(--papel-escuro); }   /* o cartaz inteiro (cartaz alto não é cortado) */
+.evento-dia { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 18px 0 10px; color: var(--destaque, var(--tinta)); font-size: 14px; text-transform: uppercase; letter-spacing: .12em; }
+.evento-dia b { font-size: 44px; line-height: 1; letter-spacing: 0; }
+.evento-txt { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px 14px; flex: 1; }
+.evento-txt h3 { margin: 0; font-size: 18px; }
+.evento-quando { margin: 0; font-weight: 600; font-size: 14px; }
+.evento-local, .evento-desc { margin: 0; font-size: 14px; color: var(--tinta-suave); }
+.evento-salvar { margin-top: auto; padding-top: 8px; font-size: 14px; text-decoration: none; }
+.evento-salvar:hover { text-decoration: underline; }
+/* (23/12/2026) Ao vivo: lives do Cast (no ar e agendadas); a faixa vermelha aparece em todas as páginas enquanto está no ar */
+.faixa-aovivo { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; padding: 9px 16px; background: #c4302b; color: #fff; text-decoration: none; font-size: 15px; }
+.faixa-aovivo b { letter-spacing: .06em; text-transform: uppercase; font-size: 13px; }
+.faixa-aovivo span { text-decoration: underline; }
+.faixa-aovivo b::first-letter, .aovivo-selo::first-letter, .aovivo-video .faixa::first-letter { animation: piscar 1.4s infinite; }
+@keyframes piscar { 50% { opacity: .25; } }
+.aovivo { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; max-width: 900px; margin: 0 auto; }
+.aovivo h3 { margin: 4px 0; }
+.aovivo p { margin: 2px 0 8px; }
+.aovivo-selo { display: inline-block; padding: 2px 10px; border-radius: 12px; background: #c4302b; color: #fff; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
+.aovivo-rotulo { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--tinta-suave); }
+.aovivo-agora .botao-live, .aovivo-agora a { display: inline-block; margin-top: 6px; padding: 8px 18px; border-radius: 4px; background: #c4302b; color: #fff; text-decoration: none; }
+.aovivo-ult .posts-rede { padding: 0; margin-top: 8px; }
+.video-16x9 { position: relative; max-width: 960px; margin: 0 auto; aspect-ratio: 16 / 9; background: #000; }
+.video-16x9 iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+/* (23/12/2026) Infantil: vídeos dos personagens (o YouTube só carrega no clique) */
+.videos-inf { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; max-width: 1100px; margin: 0 auto; padding: 0 12px; align-items: start; }
+.videos-inf.um { grid-template-columns: minmax(280px, 640px); justify-content: center; }
+.video-inf { background: var(--folha); border: 1px solid var(--linha); border-radius: 10px; overflow: hidden; box-shadow: var(--sombra); }
+.video-inf-capa, .video-inf iframe { display: block; position: relative; width: 100%; aspect-ratio: 16 / 9; border: 0; padding: 0; background: #f4d67a; cursor: pointer; }
+.video-inf-capa img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.video-inf-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: rgba(0, 0, 0, .55); color: #fff; font-size: 26px; transition: transform .15s; }
+.video-inf-capa:hover .video-inf-play { transform: translate(-50%, -50%) scale(1.1); }
+.video-inf-txt { padding: 10px 14px 14px; }
+.video-inf-txt h3 { margin: 0 0 4px; font-size: 18px; }
+.video-inf-txt p { margin: 0; font-size: 14px; color: var(--tinta-suave); }
+/* (23/12/2026) Tirinhas do santo do dia (desenhadas no Clara Studio, aprovadas pela Pascom) */
+.inf-inicio { display: grid; grid-template-columns: minmax(260px, 420px) minmax(280px, 640px); gap: 18px; justify-content: center; align-items: start; max-width: 1100px; margin: 0 auto; padding: 0 12px; }
+.inf-inicio .videos-inf { padding: 0; }
+@media (max-width: 760px) { .inf-inicio { grid-template-columns: 1fr; } }
+.tirinha { margin: 0 auto; background: var(--folha); border: 1px solid var(--linha); border-radius: 10px; overflow: hidden; box-shadow: var(--sombra); }
+.tirinha img { display: block; width: 100%; height: auto; }
+.tirinha.grande { max-width: 560px; }
+.tirinha figcaption { padding: 8px 12px 10px; font-size: 14px; display: flex; flex-direction: column; gap: 2px; }
+.tirinha figcaption span { color: var(--tinta-suave); font-size: 13px; }
+.tirinhas { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; max-width: 1100px; margin: 0 auto; padding: 0 12px; align-items: start; }
+.tirinhas .tirinha img { aspect-ratio: 3 / 4; object-fit: cover; object-position: top; }
+/* (23/12/2026) Pastorais: texto da Pascom + encontros do calendário da Secretaria */
+.pastorais { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; max-width: 1100px; margin: 0 auto; padding: 0 12px; }
+.pastoral-cartao { display: flex; gap: 12px; align-items: flex-start; padding: 14px; background: var(--folha); border: 1px solid var(--linha); border-radius: 10px; box-shadow: var(--sombra); color: inherit; text-decoration: none; }
+.pastoral-cartao:hover { border-color: var(--destaque, var(--tinta)); }
+.pastoral-cartao img { width: 64px; height: 64px; object-fit: contain; border-radius: 8px; flex: none; background: #fff; }
+.pastoral-icone { font-size: 40px; line-height: 64px; width: 64px; text-align: center; flex: none; }
+.pastoral-txt { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.pastoral-txt b { font-size: 17px; }
+.pastoral-prox { color: var(--destaque, var(--tinta)); font-size: 13px; }
+.pastoral-topo { display: flex; gap: 18px; align-items: center; }
+.pastoral-logo { width: 110px; height: 110px; object-fit: contain; border-radius: 10px; background: #fff; flex: none; }
+.pastoral-corpo { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px 28px; }
+.pastoral-corpo h2 { font-size: 18px; margin: 6px 0; }
+@media (max-width: 600px) { .pastoral-topo { flex-direction: column; text-align: center; } }
+/* (23/12/2026) 📅 Calendário: agenda da Secretaria + encontros das pastorais, mês a mês (pedido do Marcio) */
+.so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.cor-0 { --cal: var(--rubrica); } .cor-1 { --cal: #1f6f8b; } .cor-2 { --cal: #2f7a3a; } .cor-3 { --cal: #8a5a00; }
+.cor-4 { --cal: #6a3d9a; } .cor-5 { --cal: #b0306a; } .cor-6 { --cal: #30607f; } .cor-7 { --cal: #5b6b2e; }
+.filtro-cal { margin: 0 auto 6px; }
+.filtro-cal a[class*="cor-"] { border-left: 4px solid var(--cal); }
+.cal-assinar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: 14px; font-size: 15px; }
+.cal-assinar .botao { display: inline-block; padding: 8px 16px; border-radius: 6px; background: var(--rubrica); color: #fff; text-decoration: none; }
+.cal-assinar .botao:hover { filter: brightness(1.1); color: #fff; }
+.cal-assinar details { flex-basis: 100%; font-size: 14px; color: var(--tinta-suave); }
+.cal-assinar summary { cursor: pointer; }
+.cal-mes[hidden] { display: none; }
+.cal-folha { max-width: 1000px; padding: 14px; }
+.cal-grade { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; line-height: 1.25; }
+.cal-grade th { padding: 4px 0 8px; font-weight: 600; color: var(--tinta-suave); }
+.cal-grade abbr { text-decoration: none; }
+.cal-grade td { vertical-align: top; height: 84px; padding: 4px; border: 1px solid var(--linha); overflow: hidden; }
+.cal-grade td.fora { background: var(--papel); border-color: transparent; }
+.cal-grade td.passou { opacity: .45; }
+.cal-grade td.hoje { background: var(--papel-escuro); box-shadow: inset 0 0 0 2px var(--rubrica); }
+.cal-num { display: block; font-weight: 600; margin-bottom: 2px; }
+.cal-ev { display: block; margin: 2px 0; padding: 2px 4px; border-radius: 3px; border-left: 3px solid var(--cal); background: color-mix(in srgb, var(--cal) 12%, transparent); color: var(--tinta); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-ev:hover { background: color-mix(in srgb, var(--cal) 24%, transparent); color: var(--tinta); }
+.cal-ev[hidden], .cal-item[hidden] { display: none; }
+.cal-lista { list-style: none; max-width: 820px; margin: 0 auto 10px; padding: 0 12px; display: flex; flex-direction: column; gap: 10px; }
+.cal-item { display: flex; gap: 14px; align-items: flex-start; padding: 12px 14px; background: var(--folha); border: 1px solid var(--linha); border-left: 5px solid var(--cal); border-radius: 6px; box-shadow: var(--sombra); scroll-margin-top: 16px; }
+.cal-item:target { outline: 2px solid var(--cal); }
+.cal-item .evento-dia { padding: 2px 0; min-width: 54px; color: var(--cal); font-size: 12px; }
+.cal-item .evento-dia b { font-size: 30px; }
+.cal-item h3 { margin: 0 0 2px; font-size: 17px; }
+.cal-item p { margin: 0 0 2px; }
+.cal-acoes { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; margin-top: 6px !important; font-size: 14px; }
+.cal-tag { display: inline-block; padding: 1px 10px; border-radius: 999px; background: color-mix(in srgb, var(--cal) 14%, transparent); color: var(--tinta); font-size: 13px; text-decoration: none; }
+a.cal-tag:hover { background: color-mix(in srgb, var(--cal) 26%, transparent); }
+@media (max-width: 640px) {
+  .cal-folha { padding: 8px 4px; }
+  .cal-grade td { height: 46px; padding: 2px; text-align: center; }
+  .cal-ev { display: inline-block; width: 8px; height: 8px; margin: 1px; padding: 0; border: 0; border-radius: 50%; background: var(--cal); font-size: 0; }
+}

@@ -4,7 +4,7 @@
 ; - O arquivo do site (.clarapress) abre com dois cliques no Clara Press.
 
 #define Nome "Clara Press"
-#define Versao "1.0.2"
+#define Versao "1.0.3"
 #define Editor "Paróquia São José Operário — PASCOM"
 #define Exe "ClaraPress.exe"
 
@@ -15,7 +15,7 @@ AppVersion={#Versao}
 AppVerName={#Nome} {#Versao}
 AppPublisher={#Editor}
 AppPublisherURL=https://pascom-sjo.github.io/
-AppComments=Editor do site da paróquia — o Livro Tombo digital (da série MiguelAngelus)
+AppComments=Editor do site da paróquia, com o Livro Tombo digital (da série MiguelAngelus)
 VersionInfoVersion={#Versao}
 VersionInfoDescription=Instalador do {#Nome}
 DefaultDirName={autopf}\{#Nome}
@@ -59,7 +59,7 @@ Root: HKCU; Subkey: "Software\Classes\ClaraPress.Site\DefaultIcon"; ValueType: s
 Root: HKCU; Subkey: "Software\Classes\ClaraPress.Site\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#Exe}"" ""%1"""
 
 [Icons]
-Name: "{group}\{#Nome}"; Filename: "{app}\{#Exe}"; Comment: "Editor do site da paróquia (Livro Tombo digital)"
+Name: "{group}\{#Nome}"; Filename: "{app}\{#Exe}"; Comment: "Editor do site da paróquia, com o Livro Tombo digital"
 Name: "{group}\Desinstalar o {#Nome}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#Nome}"; Filename: "{app}\{#Exe}"; Tasks: atalho
 
@@ -69,4 +69,4 @@ Filename: "{app}\{#Exe}"; Description: "Abrir o {#Nome} agora"; Flags: nowait po
 Filename: "{app}\{#Exe}"; Flags: nowait postinstall skipifnotsilent
 
 [Messages]
-pt.WelcomeLabel2=Este assistente vai instalar o [name/ver] neste computador.%n%nCom ele a equipe escreve, revisa e publica o site da paróquia — o Livro Tombo digital —, com fotos, animações e vídeos.%n%nSe você recebeu um arquivo do site (.clarapress), depois de instalar é só abrir o arquivo com dois cliques e digitar o código que o administrador passou.
+pt.WelcomeLabel2=Este assistente vai instalar o [name/ver] neste computador.%n%nCom ele a equipe monta e mantém o site da paróquia (horários, agenda, pastorais, transmissões, redes, área infantil) e escreve, revisa e publica o Livro Tombo digital, com fotos, animações e vídeos.%n%nSe você recebeu um arquivo do site (.clarapress), depois de instalar é só abrir o arquivo com dois cliques e digitar o código que o administrador passou.

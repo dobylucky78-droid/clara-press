@@ -20,6 +20,69 @@ namespace MiguelAngelusPress
         static string PastaMiniaturas => Path.Combine(Program.PastaSite, "cache", "miniaturas");
         public static string PastaPrevia => Path.Combine(Program.PastaSite, "previa");
         static string logo1, logo2;   // caminhos no site (img/...) ou null
+        static List<PastoraisSite.Pagina> pastoraisAtual = new List<PastoraisSite.Pagina>();   // (23/12/2026) páginas das pastorais
+        static List<TirinhaSite> tirinhasAtual = new List<TirinhaSite>();      // (23/12/2026) tirinhas aprovadas, de hoje para trás
+        static List<VideoInfantil> infantilAtual = new List<VideoInfantil>();   // (23/12/2026) vídeos dos personagens (Studio → Mídias)
+        static List<LiveSite> aoVivoAtual = new List<LiveSite>();   // (23/12/2026) live no ar e agendadas (Cast)
+        static List<EventoSite> agendaAtual = new List<EventoSite>();   // (23/12/2026) eventos por vir (Secretaria)
+        static List<PostRede> redesAtual = new List<PostRede>();   // (23/12/2026) postagens das redes (Clara Mídias), lidas da redação a cada geração
+
+        // ---------------------------------------------------------------- áreas e blocos (wizard "Montar o site", 23/12/2026)
+        // pronta = já dá para ligar; as outras chegam nas próximas etapas (puxando dos outros programas da série).
+        public static readonly (string id, string nome, string desc, bool pronta, string fonte)[] AreasCatalogo =
+        {
+            ("horarios", "Horários", "Missas, confissões e atendimento da secretaria", true, ""),
+            ("livro", "Livro Tombo", "A história da paróquia: linha do tempo, seções e registros", true, ""),
+            ("sacramentos", "Sacramentos", "Batismo, crisma, casamento… o que é preciso e como agendar", true, ""),
+            ("dizimo", "Dízimo e ofertas", "Chave PIX e QR da paróquia (o site não recebe pagamento)", true, ""),
+            ("contato", "Contato e endereço", "Endereço com mapa, telefone e e-mail da paróquia", true, ""),
+            ("agenda", "Agenda", "Eventos da paróquia puxados da Secretaria; o que passou some sozinho", true, "Secretaria"),
+            ("redes", "Nas redes", "Todas as postagens do YouTube, Instagram e Facebook, puxadas sozinhas do Clara Mídias", true, "Clara Mídias"),
+            ("aovivo", "Ao vivo", "Aviso de missa no ar e as transmissões gravadas, do Cast", true, "Cast"),
+            ("pastorais", "Pastorais", "Uma página por pastoral: o texto escrito pela Pascom e os encontros do calendário da Secretaria (sem lista de membros)", true, "Secretaria"),
+            ("infantil", "Infantil", "Tirinhas do santo do dia e vídeos dos personagens, do Clara Studio", true, "Clara Studio"),
+            ("calendario", "Calendário", "Mês a mês: os eventos da paróquia e os encontros das pastorais juntos, com filtro por pastoral e para assinar no celular", true, "Secretaria"),
+        };
+        public static readonly (string id, string nome, string desc, bool pronto)[] BlocosCatalogo =
+        {
+            ("apresentacao", "Apresentação", "O texto de boas-vindas", true),
+            ("horarios", "Horários", "Missas e secretaria", true),
+            ("livro", "Do Livro Tombo", "Os registros mais novos da história da paróquia", true),
+            ("dizimo", "Dízimo", "Chamada curta com a chave PIX", true),
+            ("visita", "Venha nos visitar", "Endereço com mapa", true),
+            ("agenda", "Agenda", "Próximos eventos (Secretaria)", true),
+            ("redes", "Nas redes", "As últimas postagens (Clara Mídias)", true),
+            ("aovivo", "Ao vivo", "Missa no ar agora e a próxima transmissão (Cast)", true),
+            ("infantil", "Infantil", "A tirinha do santo do dia e o vídeo mais novo (Clara Studio)", true),
+            ("pastorais", "Pastorais", "Os próximos encontros das pastorais (Secretaria)", true),
+            ("semana", "Próximos dias", "Eventos e encontros das pastorais das próximas duas semanas, tudo junto (Secretaria)", true),
+        };
+        public static string NomeArea(string id) => AreasCatalogo.FirstOrDefault(a => a.id == id).nome ?? id;
+        static readonly Dictionary<string, string> PaginaArea = new Dictionary<string, string>
+        {
+            ["horarios"] = "horarios.html", ["livro"] = "livro-tombo.html", ["sacramentos"] = "sacramentos.html",
+            ["dizimo"] = "dizimo.html", ["contato"] = "contato.html", ["redes"] = "redes.html", ["agenda"] = "agenda.html", ["aovivo"] = "ao-vivo.html", ["infantil"] = "infantil.html", ["pastorais"] = "pastorais.html", ["calendario"] = "calendario.html",
+        };
+        static bool Tem(string s) => !string.IsNullOrWhiteSpace(s);
+        // área com conteúdo (área ligada mas vazia não aparece: página vazia é sinal de site abandonado)
+        static bool AreaViva(SiteCfg s, string id) => id switch
+        {
+            "horarios" => Tem(s.Horarios) || Tem(s.Secretaria),
+            "livro" => true,
+            "sacramentos" => Tem(s.Sacramentos),
+            "dizimo" => Tem(s.Pix) || Tem(s.DizimoTexto) || Tem(s.PixQr),
+            "contato" => Tem(s.Endereco) || Tem(s.Contato) || Tem(s.Secretaria),
+            "redes" => redesAtual.Count > 0,
+            "agenda" => agendaAtual.Count > 0,
+            "aovivo" => aoVivoAtual.Count > 0 || Gravadas().Any(),
+            "infantil" => infantilAtual.Count > 0 || tirinhasAtual.Count > 0,
+            "pastorais" => pastoraisAtual.Count > 0,
+            "calendario" => agendaAtual.Count > 0 || pastoraisAtual.Any(pg => pg.Eventos.Count > 0),
+            _ => false,
+        };
+        static List<string> AreasDo(SiteCfg s) => (s.Areas ?? new List<string>()).Where(a => PaginaArea.ContainsKey(a) && AreaViva(s, a)).ToList();
+        static string Linhas(string t) => string.Join("<br>", (t ?? "").Replace("\r", "").Split('\n').Where(l => l.Trim() != "").Select(l => H(l.Trim())));
+        static string Mapa(SiteCfg s) => $"https://www.google.com/maps/search/?api=1&query={Uri.EscapeDataString((s.Endereco ?? "").Replace("\n", " ") + " " + s.Paroquia)}";
 
         // ---------------------------------------------------------------- temas (editor de layout simplificado)
         public static readonly (string id, string nome)[] Temas = { ("livro", "Livro antigo (sépia)"), ("azul", "Azul"), ("verde", "Verde"), ("vinho", "Vinho"), ("moderno", "Claro e moderno") };
@@ -74,7 +137,7 @@ namespace MiguelAngelusPress
             s = H(s);
             s = Regex.Replace(s, @"\*\*(.+?)\*\*", "<strong>$1</strong>");
             s = Regex.Replace(s, @"(?<![\*\w])\*(?!\s)(.+?)(?<!\s)\*(?![\*\w])", "<em>$1</em>");
-            s = Regex.Replace(s, @"\[([^\]]+)\]\((https?://[^\s\)]+)\)", "<a href=\"$2\" rel=\"noopener\">$1</a>");
+            s = Regex.Replace(s, @"\[([^\]]+)\]\((https?://[^\s\)]+)\)", "<a href=\"$2\" target=\"_blank\" rel=\"noopener\">$1</a>");
             return s;
         }
         public static string TextoPuro(string texto, int max)
@@ -89,8 +152,22 @@ namespace MiguelAngelusPress
         static string Pagina(SiteCfg s, string titulo, string raiz, string ativo, string corpo, string descricao = null)
         {
             var nav = new StringBuilder();
-            void Item(string href, string nome, string id) => nav.Append($"<a href=\"{raiz}{href}\"{(ativo == id ? " aria-current=\"page\"" : "")}>{nome}</a>");
-            Item("index.html", "Início", "inicio"); Item("linha-do-tempo.html", "Linha do tempo", "tempo"); Item("secoes.html", "Seções", "secoes"); Item("sobre.html", "Sobre", "sobre");
+            void Item(string href, string nome, string id, string atual) => nav.Append($"<a href=\"{raiz}{href}\"{(atual == id ? " aria-current=\"page\"" : "")}>{H(nome)}</a>");
+            var doLivro = ativo == "tempo" || ativo == "secoes" || ativo == "sobre" || ativo == "livro";
+            if (s.ModeloParoquia)
+            {
+                // site da paróquia: Início + as áreas, na ordem do wizard; as páginas do Livro Tombo ganham um submenu
+                Item("index.html", "Início", "inicio", ativo);
+                foreach (var a in AreasDo(s)) Item(PaginaArea[a], NomeArea(a), a, doLivro ? "livro" : ativo);
+                if (doLivro)
+                {
+                    var sub = new StringBuilder("<nav class=\"subnav\" aria-label=\"Livro Tombo\">");
+                    void Sub(string href, string nome, string id) => sub.Append($"<a href=\"{raiz}{href}\"{(ativo == id ? " aria-current=\"page\"" : "")}>{nome}</a>");
+                    Sub("livro-tombo.html", "Livro Tombo", "livro"); Sub("linha-do-tempo.html", "Linha do tempo", "tempo"); Sub("secoes.html", "Seções", "secoes"); Sub("sobre.html", "Sobre o Livro Tombo", "sobre");
+                    corpo = sub.Append("</nav>\n").ToString() + corpo;
+                }
+            }
+            else { Item("index.html", "Início", "inicio", ativo); Item("linha-do-tempo.html", "Linha do tempo", "tempo", ativo); Item("secoes.html", "Seções", "secoes", ativo); Item("sobre.html", "Sobre", "sobre", ativo); }
             var tituloPag = titulo == null ? $"{H(s.Paroquia)} · {H(s.Titulo)}" : $"{H(titulo)} · {H(s.Paroquia)}";
             return $@"<!DOCTYPE html>
 <html lang=""pt-BR"">
@@ -104,7 +181,7 @@ namespace MiguelAngelusPress
 {(logo1 != null ? $"<link rel=\"icon\" href=\"{raiz}{logo1}\" type=\"image/png\">" : $"<link rel=\"icon\" href=\"{raiz}icone.svg\" type=\"image/svg+xml\">")}
 </head>
 <body>
-<header class=""topo"">
+{FaixaAoVivo(s, raiz)}<header class=""topo"">
   <a class=""marca"" href=""{raiz}index.html"">
     {(logo1 != null ? $"<img class=\"brasao\" src=\"{raiz}{logo1}\" alt=\"\">" : "<span class=\"cruz\" aria-hidden=\"true\">✠</span>")}
     <span class=""marca-txt""><span class=""livro"">{H(s.Paroquia)}</span><span class=""paroquia"">{H(s.Titulo)}</span></span>
@@ -114,10 +191,11 @@ namespace MiguelAngelusPress
 <main>
 {corpo}
 </main>
+{(aoVivoAtual.Count > 0 && s.ModeloParoquia ? "<script>document.querySelectorAll('[data-ate]').forEach(e=>{if(new Date(e.dataset.ate)<new Date())e.remove()})</script>" : "")}
 <footer class=""rodape"">
   {(logo1 == null && logo2 == null ? "<p class=\"ornamento\" aria-hidden=\"true\">❦</p>" : "<p class=\"logos\">" + (logo1 != null ? $"<img src=\"{raiz}{logo1}\" alt=\"{H(s.Paroquia)}\">" : "") + (logo2 != null ? $"<img src=\"{raiz}{logo2}\" alt=\"{H(s.Logo2Texto)}\">" : "") + "</p>")}
   <p>{H(s.Paroquia)}{(string.IsNullOrWhiteSpace(s.Subtitulo) ? "" : " · " + H(s.Subtitulo))}</p>
-  <p class=""miudo"">Versão digital de divulgação histórica. O Livro Tombo oficial é guardado na secretaria paroquial.{(string.IsNullOrWhiteSpace(s.Contato) ? "" : " Contato: " + H(s.Contato))}</p>
+  <p class=""miudo"">{(!s.ModeloParoquia || doLivro ? "Versão digital de divulgação histórica. O Livro Tombo oficial é guardado na secretaria paroquial." : "")}{(string.IsNullOrWhiteSpace(s.Contato) ? "" : " Contato: " + H(s.Contato))}</p>
   <p class=""miudo"">{(string.IsNullOrWhiteSpace(s.Rodape) ? "" : H(s.Rodape.Trim()) + " · ")}feito com o Clara Press, da série MiguelAngelus.</p>
 </footer>
 </body>
@@ -187,13 +265,61 @@ namespace MiguelAngelusPress
                 var c = "img/" + (nome.StartsWith("embutido:") ? nome.Substring(9) : nome); arq[c] = b; return c;
             }
             logo1 = await PorLogo(s.Logo); logo2 = await PorLogo(s.Logo2);
+            redesAtual = s.ModeloParoquia ? await Redes.Ler() : new List<PostRede>();
+            foreach (var p in redesAtual.Where(p => p.Capa != "")) { var b = await Redes.Capa(p.Capa); if (b != null) arq["redes/" + p.Capa] = b; else p.Capa = ""; }
+            aoVivoAtual = s.ModeloParoquia ? await AoVivo.Ler() : new List<LiveSite>();
+            infantilAtual = s.ModeloParoquia ? await InfantilSite.Ler() : new List<VideoInfantil>();
+            foreach (var v in infantilAtual.Where(v => v.Capa != "")) { var b = await InfantilSite.Capa(v.Capa); if (b != null) arq["infantil/" + v.Capa] = b; else v.Capa = ""; }
+            tirinhasAtual = new List<TirinhaSite>();
+            if (s.ModeloParoquia)
+                foreach (var t in await TirinhasSite.Ler()) { var b = await TirinhasSite.Imagem(t.Arquivo); if (b != null) { arq["tirinhas/" + t.Arquivo] = b; tirinhasAtual.Add(t); } }
+            // agenda: só o que ainda não passou (no dia da geração); a varredura republica quando um evento passa
+            agendaAtual = s.ModeloParoquia ? (await AgendaSite.Ler()).Where(e => string.CompareOrdinal(e.Fim, AgendaSite.Hoje) >= 0).OrderBy(e => e.Data).ThenBy(e => e.Hora).ToList() : new List<EventoSite>();
+            foreach (var e in agendaAtual)
+            {
+                if (e.Cartaz != "") { var b = await AgendaSite.Cartaz(e.Cartaz); if (b != null) arq["agenda/" + e.Cartaz] = b; else e.Cartaz = ""; }
+                Txt("agenda/" + e.Id + ".ics", Ics(s, e));
+            }
+            pastoraisAtual = s.ModeloParoquia ? await PastoraisSite.DoSite() : new List<PastoraisSite.Pagina>();
+            foreach (var pg in pastoraisAtual)
+            {
+                if (Tem(pg.P.Logo)) { var lc = await PorLogo(pg.P.Logo); pg.P.Logo = lc ?? ""; }
+                foreach (var e in pg.Eventos) Txt("agenda/" + IdEventoPastoral(e) + ".ics", Ics(s, ComoEvento(e)));
+            }
+            // (23/12/2026) 📅 calendário para assinar: sempre que a área está ligada (mesmo vazio — quem já assinou não pode
+            // ficar com o endereço quebrado), um com tudo e um por pastoral
+            if (s.ModeloParoquia && (s.Areas?.Contains("calendario") ?? false))
+            {
+                Txt("calendario.ics", Feed(s, s.Paroquia, ItensCalendario().Select(i => i.E)));
+                foreach (var pg in pastoraisAtual) Txt(FeedPastoral(pg.P), Feed(s, pg.P.Nome + " · " + s.Paroquia, pg.Eventos.Select(ComoEvento)));
+            }
             Txt("tema.css", TemaCss(s));
             arq[".nojekyll"] = Array.Empty<byte>();
             if (!string.IsNullOrWhiteSpace(s.Dominio)) Txt("CNAME", s.Dominio.Trim() + "\n");
 
-            // início
+            // site da paróquia (wizard): início com blocos + páginas das áreas; o início antigo vira a página do Livro Tombo
+            var par = s.ModeloParoquia;
+            if (par)
+            {
+                var qr = Tem(s.PixQr) ? await PorLogo(s.PixQr) : null;
+                Txt("index.html", Pagina(s, null, "", "inicio", InicioParoquia(s, pub, qr)));
+                foreach (var a in AreasDo(s).Where(a => a != "livro"))
+                    Txt(PaginaArea[a], Pagina(s, NomeArea(a), "", a, PaginaDaArea(s, a, qr)));
+                if (AreasDo(s).Contains("pastorais"))
+                    foreach (var pg in pastoraisAtual)
+                        Txt(PaginaPastoral(pg.P), Pagina(s, pg.P.Nome, "", "pastorais", PaginaDaPastoral(s, pg, pub), TextoPuro(pg.P.Sobre, 160)));
+            }
+
+            // início do Livro Tombo (no modelo antigo é a página inicial do site)
             var ini = new StringBuilder();
-            ini.Append($@"<section class=""capa"">
+            ini.Append(par
+                ? $@"<section class=""capa"">
+  <p class=""sobretitulo"">{H(s.Paroquia)}</p>
+  <h1>Livro Tombo</h1>
+  <p class=""subtitulo"">A história da paróquia: a fundação, os padres, as obras, as festas e os acontecimentos que marcaram a comunidade.</p>
+</section>
+"
+                : $@"<section class=""capa"">
   {(logo1 != null ? $"<img class=\"brasao-capa\" src=\"{logo1}\" alt=\"{H(s.Paroquia)}\">" : "")}
   <p class=""sobretitulo"">{H(s.Titulo)}</p>
   <h1>{H(s.Paroquia)}</h1>
@@ -201,7 +327,7 @@ namespace MiguelAngelusPress
   {(logo1 != null ? "" : "<p class=\"ornamento\" aria-hidden=\"true\">✠</p>")}
 </section>
 ");
-            if (!string.IsNullOrWhiteSpace(s.Apresentacao)) ini.Append($"<section class=\"apresentacao folha\">{Marcacao(s.Apresentacao)}</section>\n");
+            if (!par && !string.IsNullOrWhiteSpace(s.Apresentacao)) ini.Append($"<section class=\"apresentacao folha\">{Marcacao(s.Apresentacao)}</section>\n");
             if (ordem.Count == 0) ini.Append("<section class=\"folha\"><p class=\"vazio\">Os primeiros registros estão sendo preparados.</p></section>\n");
             else
             {
@@ -217,15 +343,16 @@ namespace MiguelAngelusPress
                 ini.Append($"<a class=\"secao-card\" href=\"secao/{sc.id}.html\"><span class=\"nome\">{H(sc.nome)}</span><span class=\"desc\">{H(sc.desc)}</span><span class=\"conta\">{(n == 0 ? "em preparo" : n == 1 ? "1 registro" : n + " registros")}</span></a>");
             }
             ini.Append("</div></section>\n");
-            if (!string.IsNullOrWhiteSpace(s.Endereco) || !string.IsNullOrWhiteSpace(s.Horarios))
+            if (!par && (!string.IsNullOrWhiteSpace(s.Endereco) || !string.IsNullOrWhiteSpace(s.Horarios)))
             {
                 ini.Append("<section><h2 class=\"faixa\">Venha nos visitar</h2><div class=\"visita folha\">");
-                if (!string.IsNullOrWhiteSpace(s.Horarios)) ini.Append("<div><h3>Horários</h3><p>" + string.Join("<br>", s.Horarios.Replace("\r", "").Split('\n').Where(l => l.Trim() != "").Select(l => H(l.Trim()))) + "</p></div>");
-                if (!string.IsNullOrWhiteSpace(s.Endereco)) ini.Append("<div><h3>Endereço</h3><p>" + string.Join("<br>", s.Endereco.Replace("\r", "").Split('\n').Where(l => l.Trim() != "").Select(l => H(l.Trim()))) + "</p>"
-                    + $"<p><a href=\"https://www.google.com/maps/search/?api=1&query={Uri.EscapeDataString(s.Endereco.Replace("\n", " ") + " " + s.Paroquia)}\" rel=\"noopener\">Ver no mapa →</a></p></div>");
+                if (!string.IsNullOrWhiteSpace(s.Horarios)) ini.Append("<div><h3>Horários</h3><p>" + Linhas(s.Horarios) + "</p></div>");
+                if (!string.IsNullOrWhiteSpace(s.Endereco)) ini.Append("<div><h3>Endereço</h3><p>" + Linhas(s.Endereco) + "</p>"
+                    + $"<p><a href=\"{Mapa(s)}\" target=\"_blank\" rel=\"noopener\">Ver no mapa →</a></p></div>");
                 ini.Append("</div></section>\n");
             }
-            Txt("index.html", Pagina(s, null, "", "inicio", ini.ToString()));
+            if (par) Txt("livro-tombo.html", Pagina(s, "Livro Tombo", "", "livro", ini.ToString(), "A história da paróquia"));
+            else Txt("index.html", Pagina(s, null, "", "inicio", ini.ToString()));
 
             // linha do tempo: por década e ano
             var lt = new StringBuilder("<section class=\"folha\"><h1>Linha do tempo</h1><p class=\"intro\">Os registros da paróquia em ordem, do mais antigo ao mais recente.</p></section>\n<section class=\"tempo\">");
@@ -263,7 +390,8 @@ namespace MiguelAngelusPress
                 var e = ordem[i];
                 var c = new StringBuilder("<article class=\"registro folha\">");
                 c.Append($"<p class=\"data rubrica\">{H(DataExtenso(e))}</p><h1>{H(e.Titulo)}</h1>");
-                c.Append($"<p class=\"secao\"><a href=\"../secao/{e.Secao}.html\">{H(Secoes.Nome(s, e.Secao))}</a></p>");
+                c.Append(Secoes.Visivel(s, e.Secao) ? $"<p class=\"secao\"><a href=\"../secao/{H(e.Secao)}.html\">{H(Secoes.Nome(s, e.Secao))}</a></p>"
+                    : $"<p class=\"secao\">{H(Secoes.Nome(s, e.Secao))}</p>");   // seção escondida: sem link para página que não existe
                 if (e.AConfirmar) c.Append("<p class=\"aviso\">Registro <strong>a confirmar</strong>: as informações abaixo vêm de relatos e ainda aguardam documento.</p>");
                 var midias = e.Fotos.ToList();
                 if (midias.Count > 0) c.Append(Midia(e, midias[0], "../", false));
@@ -297,6 +425,535 @@ namespace MiguelAngelusPress
             return arq;
         }
 
+        // ---------------------------------------------------------------- site da paróquia: início em blocos e páginas das áreas
+        public static List<string> BlocosPadrao => BlocosCatalogo.Where(b => b.pronto).Select(b => b.id).ToList();
+        public static List<string> AreasPadrao => AreasCatalogo.Where(a => a.pronta).Select(a => a.id).ToList();
+
+        static string CaixaPix(SiteCfg s)
+        {
+            if (!Tem(s.Pix)) return "";
+            return $@"<div class=""pix""><span class=""pix-rotulo"">Chave PIX</span><code id=""chavePix"">{H(s.Pix)}</code>"
+                + @"<button type=""button"" class=""copiar"" onclick=""navigator.clipboard.writeText(document.getElementById('chavePix').textContent).then(()=>{this.textContent='Copiada ✓'})"">Copiar</button>"
+                + (Tem(s.PixNome) ? $"<span class=\"pix-nome\">Favorecido: <b>{H(s.PixNome)}</b></span>" : "") + "</div>";
+        }
+
+        // ---------------------------------------------------------------- Nas redes (postagens que o Clara Mídias manda)
+        static readonly Dictionary<string, (string nome, string icone)> NomesRede = new Dictionary<string, (string, string)>
+        { ["youtube"] = ("YouTube", "▶"), ["facebook"] = ("Facebook", "f"), ["instagram"] = ("Instagram", "◎") };
+        static string DataRede(string d)
+        {
+            if (!DateTime.TryParseExact(d ?? "", "yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var t)) return "";
+            return t.ToString("d 'de' MMMM 'de' yyyy", pt);   // data inteira: o site é estático, "ontem" ficaria errado no dia seguinte
+        }
+        static string CartaoRede(PostRede p)
+        {
+            var (nome, icone) = NomesRede.TryGetValue(p.Rede, out var n) ? n : (p.Rede, "•");
+            var tipo = p.Tipo switch { "short" => " · Short", "live" => " · transmissão", "reel" => " · Reels", _ => "" };
+            return $@"<a class=""post-rede rede-{H(p.Rede)}"" data-rede=""{H(p.Rede)}"" href=""{H(p.Link)}"" target=""_blank"" rel=""noopener"">"
+                + (p.Capa != "" ? $"<span class=\"post-capa\"><img src=\"redes/{H(p.Capa)}\" alt=\"\" loading=\"lazy\"></span>" : $"<span class=\"post-capa sem\" aria-hidden=\"true\">{icone}</span>")
+                + $"<span class=\"post-txt\"><span class=\"post-onde\"><b class=\"icone\">{icone}</b> {nome}{tipo} · {DataRede(p.Data)}</span>"
+                + $"<span class=\"post-titulo\">{(Tem(p.Titulo) ? H(p.Titulo) : "Ver a postagem")}</span></span></a>";
+        }
+
+        // ---------------------------------------------------------------- Infantil (vídeos do Studio, publicados pelo Mídias)
+        // o site não chama o YouTube até a pessoa clicar: mostra a miniatura guardada e, no clique, troca pelo vídeo
+        // (youtube-nocookie, o modo de privacidade reforçada; o vídeo é "feito para crianças", sem comentários)
+        // tirinha: a imagem já vem pronta do Studio; o texto alternativo descreve os quadros (leitores de tela)
+        static string CartaoTirinha(TirinhaSite t, bool grande, bool noInicio)
+        {
+            var dia = DateTime.TryParse(t.Data, out var d) ? d.ToString("d 'de' MMMM", new System.Globalization.CultureInfo("pt-BR")) : t.Data;
+            var hoje = t.Data == DateTime.Today.ToString("yyyy-MM-dd");
+            return $"<figure class=\"tirinha{(grande ? " grande" : "")}\"><a href=\"tirinhas/{H(t.Arquivo)}\" target=\"_blank\" rel=\"noopener\"><img src=\"tirinhas/{H(t.Arquivo)}\" alt=\"{H(t.Alt)}\" loading=\"lazy\"></a>"
+                + $"<figcaption><b>{H(t.Santo)}</b>{(Tem(t.Titulo) ? " · " + H(t.Titulo) : "")}<span>{(hoje ? "Hoje, " : "")}{H(dia)}</span></figcaption></figure>";
+        }
+
+        static string CartaoInfantil(VideoInfantil v) =>
+            $"<article class=\"video-inf\"><button type=\"button\" class=\"video-inf-capa\" data-yt=\"{H(v.Id)}\" title=\"Assistir: {H(v.Titulo)}\" onclick=\"const f=document.createElement('iframe');f.src='https://www.youtube-nocookie.com/embed/'+this.dataset.yt+'?autoplay=1';f.allow='autoplay; encrypted-media; picture-in-picture';f.allowFullscreen=true;f.title=this.title;this.replaceWith(f)\">"
+            + (v.Capa != "" ? $"<img src=\"infantil/{H(v.Capa)}\" alt=\"\" loading=\"lazy\">" : "") + "<span class=\"video-inf-play\" aria-hidden=\"true\">▶</span></button>"
+            + $"<div class=\"video-inf-txt\"><h3>{H(v.Titulo)}</h3>" + (Tem(v.Descricao) ? $"<p>{H(v.Descricao)}</p>" : "") + "</div></article>";
+
+        // ---------------------------------------------------------------- Ao vivo (lives do Cast; as já feitas vêm do Clara Mídias)
+        static IEnumerable<PostRede> Gravadas() => redesAtual.Where(p => p.Rede == "youtube" && p.Tipo == "live");
+        // até quando o aviso vale no navegador de quem visita (o site é estático): início + horas
+        static string Ate(LiveSite l, int horas) =>
+            (DateTime.TryParseExact(l.Inicio, "yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var t) ? t : DateTime.Now).AddHours(horas).ToString("yyyy-MM-ddTHH:mm");
+        static string QuandoLive(LiveSite l)
+        {
+            if (!DateTime.TryParseExact(l.Inicio, "yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var t)) return "";
+            var d = t.ToString("dddd, d 'de' MMMM", pt); return char.ToUpper(d[0]) + d.Substring(1) + " · " + HoraTxt(t.ToString("HH:mm"));
+        }
+        static string FaixaAoVivo(SiteCfg s, string raiz)
+        {
+            if (!s.ModeloParoquia || !((s.Areas?.Contains("aovivo") ?? false) || (s.Inicio?.Contains("aovivo") ?? false))) return "";
+            var l = aoVivoAtual.FirstOrDefault(x => x.Estado == "aovivo"); if (l == null) return "";
+            return $"<a class=\"faixa-aovivo\" href=\"{H(l.Link)}\" target=\"_blank\" rel=\"noopener\" data-ate=\"{Ate(l, 4)}\"><b>● Ao vivo agora</b> {H(l.Titulo)} <span>Assistir →</span></a>\n";
+        }
+
+        // ---------------------------------------------------------------- Agenda (eventos da Secretaria)
+        static DateTime Dia(string iso) => DateTime.ParseExact(iso, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        static string HoraTxt(string h) => h == "" ? "" : h.Replace(":", "h").Replace("h00", "h");
+        public static string QuandoEvento(EventoSite e)
+        {
+            var d = Dia(e.Data); string Curta(DateTime x) => x.ToString("d 'de' MMMM", pt);
+            var horario = e.Hora != "" ? " · " + HoraTxt(e.Hora) + (e.HoraFim != "" && string.CompareOrdinal(e.HoraFim, e.Hora) > 0 ? " às " + HoraTxt(e.HoraFim) : "") : "";
+            if (e.Fim != e.Data)
+            {
+                var f = Dia(e.Fim);
+                var periodo = d.Month == f.Month ? $"de {d.Day} a {Curta(f)}" : $"de {Curta(d)} a {Curta(f)}";
+                return (e.Diario ? "Todos os dias, " : "") + periodo + horario;
+            }
+            var dia = d.ToString("dddd, d 'de' MMMM", pt);
+            return char.ToUpper(dia[0]) + dia.Substring(1) + horario;
+        }
+        // ---------------------------------------------------------------- Pastorais (texto da Pascom + calendário da Secretaria)
+        static string PaginaPastoral(PastoralSite p) => "pastoral-" + p.Id + ".html";
+        static string IdEventoPastoral(EventoPastoral e) => "p-" + Repos.ShaGit(Encoding.UTF8.GetBytes(e.Pastoral + "|" + e.Ini + "|" + e.Hora + "|" + e.Titulo)).Substring(0, 12);
+        static EventoSite ComoEvento(EventoPastoral e) => new EventoSite { Id = IdEventoPastoral(e), Titulo = e.Titulo, Data = e.Ini, DataFim = e.Fim, Hora = e.Hora, Local = e.Local };
+        static string NomeComIcone(PastoralSite p) => (Tem(p.Icone) ? H(p.Icone) + " " : "") + H(p.Nome);
+        static string CartaoPastoral(PastoraisSite.Pagina pg)
+        {
+            var p = pg.P; var prox = pg.Eventos.FirstOrDefault();
+            return $"<a class=\"pastoral-cartao\" href=\"{PaginaPastoral(p)}\">"
+                + (Tem(p.Logo) ? $"<img src=\"{H(p.Logo)}\" alt=\"\" loading=\"lazy\">" : $"<span class=\"pastoral-icone\" aria-hidden=\"true\">{(Tem(p.Icone) ? H(p.Icone) : "⛪")}</span>")
+                + $"<span class=\"pastoral-txt\"><b>{H(p.Nome)}</b>"
+                + (Tem(p.Sobre) ? $"<span>{H(TextoPuro(p.Sobre, 120))}</span>" : "")
+                + (prox != null ? $"<span class=\"pastoral-prox\">Próximo: {H(prox.Titulo)} · {H(QuandoEvento(ComoEvento(prox)))}</span>" : "")
+                + "</span></a>";
+        }
+        static string PaginaDaPastoral(SiteCfg s, PastoraisSite.Pagina pg, List<Entrada> pub)
+        {
+            var p = pg.P; var c = new StringBuilder();
+            c.Append("<section class=\"folha pastoral-topo\">");
+            if (Tem(p.Logo)) c.Append($"<img class=\"pastoral-logo\" src=\"{H(p.Logo)}\" alt=\"Logo: {H(p.Nome)}\">");
+            c.Append($"<div><p class=\"sobretitulo\"><a href=\"pastorais.html\">Pastorais</a></p><h1>{NomeComIcone(p)}</h1></div></section>");
+            c.Append("<section><div class=\"folha pastoral-corpo\">");
+            if (Tem(p.Sobre)) c.Append($"<div><h2>Quem somos</h2>{Paragrafos(p.Sobre)}</div>");
+            if (Tem(p.Encontros)) c.Append($"<div><h2>Encontros</h2><p>{Linhas(p.Encontros)}</p></div>");
+            if (Tem(p.Participar)) c.Append($"<div><h2>Como participar</h2>{Paragrafos(p.Participar)}</div>");
+            c.Append($"<div><h2>Contato</h2><p>{(Tem(p.Contato) ? Linhas(p.Contato) : "Procure a secretaria da paróquia" + (Tem(s.Secretaria) ? ":<br>" + Linhas(s.Secretaria) : "."))}</p></div>");
+            c.Append("</div></section>");
+            if (pg.Eventos.Count > 0)
+            {
+                c.Append("<section><h2 class=\"faixa\">Próximos encontros e eventos</h2><div class=\"eventos\">");
+                foreach (var e in pg.Eventos) c.Append(CartaoEvento(ComoEvento(e)));
+                c.Append("</div>");
+                if (s.Areas?.Contains("calendario") ?? false) c.Append(BotoesAssinar(FeedPastoral(p), "Assinar os encontros desta pastoral"));
+                c.Append("</section>");
+            }
+            // registros do Livro Tombo sobre ela (seção "Pastorais e movimentos" que citam o nome)
+            var hist = pub.Where(e => e.Secao == "pastorais" && Cita(e, p.Nome)).OrderByDescending(e => e.Publicada).Take(6).ToList();
+            if (hist.Count > 0)
+            {
+                c.Append("<section><h2 class=\"faixa\">Na história da paróquia</h2><div class=\"cartoes\">");
+                foreach (var e in hist) c.Append(Cartao(s, e, ""));
+                c.Append("</div></section>");
+            }
+            return c.ToString();
+        }
+        static string Paragrafos(string t) => string.Concat((t ?? "").Replace("\r", "").Split("\n\n").Where(x => x.Trim() != "").Select(x => $"<p>{Linhas(x)}</p>"));
+        static bool Cita(Entrada e, string nome)
+        {
+            string N(string x) => new string((x ?? "").Normalize(NormalizationForm.FormD).Where(ch => CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark).ToArray()).ToLowerInvariant();
+            var n = N(nome).Replace("pastoral da ", "").Replace("pastoral do ", "").Replace("pastoral ", "").Trim();
+            return n.Length >= 3 && (N(e.Titulo).Contains(n) || N(e.Texto).Contains(n));
+        }
+
+        // ---------------------------------------------------------------- 📅 Calendário (23/12/2026, pedido do Marcio de 12/12)
+        // Nada é digitado duas vezes: junta a Agenda (🎉 eventos da Secretaria) e os encontros aprovados das pastorais
+        // (calendário do portal). Site estático: o que passou some no navegador de quem visita (data-fim / data-dia).
+        sealed class ItemCal { public EventoSite E; public string Grupo = "paroquia", NomeGrupo = "Paróquia", Icone = "", Pagina = ""; }
+        static string FeedPastoral(PastoralSite p) => "agenda/pastoral-" + p.Id + ".ics";
+        static List<ItemCal> ItensCalendario()
+        {
+            var l = agendaAtual.Select(e => new ItemCal { E = e }).ToList();
+            foreach (var pg in pastoraisAtual)
+                foreach (var e in pg.Eventos)
+                    l.Add(new ItemCal { E = ComoEvento(e), Grupo = pg.P.Id, NomeGrupo = pg.P.Nome, Icone = pg.P.Icone ?? "", Pagina = PaginaPastoral(pg.P) });
+            return l.Where(i => string.CompareOrdinal(i.E.Fim, AgendaSite.Hoje) >= 0).OrderBy(i => i.E.Data).ThenBy(i => i.E.Hora).ThenBy(i => i.E.Titulo, StringComparer.Ordinal).ToList();
+        }
+        // uma cor por grupo (a paróquia primeiro, depois as pastorais em ordem alfabética), 8 cores que se repetem
+        static List<ItemCal> GruposCal(List<ItemCal> itens) => itens.GroupBy(i => i.Grupo).Select(g => g.First())
+            .OrderBy(i => i.Grupo == "paroquia" ? 0 : 1).ThenBy(i => i.NomeGrupo, StringComparer.Create(pt, true)).ToList();
+        static Dictionary<string, int> CoresCal(List<ItemCal> itens) => GruposCal(itens).Select((g, n) => (g.Grupo, n)).ToDictionary(x => x.Grupo, x => x.n % 8);
+        static IEnumerable<DateTime> DiasDo(EventoSite e)
+        {
+            var d = Dia(e.Data); var f = Dia(e.Fim);
+            if (f < d || (f - d).Days > 62) f = d;
+            for (; d <= f; d = d.AddDays(1)) yield return d;
+        }
+        static string HoraCurta(string h) => TimeSpan.TryParse(h, out var t) ? t.Hours + "h" + (t.Minutes > 0 ? t.Minutes.ToString("00") : "") : "";
+        static string ItemCalendario(ItemCal i, int cor, bool comPaginas, DateTime primeiro)
+        {
+            var e = i.E;
+            var tag = i.Grupo == "paroquia" ? "<span class=\"cal-tag\">Paróquia</span>"
+                : comPaginas ? $"<a class=\"cal-tag\" href=\"{H(i.Pagina)}\">{(Tem(i.Icone) ? H(i.Icone) : "⛪")} {H(i.NomeGrupo)}</a>"
+                : $"<span class=\"cal-tag\">{(Tem(i.Icone) ? H(i.Icone) : "⛪")} {H(i.NomeGrupo)}</span>";
+            return $"<li class=\"cal-item cor-{cor}\" id=\"c-{H(e.Id)}\" data-grupo=\"{H(i.Grupo)}\" data-fim=\"{H(e.Fim)}\">"
+                + $"<span class=\"evento-dia\" aria-hidden=\"true\"><b>{primeiro.Day}</b>{H(primeiro.ToString("MMM", pt).TrimEnd('.'))}</span>"
+                + $"<div><h3>{H(e.Titulo)}</h3><p class=\"evento-quando\">{H(QuandoEvento(e))}</p>"
+                + (e.Local != "" ? $"<p class=\"evento-local\">📍 {H(e.Local)}</p>" : "")
+                + (DescExtra(e) ? $"<p class=\"evento-desc\">{H(e.Descricao)}</p>" : "")
+                + $"<p class=\"cal-acoes\">{tag}"
+                + (e.Cartaz != "" ? $"<a href=\"agenda/{H(e.Cartaz)}\" target=\"_blank\" rel=\"noopener\">Ver o cartaz</a>" : "")
+                + $"<a href=\"agenda/{H(e.Id)}.ics\" download>＋ Salvar na minha agenda</a></p></div></li>";
+        }
+        // tira do navegador o que já passou (a página só é refeita quando a agenda muda)
+        const string ScriptPassou = "<script>(()=>{const h=new Date(),p=n=>String(n).padStart(2,'0'),hoje=h.getFullYear()+'-'+p(h.getMonth()+1)+'-'+p(h.getDate());"
+            + "document.querySelectorAll('.cal-item').forEach(e=>{if(e.dataset.fim<hoje)e.remove()});"
+            + "document.querySelectorAll('td[data-dia]').forEach(t=>{if(t.dataset.dia<hoje){t.classList.add('passou');t.querySelectorAll('.cal-ev').forEach(e=>e.remove())}else if(t.dataset.dia===hoje)t.classList.add('hoje')});"
+            + "document.querySelectorAll('.cal-mes').forEach(m=>{if(m.dataset.mes<hoje.slice(0,7))m.remove()})})()</script>";
+        // assinar = o celular volta a ler o arquivo sozinho (webcal:// no iPhone/Outlook; "Do URL" no Google Agenda)
+        static string BotoesAssinar(string ics, string rotulo) =>
+            $"<div class=\"cal-assinar\"><a class=\"botao assinar-cal\" href=\"{H(ics)}\">📅 {H(rotulo)}</a>"
+            + $"<a class=\"assinar-google\" href=\"{H(ics)}\" target=\"_blank\" rel=\"noopener\">No Google Agenda</a><a href=\"{H(ics)}\" download>Baixar (.ics)</a>"
+            + "<details><summary>Como funciona?</summary><p>Assinando, os eventos aparecem na agenda do seu celular e <b>se atualizam sozinhos</b> quando a paróquia muda alguma coisa. "
+            + "No iPhone, toque no botão e confirme <b>Assinar</b>. No Android, toque em <b>No Google Agenda</b> (com a conta Google do celular) e confirme. "
+            + "Para parar, apague a agenda nas configurações do aplicativo de agenda.</p></details>"
+            + "<script>(()=>{if(!/^https?:$/.test(location.protocol))return;document.querySelectorAll('.cal-assinar a.assinar-cal,.cal-assinar a.assinar-google').forEach(a=>{"
+            + "const w='webcal://'+location.host+new URL(a.getAttribute('href'),location.href).pathname;"
+            + "a.href=a.classList.contains('assinar-google')?'https://calendar.google.com/calendar/render?cid='+encodeURIComponent(w):w})})()</script></div>";
+        static string PaginaCalendario(SiteCfg s, List<string> areas)
+        {
+            var itens = ItensCalendario(); var cor = CoresCal(itens); var grupos = GruposCal(itens);
+            var comPaginas = areas.Contains("pastorais"); var hoje = Dia(AgendaSite.Hoje);
+            var c = new StringBuilder("<section class=\"folha\"><h1>Calendário</h1><p class=\"intro\">Os eventos da paróquia e os encontros das pastorais, mês a mês. "
+                + "Toque num dia para ver os detalhes e salvar no celular — ou assine o calendário inteiro.</p>");
+            c.Append(BotoesAssinar("calendario.ics", "Assinar o calendário da paróquia")).Append("</section>");
+            if (grupos.Count > 1)
+            {
+                c.Append("<nav class=\"subnav filtro-cal\" aria-label=\"Mostrar no calendário\"><a href=\"#\" data-filtro=\"\" aria-current=\"true\">Tudo</a>");
+                foreach (var g in grupos)
+                    c.Append($"<a href=\"#\" data-filtro=\"{H(g.Grupo)}\" class=\"cor-{cor[g.Grupo]}\">{(g.Grupo != "paroquia" && Tem(g.Icone) ? H(g.Icone) + " " : "")}{H(g.NomeGrupo)}</a>");
+                c.Append("</nav>");
+            }
+            var porDia = new SortedDictionary<DateTime, List<ItemCal>>();
+            foreach (var i in itens)
+                foreach (var d in DiasDo(i.E).Where(d => d >= hoje))
+                { if (!porDia.TryGetValue(d, out var l)) porDia[d] = l = new List<ItemCal>(); l.Add(i); }
+            var meses = porDia.Keys.Select(d => new DateTime(d.Year, d.Month, 1)).Distinct().Take(6).ToList();
+            if (meses.Count == 0) c.Append("<section class=\"folha\"><p>Nenhum evento marcado por enquanto.</p></section>");
+            var dias = new[] { ("D", "domingo"), ("S", "segunda"), ("T", "terça"), ("Q", "quarta"), ("Q", "quinta"), ("S", "sexta"), ("S", "sábado") };
+            foreach (var m in meses)
+            {
+                var nome = m.ToString("MMMM 'de' yyyy", pt); nome = char.ToUpper(nome[0]) + nome.Substring(1);
+                c.Append($"<section class=\"cal-mes\" data-mes=\"{m:yyyy-MM}\"><h2 class=\"faixa\">{H(nome)}</h2><div class=\"folha cal-folha\"><table class=\"cal-grade\"><caption class=\"so-leitor\">{H(nome)}</caption><thead><tr>");
+                foreach (var (a, n) in dias) c.Append($"<th scope=\"col\"><abbr title=\"{n}\">{a}</abbr></th>");
+                c.Append("</tr></thead><tbody><tr>");
+                for (int k = 0; k < (int)m.DayOfWeek; k++) c.Append("<td class=\"fora\"></td>");
+                for (var d = m; d.Month == m.Month; d = d.AddDays(1))
+                {
+                    if (d.DayOfWeek == DayOfWeek.Sunday && d.Day > 1) c.Append("</tr><tr>");
+                    porDia.TryGetValue(d, out var l);
+                    c.Append($"<td data-dia=\"{d:yyyy-MM-dd}\"{(l != null ? " class=\"tem\"" : "")}><span class=\"cal-num\">{d.Day}</span>");
+                    if (l != null)
+                        foreach (var i in l)
+                            c.Append($"<a class=\"cal-ev cor-{cor[i.Grupo]}\" data-grupo=\"{H(i.Grupo)}\" href=\"#c-{H(i.E.Id)}\" title=\"{H(i.E.Titulo)}\">{(i.E.Hora != "" ? "<b>" + HoraCurta(i.E.Hora) + "</b> " : "")}{H(i.E.Titulo)}</a>");
+                    c.Append("</td>");
+                }
+                var resto = (7 - ((int)m.DayOfWeek + DateTime.DaysInMonth(m.Year, m.Month)) % 7) % 7;
+                for (int k = 0; k < resto; k++) c.Append("<td class=\"fora\"></td>");
+                c.Append("</tr></tbody></table></div><ol class=\"cal-lista\">");
+                // cada evento aparece uma vez, no mês do primeiro dia que ainda vem
+                foreach (var i in itens)
+                {
+                    var pri = DiasDo(i.E).FirstOrDefault(d => d >= hoje);
+                    if (pri != default && pri.Year == m.Year && pri.Month == m.Month) c.Append(ItemCalendario(i, cor[i.Grupo], comPaginas, pri));
+                }
+                c.Append("</ol></section>");
+            }
+            c.Append(ScriptPassou);
+            if (grupos.Count > 1)
+                c.Append("<script>(()=>{const f=document.querySelectorAll('.filtro-cal a');f.forEach(a=>a.addEventListener('click',ev=>{ev.preventDefault();const g=a.dataset.filtro;"
+                    + "f.forEach(b=>b.toggleAttribute('aria-current',b===a));document.querySelectorAll('.cal-ev,.cal-item').forEach(e=>e.hidden=!!g&&e.dataset.grupo!==g);"
+                    + "document.querySelectorAll('.cal-mes').forEach(m=>m.hidden=!m.querySelector('.cal-item:not([hidden])'))}))})()</script>");
+            return c.ToString();
+        }
+        // bloco do início: as duas próximas semanas, agenda e pastorais juntas
+        static string BlocoProximosDias(List<string> areas)
+        {
+            var itens = ItensCalendario(); var cor = CoresCal(itens); var hoje = Dia(AgendaSite.Hoje);
+            var prox = itens.Where(i => Dia(i.E.Data) <= hoje.AddDays(14)).Take(6).ToList();
+            if (prox.Count == 0) return "";
+            var c = new StringBuilder("<section><h2 class=\"faixa\">Próximos dias</h2><ol class=\"cal-lista curta\">");
+            foreach (var i in prox) c.Append(ItemCalendario(i, cor[i.Grupo], areas.Contains("pastorais"), DiasDo(i.E).FirstOrDefault(d => d >= hoje) is var p && p != default ? p : Dia(i.E.Data)));
+            c.Append("</ol>");
+            if (areas.Contains("calendario")) c.Append("<p class=\"mais\"><a href=\"calendario.html\">Ver o calendário completo →</a></p>");
+            return c.Append(ScriptPassou).Append("</section>\n").ToString();
+        }
+
+        // a descrição só aparece se disser algo além do título (na Secretaria muita gente repete o título)
+        static bool DescExtra(EventoSite e) => e.Descricao.Trim() != "" && !string.Equals(e.Descricao.Trim().TrimEnd('.'), e.Titulo.Trim().TrimEnd('.'), StringComparison.CurrentCultureIgnoreCase);
+        static string CartaoEvento(EventoSite e)
+        {
+            var d = Dia(e.Data);
+            return "<article class=\"evento\">"
+                + (e.Cartaz != "" ? $"<img class=\"evento-cartaz\" src=\"agenda/{H(e.Cartaz)}\" alt=\"Cartaz: {H(e.Titulo)}\" loading=\"lazy\">"
+                    : $"<span class=\"evento-dia\" aria-hidden=\"true\"><b>{d.Day}</b>{H(d.ToString("MMM", pt).TrimEnd('.'))}</span>")
+                + $"<div class=\"evento-txt\"><h3>{H(e.Titulo)}</h3><p class=\"evento-quando\">{H(QuandoEvento(e))}</p>"
+                + (e.Local != "" ? $"<p class=\"evento-local\">📍 {H(e.Local)}</p>" : "")
+                + (DescExtra(e) ? $"<p class=\"evento-desc\">{H(e.Descricao)}</p>" : "")
+                + $"<a class=\"evento-salvar\" href=\"agenda/{H(e.Id)}.ics\" download>＋ Salvar na minha agenda</a></div></article>";
+        }
+        // arquivo .ics (o mesmo evento que vai no QR do telão): horário local, sem fuso — o celular usa o dele
+        static string IcsEsc(string t) => (t ?? "").Replace("\\", "\\\\").Replace(";", "\\;").Replace(",", "\\,").Replace("\r", "").Replace("\n", "\\n");
+        static string Ics(SiteCfg s, EventoSite e) => string.Join("\r\n", new[] { "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Clara Press//Agenda da paroquia//PT" }.Concat(VEvento(s, e)).Append("END:VCALENDAR")) + "\r\n";
+        // (23/12/2026) calendário para ASSINAR (webcal / Google Agenda "Do URL"): o celular volta a ler sozinho e pega o que mudou
+        static string Feed(SiteCfg s, string nome, IEnumerable<EventoSite> eventos) => string.Join("\r\n",
+            new[] { "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Clara Press//Calendario da paroquia//PT", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+                "X-WR-CALNAME:" + IcsEsc(nome), "X-WR-TIMEZONE:America/Sao_Paulo", "REFRESH-INTERVAL;VALUE=DURATION:PT6H", "X-PUBLISHED-TTL:PT6H" }
+            .Concat(eventos.SelectMany(e => VEvento(s, e))).Append("END:VCALENDAR")) + "\r\n";
+        static List<string> VEvento(SiteCfg s, EventoSite e)
+        {
+            string Esc(string t) => IcsEsc(t);
+            string Dt(string iso, string h) => iso.Replace("-", "") + (h != "" ? "T" + h.Replace(":", "") + "00" : "");
+            var l = new List<string> { "BEGIN:VEVENT",
+                "UID:" + e.Id + "@clara-press", "DTSTAMP:" + e.Data.Replace("-", "") + "T000000Z"   /* fixo: o arquivo só muda se o evento mudar */, "SUMMARY:" + Esc(e.Titulo) };
+            if (e.Hora != "")
+            {
+                var ini = Dia(e.Data).Add(TimeSpan.Parse(e.Hora));
+                DateTime fim = e.Diario ? (e.HoraFim != "" && string.CompareOrdinal(e.HoraFim, e.Hora) > 0 ? Dia(e.Data).Add(TimeSpan.Parse(e.HoraFim)) : ini.AddHours(1))
+                    : e.DataFim != "" && e.HoraFim != "" ? Dia(e.Fim).Add(TimeSpan.Parse(e.HoraFim)) : e.HoraFim != "" && string.CompareOrdinal(e.HoraFim, e.Hora) > 0 ? Dia(e.Data).Add(TimeSpan.Parse(e.HoraFim)) : ini.AddHours(2);
+                l.Add("DTSTART:" + ini.ToString("yyyyMMdd'T'HHmm'00'")); l.Add("DTEND:" + fim.ToString("yyyyMMdd'T'HHmm'00'"));
+            }
+            else { l.Add("DTSTART;VALUE=DATE:" + Dt(e.Data, "")); l.Add("DTEND;VALUE=DATE:" + Dia(e.Diario ? e.Data : e.Fim).AddDays(1).ToString("yyyyMMdd")); }
+            if (e.Diario) l.Add("RRULE:FREQ=DAILY;COUNT=" + ((Dia(e.Fim) - Dia(e.Data)).Days + 1));
+            if (e.Local != "") l.Add("LOCATION:" + Esc(e.Local));
+            var desc = string.Join(" ", new[] { e.Diario ? "Todos os dias, " + QuandoEvento(e).Replace("Todos os dias, ", "") + "." : "", e.Descricao != "" ? e.Descricao : s.Paroquia }.Where(x => !string.IsNullOrWhiteSpace(x)));
+            if (desc != "") l.Add("DESCRIPTION:" + Esc(desc));
+            l.Add("END:VEVENT");
+            return l;
+        }
+
+        static string InicioParoquia(SiteCfg s, List<Entrada> pub, string qr)
+        {
+            var areas = AreasDo(s);
+            var c = new StringBuilder($@"<section class=""capa"">
+  {(logo1 != null ? $"<img class=\"brasao-capa\" src=\"{logo1}\" alt=\"{H(s.Paroquia)}\">" : "")}
+  {(Tem(s.Titulo) ? $"<p class=\"sobretitulo\">{H(s.Titulo)}</p>" : "")}
+  <h1>{H(s.Paroquia)}</h1>
+  {(Tem(s.Subtitulo) ? $"<p class=\"subtitulo\">{H(s.Subtitulo)}</p>" : "")}
+  {(logo1 != null ? "" : "<p class=\"ornamento\" aria-hidden=\"true\">✠</p>")}
+</section>
+");
+            var blocos = s.Inicio != null && s.Inicio.Count > 0 ? s.Inicio : BlocosPadrao;
+            foreach (var b in blocos)
+                switch (b)
+                {
+                    case "apresentacao":
+                        if (Tem(s.Apresentacao)) c.Append($"<section class=\"apresentacao folha\">{Marcacao(s.Apresentacao)}</section>\n");
+                        break;
+                    case "horarios":
+                        if (!Tem(s.Horarios) && !Tem(s.Secretaria)) break;
+                        c.Append("<section><h2 class=\"faixa\">Horários</h2><div class=\"visita folha\">");
+                        if (Tem(s.Horarios)) c.Append($"<div><h3>Missas e celebrações</h3><p>{Linhas(s.Horarios)}</p></div>");
+                        if (Tem(s.Secretaria)) c.Append($"<div><h3>Secretaria</h3><p>{Linhas(s.Secretaria)}</p></div>");
+                        c.Append("</div>");
+                        if (areas.Contains("horarios")) c.Append("<p class=\"mais\"><a href=\"horarios.html\">Todos os horários →</a></p>");
+                        c.Append("</section>\n");
+                        break;
+                    case "livro":
+                        var rec = pub.OrderByDescending(e => e.Publicada).Take(3).ToList();
+                        if (rec.Count == 0) break;
+                        c.Append("<section><h2 class=\"faixa\">Do Livro Tombo</h2><div class=\"cartoes\">");
+                        foreach (var e in rec) c.Append(Cartao(s, e, ""));
+                        c.Append("</div><p class=\"mais\"><a href=\"livro-tombo.html\">Conheça a história da paróquia →</a></p></section>\n");
+                        break;
+                    case "dizimo":
+                        if (!Tem(s.Pix) && !Tem(s.DizimoTexto)) break;
+                        c.Append("<section><h2 class=\"faixa\">Dízimo e ofertas</h2><div class=\"folha dizimo\">");
+                        if (Tem(s.DizimoTexto)) c.Append($"<p>{H(TextoPuro(s.DizimoTexto, 220))}</p>");
+                        c.Append(CaixaPix(s));
+                        if (areas.Contains("dizimo")) c.Append("<p class=\"mais\"><a href=\"dizimo.html\">Saiba mais →</a></p>");
+                        c.Append("</div></section>\n");
+                        break;
+                    case "pastorais":
+                        {
+                            var prox = pastoraisAtual.SelectMany(pg => pg.Eventos.Select(e => (pg, e))).OrderBy(x => x.e.Ini).ThenBy(x => x.e.Hora).Take(4).ToList();
+                            if (prox.Count == 0 && pastoraisAtual.Count == 0) break;
+                            c.Append("<section><h2 class=\"faixa\">Pastorais</h2>");
+                            if (prox.Count > 0)
+                            {
+                                c.Append("<div class=\"eventos\">");
+                                foreach (var (pg, e) in prox) { var ev = ComoEvento(e); if (!Cita(new Entrada { Titulo = e.Titulo }, pg.P.Nome)) ev.Titulo = e.Titulo + " · " + pg.P.Nome; c.Append(CartaoEvento(ev)); }
+                                c.Append("</div>");
+                            }
+                            else
+                            {
+                                c.Append("<div class=\"pastorais\">");
+                                foreach (var pg in pastoraisAtual.Take(6)) c.Append(CartaoPastoral(pg));
+                                c.Append("</div>");
+                            }
+                            if (areas.Contains("pastorais")) c.Append("<p class=\"mais\"><a href=\"pastorais.html\">Conheça as pastorais e participe →</a></p>");
+                            c.Append("</section>\n");
+                            break;
+                        }
+                    case "semana":
+                        c.Append(BlocoProximosDias(areas));
+                        break;
+                    case "agenda":
+                        if (agendaAtual.Count == 0) break;
+                        c.Append("<section><h2 class=\"faixa\">Agenda</h2><div class=\"eventos\">");
+                        foreach (var e in agendaAtual.Take(4)) c.Append(CartaoEvento(e));
+                        c.Append("</div>");
+                        if (areas.Contains("agenda")) c.Append("<p class=\"mais\"><a href=\"agenda.html\">Ver a agenda completa →</a></p>");
+                        c.Append("</section>\n");
+                        break;
+                    case "infantil":
+                        if (infantilAtual.Count == 0 && tirinhasAtual.Count == 0) break;
+                        c.Append("<section><h2 class=\"faixa\">Infantil</h2><div class=\"inf-inicio\">");
+                        if (tirinhasAtual.Count > 0) c.Append(CartaoTirinha(tirinhasAtual[0], true, true));
+                        if (infantilAtual.Count > 0) c.Append("<div class=\"videos-inf um\">" + CartaoInfantil(infantilAtual[0]) + "</div>");
+                        c.Append("</div>");
+                        if (areas.Contains("infantil")) c.Append("<p class=\"mais\"><a href=\"infantil.html\">Mais tirinhas e vídeos para as crianças →</a></p>");
+                        c.Append("</section>\n");
+                        break;
+                    case "aovivo":
+                        {
+                            var noAr = aoVivoAtual.FirstOrDefault(l => l.Estado == "aovivo");
+                            var prox = aoVivoAtual.Where(l => l.Estado == "agendada").OrderBy(l => l.Inicio).FirstOrDefault();
+                            var ult = Gravadas().FirstOrDefault();
+                            if (noAr == null && prox == null && ult == null) break;
+                            c.Append("<section><h2 class=\"faixa\">Ao vivo</h2><div class=\"aovivo folha\">");
+                            if (noAr != null) c.Append($"<div class=\"aovivo-agora\" data-ate=\"{Ate(noAr, 4)}\"><span class=\"aovivo-selo\">● Ao vivo agora</span><h3>{H(noAr.Titulo)}</h3><a class=\"botao\" href=\"{H(noAr.Link)}\" target=\"_blank\" rel=\"noopener\">Assistir agora</a></div>");
+                            if (prox != null) c.Append($"<div class=\"aovivo-prox\" data-ate=\"{Ate(prox, 3)}\"><span class=\"aovivo-rotulo\">Próxima transmissão</span><h3>{H(prox.Titulo)}</h3><p>{H(QuandoLive(prox))}</p><a href=\"{H(prox.Link)}\" target=\"_blank\" rel=\"noopener\">Lembrar no YouTube →</a></div>");
+                            if (noAr == null && prox == null && ult != null) c.Append("<div class=\"aovivo-ult\"><span class=\"aovivo-rotulo\">Última transmissão</span><div class=\"posts-rede\">" + CartaoRede(ult) + "</div></div>");
+                            c.Append("</div>");
+                            if (areas.Contains("aovivo")) c.Append("<p class=\"mais\"><a href=\"ao-vivo.html\">Todas as transmissões →</a></p>");
+                            c.Append("</section>\n");
+                            break;
+                        }
+                    case "redes":
+                        if (redesAtual.Count == 0) break;
+                        c.Append("<section><h2 class=\"faixa\">Nas redes</h2><div class=\"posts-rede\">");
+                        foreach (var p in redesAtual.Take(6)) c.Append(CartaoRede(p));
+                        c.Append("</div>");
+                        if (areas.Contains("redes")) c.Append("<p class=\"mais\"><a href=\"redes.html\">Ver todas as postagens →</a></p>");
+                        c.Append("</section>\n");
+                        break;
+                    case "visita":
+                        if (!Tem(s.Endereco)) break;
+                        c.Append("<section><h2 class=\"faixa\">Venha nos visitar</h2><div class=\"visita folha\">");
+                        c.Append($"<div><h3>Endereço</h3><p>{Linhas(s.Endereco)}</p><p><a href=\"{Mapa(s)}\" target=\"_blank\" rel=\"noopener\">Ver no mapa →</a></p></div>");
+                        if (Tem(s.Contato)) c.Append($"<div><h3>Contato</h3><p>{Linhas(s.Contato)}</p></div>");
+                        c.Append("</div></section>\n");
+                        break;
+                }
+            return c.ToString();
+        }
+
+        static string PaginaDaArea(SiteCfg s, string area, string qr)
+        {
+            var c = new StringBuilder();
+            switch (area)
+            {
+                case "horarios":
+                    c.Append("<section class=\"folha\"><h1>Horários</h1></section><section><div class=\"visita folha\">");
+                    if (Tem(s.Horarios)) c.Append($"<div><h3>Missas e celebrações</h3><p>{Linhas(s.Horarios)}</p></div>");
+                    if (Tem(s.Secretaria)) c.Append($"<div><h3>Secretaria</h3><p>{Linhas(s.Secretaria)}</p></div>");
+                    c.Append("</div></section>");
+                    break;
+                case "sacramentos":
+                    c.Append($"<article class=\"folha area-texto\"><h1>Sacramentos</h1><div class=\"texto\">{Marcacao(s.Sacramentos)}</div></article>");
+                    break;
+                case "dizimo":
+                    c.Append("<article class=\"folha area-texto dizimo\"><h1>Dízimo e ofertas</h1>");
+                    if (Tem(s.DizimoTexto)) c.Append($"<div class=\"texto\">{Marcacao(s.DizimoTexto)}</div>");
+                    c.Append(CaixaPix(s));
+                    if (qr != null) c.Append($"<figure class=\"pix-qr\"><img src=\"{qr}\" alt=\"QR Code PIX da paróquia\"><figcaption>Aponte a câmera do app do banco</figcaption></figure>");
+                    c.Append("<p class=\"miudo\">O site não recebe pagamentos: a oferta vai direto para a conta da paróquia, pelo app do seu banco. Confira o nome do favorecido antes de confirmar.</p></article>");
+                    break;
+                case "redes":
+                    {
+                        var redes = redesAtual.Select(p => p.Rede).Distinct().ToList();
+                        c.Append("<section class=\"folha\"><h1>Nas redes</h1><p class=\"intro\">O que a paróquia tem publicado no YouTube, no Instagram e no Facebook. Clique para abrir a postagem.</p></section>");
+                        c.Append("<section>");
+                        if (redes.Count > 1)
+                        {
+                            c.Append("<nav class=\"subnav filtro-redes\" aria-label=\"Filtrar por rede\"><a href=\"#\" data-filtro=\"\" aria-current=\"page\">Todas</a>");
+                            foreach (var r in NomesRede.Keys.Where(redes.Contains)) c.Append($"<a href=\"#\" data-filtro=\"{r}\">{NomesRede[r].nome}</a>");
+                            c.Append("</nav>");
+                        }
+                        c.Append("<div class=\"posts-rede\">");
+                        foreach (var p in redesAtual) c.Append(CartaoRede(p));
+                        c.Append("</div></section>");
+                        if (redes.Count > 1)
+                            c.Append(@"<script>document.querySelectorAll('.filtro-redes a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();const f=a.dataset.filtro;document.querySelectorAll('.filtro-redes a').forEach(b=>b.toggleAttribute('aria-current',b===a));document.querySelectorAll('.post-rede').forEach(p=>p.hidden=!!f&&p.dataset.rede!==f);}));</script>");
+                        break;
+                    }
+                case "infantil":
+                    c.Append("<section class=\"folha\"><h1>Infantil</h1><p class=\"intro\">Histórias da fé com os personagens da paróquia, para assistir com as crianças.</p></section>");
+                    if (tirinhasAtual.Count > 0)
+                    {
+                        c.Append("<section><h2 class=\"faixa\">Tirinha do santo do dia</h2>" + CartaoTirinha(tirinhasAtual[0], true, false) + "</section>");
+                        if (tirinhasAtual.Count > 1)
+                        {
+                            c.Append("<section><h2 class=\"faixa\">Tirinhas anteriores</h2><div class=\"tirinhas\">");
+                            foreach (var t in tirinhasAtual.Skip(1)) c.Append(CartaoTirinha(t, false, false));
+                            c.Append("</div></section>");
+                        }
+                    }
+                    if (infantilAtual.Count > 0)
+                    {
+                        c.Append("<section>" + (tirinhasAtual.Count > 0 ? "<h2 class=\"faixa\">Vídeos</h2>" : "") + "<div class=\"videos-inf\">");
+                        foreach (var v in infantilAtual) c.Append(CartaoInfantil(v));
+                        c.Append("</div></section>");
+                    }
+                    break;
+                case "aovivo":
+                    {
+                        c.Append("<section class=\"folha\"><h1>Ao vivo</h1><p class=\"intro\">As Missas e celebrações transmitidas pelo canal da paróquia no YouTube.</p></section>");
+                        var noAr = aoVivoAtual.FirstOrDefault(l => l.Estado == "aovivo");
+                        if (noAr != null)
+                            c.Append($"<section class=\"aovivo-video\" data-ate=\"{Ate(noAr, 4)}\"><h2 class=\"faixa\">● Ao vivo agora</h2><div class=\"video-16x9\"><iframe src=\"https://www.youtube-nocookie.com/embed/{H(noAr.Id)}\" title=\"{H(noAr.Titulo)}\" allow=\"autoplay; encrypted-media; picture-in-picture\" allowfullscreen loading=\"lazy\"></iframe></div><p class=\"mais\"><a href=\"{H(noAr.Link)}\" target=\"_blank\" rel=\"noopener\">{H(noAr.Titulo)} — abrir no YouTube →</a></p></section>");
+                        var ag = aoVivoAtual.Where(l => l.Estado == "agendada").OrderBy(l => l.Inicio).ToList();
+                        if (ag.Count > 0)
+                        {
+                            c.Append("<section><h2 class=\"faixa\">Próximas transmissões</h2><div class=\"aovivo folha\">");
+                            foreach (var l in ag) c.Append($"<div class=\"aovivo-prox\" data-ate=\"{Ate(l, 3)}\"><h3>{H(l.Titulo)}</h3><p>{H(QuandoLive(l))}</p><a href=\"{H(l.Link)}\" target=\"_blank\" rel=\"noopener\">Lembrar no YouTube →</a></div>");
+                            c.Append("</div></section>");
+                        }
+                        var grav = Gravadas().Take(12).ToList();
+                        if (grav.Count > 0)
+                        {
+                            c.Append("<section><h2 class=\"faixa\">Transmissões anteriores</h2><div class=\"posts-rede\">");
+                            foreach (var p in grav) c.Append(CartaoRede(p));
+                            c.Append("</div></section>");
+                        }
+                        break;
+                    }
+                case "pastorais":
+                    c.Append("<section class=\"folha\"><h1>Pastorais</h1><p class=\"intro\">Os grupos que servem a comunidade. Toque numa pastoral para saber quando se reúne e como participar.</p></section>");
+                    c.Append("<section><div class=\"pastorais\">");
+                    foreach (var pg in pastoraisAtual) c.Append(CartaoPastoral(pg));
+                    c.Append("</div>");
+                    if (AreasDo(s).Contains("calendario")) c.Append("<p class=\"mais\"><a href=\"calendario.html\">📅 Todos os encontros no calendário →</a></p>");
+                    c.Append("</section>");
+                    break;
+                case "calendario":
+                    c.Append(PaginaCalendario(s, AreasDo(s)));
+                    break;
+                case "agenda":
+                    c.Append("<section class=\"folha\"><h1>Agenda</h1><p class=\"intro\">Os próximos eventos da paróquia. Toque em <b>Salvar na minha agenda</b> para guardar no celular.</p>"
+                        + (AreasDo(s).Contains("calendario") ? "<p><a href=\"calendario.html\">📅 Ver no calendário, junto com os encontros das pastorais →</a></p>" : "") + "</section>");
+                    foreach (var g in agendaAtual.GroupBy(e => e.Data.Substring(0, 7)))
+                    {
+                        var mes = DateTime.ParseExact(g.Key + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture).ToString("MMMM 'de' yyyy", pt);
+                        c.Append($"<section><h2 class=\"faixa\">{H(char.ToUpper(mes[0]) + mes.Substring(1))}</h2><div class=\"eventos\">");
+                        foreach (var e in g) c.Append(CartaoEvento(e));
+                        c.Append("</div></section>");
+                    }
+                    break;
+                case "contato":
+                    c.Append("<section class=\"folha\"><h1>Contato e endereço</h1></section><section><div class=\"visita folha\">");
+                    if (Tem(s.Endereco)) c.Append($"<div><h3>Endereço</h3><p>{Linhas(s.Endereco)}</p><p><a href=\"{Mapa(s)}\" target=\"_blank\" rel=\"noopener\">Ver no mapa →</a></p></div>");
+                    if (Tem(s.Secretaria)) c.Append($"<div><h3>Secretaria</h3><p>{Linhas(s.Secretaria)}</p></div>");
+                    if (Tem(s.Contato)) c.Append($"<div><h3>Contato</h3><p>{Linhas(s.Contato)}</p></div>");
+                    c.Append("</div></section>");
+                    break;
+            }
+            return c.ToString();
+        }
+
         // miniatura (lado maior 640) com cache pelo conteúdo
         static byte[] Miniatura(string id, string arquivo, byte[] original)
         {
@@ -321,9 +978,10 @@ namespace MiguelAngelusPress
 
         // ---------------------------------------------------------------- prévia (pasta local) e publicação (repositório do site)
         // a prévia mostra o site como ficaria com esta entrada (rascunho) publicada
-        public static async Task<string> Previa(Entrada rascunho)
+        // site != null: prévia do wizard, com os dados ainda não salvos
+        public static async Task<string> Previa(Entrada rascunho, SiteCfg site = null)
         {
-            var s = await Entradas.LerSite();
+            var s = site ?? await Entradas.LerSite();
             var (pub, _) = await Entradas.Todas();
             if (rascunho != null)
             {

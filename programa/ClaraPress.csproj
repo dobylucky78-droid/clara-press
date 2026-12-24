@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    Clara Press (série MiguelAngelus): editor do site "Livro Tombo digital" da paróquia. Código aberto (MIT).
+    Clara Press (série MiguelAngelus): editor do site da paróquia, com o Livro Tombo digital. Código aberto (MIT).
     Logins da equipe dentro do próprio programa; publica no GitHub (repositório privado "redação" + repositório público do site, GitHub Pages).
     .NET 8, publicado "self-contained".   Gerar:  dotnet publish -c Release -o "<pasta>"
     Testes sem GitHub: PRESS_DADOS=<pasta de dados> e PRESS_REPO_LOCAL=<pasta> (as pastas fazem o papel dos repositórios).
@@ -18,9 +18,9 @@
     <ApplicationIcon>icone.ico</ApplicationIcon>
     <RootNamespace>MiguelAngelusPress</RootNamespace>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <Version>1.0.2</Version>
+    <Version>1.0.3</Version>
     <Product>Clara Press</Product>
-    <Description>Clara Press — editor do Livro Tombo digital da paróquia (série MiguelAngelus)</Description>
+    <Description>Clara Press — editor do site da paróquia, com o Livro Tombo digital (série MiguelAngelus)</Description>
     <Copyright>Copyright (c) 2026 Marcio Aurelio Rios Martins — licença MIT</Copyright>
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
     <SatelliteResourceLanguages>pt-BR</SatelliteResourceLanguages>

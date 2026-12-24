@@ -181,3 +181,56 @@ dialog.sobre p { margin: 0 0 10px; }
 .sobre-brasoes figcaption { font-size: 12px; color: var(--cinza); text-align: center; }
 .sobre-redes { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 12px 0 4px; }
 .sobre-redes button { border-radius: 18px; padding: 5px 12px; font-size: 13px; }
+
+/* (23/12/2026) wizard "Montar o site" */
+dialog.wizard { width: 860px; }
+.wz-topo { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-bottom: 8px; }
+.wz-topo h2 { margin: 0; }
+.wz-passos { display: flex; gap: 4px; list-style: none; margin: 0; padding: 0; counter-reset: wz; flex-wrap: wrap; }
+.wz-passos li { counter-increment: wz; padding: 4px 10px; border: 1px solid var(--borda); border-radius: 999px; font-size: 13px; cursor: pointer; opacity: .75; }
+.wz-passos li::before { content: counter(wz) ". "; }
+.wz-passos li.feito { opacity: 1; }
+.wz-passos li.atual { opacity: 1; border-color: var(--ouro); background: var(--painel2); font-weight: bold; }
+.wz-passos li.pulado { opacity: .35; text-decoration: line-through; }
+.wz-passo { min-height: 300px; }
+.wz-modelos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 10px 0 14px; }
+.wz-modelo { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border: 2px solid var(--borda); border-radius: 10px; cursor: pointer; }
+.wz-modelo:has(input:checked) { border-color: var(--ouro); background: var(--painel2); }
+.wz-modelo { position: relative; }
+.wz-modelo input { position: absolute; top: 14px; right: 14px; }
+.wz-modelo b { font-size: 17px; }
+.wz-modelo span { font-size: 14px; opacity: .85; }
+.wz-lista { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.wz-lista li { display: grid; grid-template-columns: 200px 1fr auto; gap: 10px; align-items: center; padding: 8px 12px; border: 1px solid var(--borda); border-radius: 8px; background: var(--painel2); }
+.wz-lista li.futuro { opacity: .55; background: transparent; border-style: dashed; }
+.wz-ordem { display: flex; gap: 4px; }
+.wz-ordem button { padding: 2px 9px; }
+.wz-qr { margin-top: 8px; max-width: 320px; }
+.wz-passo [data-area] { margin-bottom: 10px; }
+.wz-redes { margin-top: 12px; }
+.wz-redes .erro { color: #e08a7a; }
+.wz-redes .linha { gap: 10px; }
+.wz-fonte { min-width: 190px; }
+
+/* (23/12/2026) ⛪ páginas das pastorais */
+dialog.pastorais-ed { width: min(1100px, 96vw); }
+.pa-corpo { display: grid; grid-template-columns: 300px 1fr; gap: 16px; align-items: start; min-height: 420px; }
+.pa-lado ul { list-style: none; margin: 0 0 10px; padding: 0; max-height: 60vh; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
+.pa-lado li button { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; }
+.pa-lado li button.sel { outline: 2px solid var(--ouro, #c9a13b); }
+.pa-form textarea { width: 100%; resize: vertical; }
+.pa-form label { display: block; margin-bottom: 8px; }
+.pa-novo { color: #b26b00; font-size: 12px; font-weight: 600; }
+.pa-proposta { border: 2px solid #e0a63a; background: #fff8e6; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; color: #2b2116; }
+.pa-prop-campo { margin: 6px 0; }
+.pa-prop-campo i { display: block; font-size: 12px; color: #7a6040; }
+/* (23/12/2026) 📚 seções do Livro Tombo editáveis por site */
+dialog.secoes-ed { width: min(860px, 96vw); }
+.se-lista { display: flex; flex-direction: column; gap: 6px; max-height: 58vh; overflow: auto; margin: 8px 0 10px; }
+.se-item { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid rgba(255, 255, 255, .12); border-radius: 8px; }
+.se-item.oculta { opacity: .6; }
+.se-ordem, .se-acoes { display: flex; gap: 4px; }
+.se-ordem { flex-direction: column; }
+.se-ordem button, .se-acoes button { padding: 2px 8px; min-width: 32px; }
+.se-campos { display: flex; flex-direction: column; gap: 4px; }
+.se-campos .se-nome { font-weight: 600; }

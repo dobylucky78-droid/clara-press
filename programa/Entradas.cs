@@ -68,6 +68,20 @@ namespace MiguelAngelusPress
         public string Logo2Texto { get; set; } = "Pascom — Pastoral da Comunicação";
         public string Rodape { get; set; } = "Mantido pela Pascom da paróquia";
 
+        // (23/12/2026) montado pelo wizard: "" ou "livro" = só o Livro Tombo (como antes); "paroquia" = site da paróquia com áreas
+        public string Modelo { get; set; } = "";
+        public List<string> Areas { get; set; } = new List<string>();    // áreas do menu, na ordem (ids de Gerador.AreasCatalogo)
+        public List<string> Inicio { get; set; } = new List<string>();   // blocos da página inicial, na ordem (ids de Gerador.BlocosCatalogo)
+        public string Secretaria { get; set; } = "";     // atendimento da secretaria (uma linha por horário/telefone)
+        public string Sacramentos { get; set; } = "";    // texto da área Sacramentos (batismo, crisma, casamento… e documentos)
+        public string DizimoTexto { get; set; } = "";
+        public string Pix { get; set; } = "";            // chave PIX da paróquia (é pública: CNPJ, e-mail ou telefone da paróquia)
+        public string PixNome { get; set; } = "";        // favorecido, como aparece no banco
+        public string PixQr { get; set; } = "";          // imagem do QR (gerada pelo banco), guardada como os logos
+        public List<SecaoSite> Secoes { get; set; } = new List<SecaoSite>();   // (23/12/2026) seções do Livro Tombo editadas (vazio = as de fábrica)
+        public bool PublicarSozinho { get; set; } = true; // varredura: com postagens novas das redes, o Press atualiza o site sozinho (se quem estiver logado for revisor)
+        [System.Text.Json.Serialization.JsonIgnore] public bool ModeloParoquia =>Modelo == "paroquia";
+
         public static SiteCfg Novo(string nome) => new SiteCfg
         {
             Paroquia = string.IsNullOrWhiteSpace(nome) ? "Nossa paróquia" : nome.Trim(), Subtitulo = "", Congregacao = "",
@@ -88,12 +102,68 @@ namespace MiguelAngelusPress
             ("acontecimentos", "Acontecimentos", "Festas, visitas, celebrações e marcos"),
         };
         public static string Nome(string id) => Todas.FirstOrDefault(s => s.id == id).nome ?? "Acontecimentos";
-        // as seções deste site: a da congregação só aparece se houver uma (e leva o nome dela)
-        public static List<(string id, string nome, string desc)> Do(SiteCfg s) => Todas
-            .Where(x => x.id != "msf" || !string.IsNullOrWhiteSpace(s.Congregacao))
-            .Select(x => x.id == "msf" && s.Congregacao != "Missionários da Sagrada Família" ? (x.id, s.Congregacao.Trim(), "A congregação que cuida da paróquia e a sua presença aqui") : x)
-            .ToList();
-        public static string Nome(SiteCfg s, string id) => Do(s).FirstOrDefault(x => x.id == id).nome ?? Nome(id);
+        public const string PadraoId = "acontecimentos";   // a de quem não escolhe (não pode sair nem ser escondida)
+        // as de fábrica deste site: a da congregação só aparece se houver uma (e leva o nome dela)
+        public static List<SecaoSite> Padrao(SiteCfg s) => Todas.Select(x =>
+        {
+            var c = (s.Congregacao ?? "").Trim();
+            if (x.id != "msf") return new SecaoSite { Id = x.id, Nome = x.nome, Desc = x.desc };
+            return c == "" ? new SecaoSite { Id = x.id, Nome = x.nome, Desc = x.desc, Oculta = true }
+                : c == "Missionários da Sagrada Família" ? new SecaoSite { Id = x.id, Nome = x.nome, Desc = x.desc }
+                : new SecaoSite { Id = x.id, Nome = c, Desc = "A congregação que cuida da paróquia e a sua presença aqui" };
+        }).ToList();
+        // (23/12/2026) seções editáveis por site: renomear, reordenar, esconder, criar; o endereço (id) nunca muda
+        public static List<SecaoSite> Editaveis(SiteCfg s) => s.Secoes != null && s.Secoes.Count > 0 ? s.Secoes : Padrao(s);
+        public static List<(string id, string nome, string desc)> Do(SiteCfg s) => Editaveis(s).Where(x => !x.Oculta).Select(x => (x.Id, x.Nome, x.Desc)).ToList();
+        public static bool Visivel(SiteCfg s, string id) => Do(s).Any(x => x.id == id);
+        public static string Nome(SiteCfg s, string id) => Editaveis(s).FirstOrDefault(x => x.Id == id)?.Nome ?? Nome(id);
+        public static bool Existe(SiteCfg s, string id) => Editaveis(s).Any(x => x.Id == id);
+
+        static string IdDe(string nome)
+        {
+            var t = new string((nome ?? "").Normalize(System.Text.NormalizationForm.FormD).Where(ch => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(ch) != System.Globalization.UnicodeCategory.NonSpacingMark).ToArray()).ToLowerInvariant();
+            t = Regex.Replace(t, "[^a-z0-9]+", "-").Trim('-'); if (t.Length > 30) t = t[..30].Trim('-');
+            return t == "" ? "secao" : t;
+        }
+        // confere e arruma a lista que veio da tela; devolve o erro (ou null). emUso = ids com registros (não podem sair)
+        public static string Arrumar(SiteCfg s, List<SecaoSite> nova, ICollection<string> emUso)
+        {
+            nova = (nova ?? new List<SecaoSite>()).Where(x => x != null).ToList();
+            if (nova.Count == 0) return "deixe pelo menos uma seção";
+            if (nova.Count > 20) return "no máximo 20 seções";
+            var antigos = Editaveis(s).Select(x => x.Id).ToHashSet();
+            var ids = new HashSet<string>();
+            foreach (var x in nova)
+            {
+                x.Nome = Regex.Replace((x.Nome ?? "").Trim(), @"\s+", " "); x.Desc = Regex.Replace((x.Desc ?? "").Trim(), @"\s+", " ");
+                if (x.Nome.Length < 2) return "toda seção precisa de um nome";
+                if (x.Nome.Length > 60) return $"nome comprido demais: \"{x.Nome[..30]}…\" (até 60 letras)";
+                if (x.Desc.Length > 160) return $"a descrição de \"{x.Nome}\" passa de 160 letras";
+                x.Id = (x.Id ?? "").Trim();
+                if (x.Id != "" && !antigos.Contains(x.Id)) x.Id = "";   // id que não existia: vira seção nova
+                if (x.Id != "" && !ids.Add(x.Id)) return $"a seção \"{x.Nome}\" está repetida";
+            }
+            // seções novas ganham o endereço pelo nome (sem acento); um endereço de seção apagada pode voltar
+            foreach (var x in nova.Where(x => x.Id == ""))
+            { var b = IdDe(x.Nome); var id = b; for (int n = 2; ids.Contains(id); n++) id = b + "-" + n; x.Id = id; ids.Add(id); }
+            var nomes = nova.GroupBy(x => x.Nome.ToLowerInvariant()).FirstOrDefault(g => g.Count() > 1);
+            if (nomes != null) return $"há duas seções com o nome \"{nomes.First().Nome}\"";
+            var pad = nova.FirstOrDefault(x => x.Id == PadraoId);
+            if (pad == null) return $"a seção \"{Nome(s, PadraoId)}\" não pode sair: é nela que entra o registro sem seção (pode trocar o nome)";
+            if (pad.Oculta) return $"a seção \"{pad.Nome}\" não pode ser escondida: é nela que entra o registro sem seção";
+            var saiu = (emUso ?? Array.Empty<string>()).Where(id => antigos.Contains(id) && !ids.Contains(id)).ToList();
+            if (saiu.Count > 0) return $"a seção \"{Nome(s, saiu[0])}\" tem registros: mude os registros de seção antes, ou só esconda a seção";
+            s.Secoes = nova;
+            return null;
+        }
+    }
+
+    sealed class SecaoSite
+    {
+        public string Id { get; set; } = "";     // endereço da página (secao/<id>.html) — não muda ao renomear
+        public string Nome { get; set; } = "";
+        public string Desc { get; set; } = "";
+        public bool Oculta { get; set; }          // não aparece no menu de seções (os registros continuam na linha do tempo)
     }
 
     static class Entradas
@@ -186,6 +256,7 @@ namespace MiguelAngelusPress
             if (string.IsNullOrWhiteSpace(e.Titulo)) throw new ErroUsuario("falta o título");
             if (ValidarData(e.Data) is string ed) throw new ErroUsuario(ed);
             e.Titulo = e.Titulo.Trim(); e.Data = e.Data.Trim();
+            if (!Secoes.Existe(await LerSite(), e.Secao ?? "")) e.Secao = Secoes.PadraoId;   // seção que não existe (mais) neste site
             bool novo = string.IsNullOrEmpty(e.Id);
             if (novo) { e.Id = await NovoId(e); e.Criada = Agora; e.Autor = Quem; Fotos.MoverNovas(e); }
             e.Estado = paraRevisao ? "revisao" : "rascunho";
@@ -313,6 +384,18 @@ namespace MiguelAngelusPress
             if (!new[] { "livro", "azul", "verde", "vinho", "moderno" }.Contains(s.Tema)) s.Tema = "livro";
             if (!Regex.IsMatch(s.CorDestaque ?? "", "^#[0-9a-fA-F]{6}$")) s.CorDestaque = "";
             if (s.FonteTitulos != "moderna") s.FonteTitulos = "classica";
+            if (s.Modelo != "paroquia") s.Modelo = "livro";
+            s.Areas = (s.Areas ?? new List<string>()).Where(a => Gerador.AreasCatalogo.Any(c => c.id == a && c.pronta)).Distinct().ToList();
+            s.Inicio = (s.Inicio ?? new List<string>()).Where(a => Gerador.BlocosCatalogo.Any(c => c.id == a && c.pronto)).Distinct().ToList();
+            s.Pix = (s.Pix ?? "").Trim(); s.PixNome = (s.PixNome ?? "").Trim();
+            // seções: vêm como foram carregadas (a edição de verdade é a 📚 Seções, que confere os registros)
+            s.Secoes = (s.Secoes ?? new List<SecaoSite>()).Where(x => x != null && Regex.IsMatch(x.Id ?? "", "^[a-z0-9-]{1,40}$") && !string.IsNullOrWhiteSpace(x.Nome))
+                .GroupBy(x => x.Id).Select(g => g.First()).Take(20).ToList();
+            if (s.Secoes.Count > 0)
+            {
+                var p = s.Secoes.FirstOrDefault(x => x.Id == Secoes.PadraoId);
+                if (p == null) s.Secoes.Add(new SecaoSite { Id = Secoes.PadraoId, Nome = Secoes.Nome(Secoes.PadraoId), Desc = "Festas, visitas, celebrações e marcos" }); else p.Oculta = false;
+            }
             await Repos.Redacao.Gravar(new Dictionary<string, byte[]> { ["site.json"] = JsonSerializer.SerializeToUtf8Bytes(s, js) }, "Dados do site", Quem);
         }
     }

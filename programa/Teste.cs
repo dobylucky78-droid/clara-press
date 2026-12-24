@@ -2,6 +2,7 @@
 //   MiguelAngelusPress.exe --teste <foto.jpg> <animacao.mp4>
 // Percorre: criar admin, criar editor, escrever, mandar para revisão, devolver, aprovar e publicar, despublicar, prévia.
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -108,8 +109,360 @@ namespace MiguelAngelusPress
                 Ok(novo.Logo == "" && novo.Congregacao == "" && novo.Paroquia == "Capela Nossa Senhora", "site novo começa sem logos da SJO");
             }
 
+            // (23/12/2026) wizard: site da paróquia com áreas; o Livro Tombo vira área e os links antigos continuam
+            {
+                string T(Dictionary<string, byte[]> a, string k) => a.TryGetValue(k, out var b) ? System.Text.Encoding.UTF8.GetString(b) : "";
+                var s = await Entradas.LerSite();
+                var livroAntes = await Gerador.Gerar(s, (await Entradas.Todas()).pub, Gerador.MidiaPadrao);
+                Ok(!livroAntes.ContainsKey("livro-tombo.html") && T(livroAntes, "index.html").Contains("Linha do tempo"), "sem wizard: o site continua só o Livro Tombo");
+                s.Modelo = "paroquia"; s.Titulo = "Bem-vindo!";
+                s.Areas = new List<string> { "horarios", "livro", "sacramentos", "dizimo", "contato", "inventada" };
+                s.Inicio = new List<string> { "horarios", "apresentacao", "livro", "dizimo", "visita", "inventado" };
+                s.Secretaria = "Terça a sexta: 9h às 17h"; s.Sacramentos = ""; s.Pix = " 00.000.000/0001-00 "; s.PixNome = "Paróquia de Teste"; s.DizimoTexto = "O dízimo sustenta a vida da comunidade.";
+                await Entradas.SalvarSite(s);
+                s = await Entradas.LerSite();
+                Ok(s.Modelo == "paroquia" && !s.Areas.Contains("inventada") && !s.Inicio.Contains("inventado") && s.Pix == "00.000.000/0001-00", "áreas/blocos que ainda não existem são recusados; PIX sem espaços");
+                var a = await Gerador.Gerar(s, (await Entradas.Todas()).pub, Gerador.MidiaPadrao);
+                var ini = T(a, "index.html");
+                Ok(ini.Contains("Bem-vindo!") && ini.Contains("Do Livro Tombo") && ini.Contains("chavePix") && ini.Contains("Ver no mapa"), "início da paróquia com blocos (horários, livro, PIX, visita)");
+                Ok(ini.IndexOf("Missas e celebrações") < ini.IndexOf("class=\"apresentacao"), "blocos na ordem escolhida");
+                Ok(ini.Contains("href=\"horarios.html\"") && ini.Contains("href=\"livro-tombo.html\"") && ini.Contains("href=\"dizimo.html\"") && !ini.Contains("href=\"sacramentos.html\""), "menu com as áreas; área vazia (sacramentos) não aparece");
+                Ok(a.ContainsKey("livro-tombo.html") && a.ContainsKey("linha-do-tempo.html") && a.ContainsKey("secoes.html") && a.ContainsKey("sobre.html") && a.Keys.Any(k => k.StartsWith("registro/")), "Livro Tombo vira área e os endereços antigos continuam");
+                Ok(T(a, "linha-do-tempo.html").Contains("class=\"subnav\"") && T(a, "linha-do-tempo.html").Contains("aria-current=\"page\">Livro Tombo"), "páginas do Livro Tombo com submenu e o menu marcando a área");
+                Ok(T(a, "dizimo.html").Contains("O site não recebe pagamentos") && T(a, "horarios.html").Contains("a sexta: 9h") && T(a, "contato.html").Contains("Rua Greg"), "páginas de dízimo, horários e contato");
+                Ok(!ini.Contains("O Livro Tombo oficial é guardado") && T(a, "livro-tombo.html").Contains("O Livro Tombo oficial é guardado"), "aviso do Livro Tombo só nas páginas dele");
+                var pv = await Gerador.Previa(null, new SiteCfg { Modelo = "paroquia", Paroquia = "Previa sem salvar", Areas = new List<string> { "livro" } });
+                Ok(File.ReadAllText(Path.Combine(Gerador.PastaPrevia, pv)).Contains("Previa sem salvar") && (await Entradas.LerSite()).Paroquia != "Previa sem salvar", "prévia do wizard não salva nada");
+                s.Modelo = "livro"; await Entradas.SalvarSite(s);
+                var volta = await Gerador.Gerar(await Entradas.LerSite(), (await Entradas.Todas()).pub, Gerador.MidiaPadrao);
+                Ok(!volta.ContainsKey("livro-tombo.html") && !volta.ContainsKey("dizimo.html"), "voltar para \"só o Livro Tombo\" desfaz as áreas");
+            }
+
+            // (23/12/2026) varredura das redes: lista pública do Clara Mídias → redação → área "Nas redes"
+            {
+                string T(Dictionary<string, byte[]> a, string k) => a.TryGetValue(k, out var b) ? System.Text.Encoding.UTF8.GetString(b) : "";
+                var dir = Path.Combine(Program.PastaDados, "teste-redes"); Directory.CreateDirectory(dir);
+                string Png(string nome, System.Drawing.Color cor) { var p = Path.Combine(dir, nome); using (var bmp = new System.Drawing.Bitmap(1280, 720)) { using (var g = System.Drawing.Graphics.FromImage(bmp)) g.Clear(cor); bmp.Save(p, System.Drawing.Imaging.ImageFormat.Png); } return p; }
+                var capaYt = Png("yt.png", System.Drawing.Color.IndianRed); var capaIg = Png("ig.png", System.Drawing.Color.MediumPurple);
+                var json = Path.Combine(dir, "redes-publicas.json");
+                void Lista(params object[] posts) => File.WriteAllText(json, System.Text.Json.JsonSerializer.Serialize(new { gerado = DateTime.Now, lista = posts }));
+                var yt = new { rede = "youtube", id = "abc123", tipo = "live", data = "2026-12-22T19:30", titulo = "Missa de Natal ao vivo", link = "https://www.youtube.com/watch?v=abc123", capa = capaYt };
+                var ig = new { rede = "instagram", id = "1789", tipo = "foto", data = "2026-12-21T10:00", titulo = "Ensaio do coral", link = "https://www.instagram.com/p/xyz/", capa = capaIg };
+                var fb = new { rede = "facebook", id = "55_66", tipo = "texto", data = "2026-12-20T08:00", titulo = "Horários de Natal", link = "https://www.facebook.com/55/posts/66", capa = "" };
+                var ruim = new { rede = "instagram", id = "x", tipo = "foto", data = "2026-12-19T08:00", titulo = "link sem https", link = "http://exemplo", capa = "" };
+                Lista(yt, ig, fb, ruim);
+                Environment.SetEnvironmentVariable("PRESS_REDES_TESTE", json);
+                var s = await Entradas.LerSite(); s.Modelo = "paroquia"; s.Areas = new List<string> { "livro", "redes" }; s.Inicio = new List<string> { "redes", "livro" }; await Entradas.SalvarSite(s);
+                Ok(await Redes.Varrer(null) && (await Redes.Ler()).Count == 3, "varredura: 3 postagens válidas (a sem https fica fora)");
+                var lidas = await Redes.Ler();
+                Ok(lidas.First(p => p.Rede == "youtube").Capa != "" && await Redes.Capa(lidas.First(p => p.Rede == "instagram").Capa) != null && lidas.First(p => p.Rede == "facebook").Capa == "", "capas guardadas na redação (cópia pequena)");
+                Ok(!await Redes.Varrer(null), "sem mudança na lista: não grava nada");
+                var a = await Gerador.Gerar(await Entradas.LerSite(), (await Entradas.Todas()).pub, Gerador.MidiaPadrao);
+                var ini = T(a, "index.html"); var pgr = T(a, "redes.html");
+                Ok(ini.Contains("Nas redes") && ini.Contains("href=\"redes.html\"") && ini.IndexOf("Nas redes</h2>") < ini.IndexOf("Do Livro Tombo"), "início com o bloco Nas redes, na ordem");
+                Ok(System.Text.RegularExpressions.Regex.Matches(pgr, "class=\"post-rede ").Count == 3 && pgr.Contains("filtro-redes") && pgr.Contains("target=\"_blank\""), "página Nas redes com as 3 postagens e o filtro por rede");
+                Ok(a.Keys.Count(k => k.StartsWith("redes/")) == 2, "capas copiadas para o site");
+                Lista(yt, fb);
+                File.SetLastWriteTimeUtc(json, DateTime.UtcNow.AddSeconds(5));
+                Ok(await Redes.Varrer(null) && (await Redes.Ler()).Count == 2 && await Redes.Capa(lidas.First(p => p.Rede == "instagram").Capa) == null, "postagem que saiu da lista: sai do site e a capa é apagada");
+                Environment.SetEnvironmentVariable("PRESS_REDES_TESTE", null);
+            }
+
+            // (23/12/2026) varredura da agenda: eventos da Secretaria na nuvem → redação → área "Agenda" (o que passou some)
+            {
+                string T(Dictionary<string, byte[]> a, string k) => a.TryGetValue(k, out var b) ? System.Text.Encoding.UTF8.GetString(b) : "";
+                var nuvem = Path.Combine(Program.PastaDados, "teste-agenda");
+                foreach (var d in new[] { "eventos", "removidos", "config" }) Directory.CreateDirectory(Path.Combine(nuvem, d));
+                string cartaz;
+                using (var bmp = new System.Drawing.Bitmap(1080, 1350)) using (var ms = new MemoryStream())
+                { using (var g = System.Drawing.Graphics.FromImage(bmp)) g.Clear(System.Drawing.Color.SteelBlue); bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Jpeg); cartaz = "data:image/jpeg;base64," + Convert.ToBase64String(ms.ToArray()); }
+                string Dia(int n) => DateTime.Today.AddDays(n).ToString("yyyy-MM-dd");
+                void Ev(string id, object item) => File.WriteAllText(Path.Combine(nuvem, "eventos", id + ".json"), System.Text.Json.JsonSerializer.Serialize(new { id, item, atualizado = 1 }));
+                File.WriteAllText(Path.Combine(nuvem, "config", "agenda.json"), System.Text.Json.JsonSerializer.Serialize(new { id = "agenda", valor = new { locais = new[] { new { id = "L1", tipo = "Capela", nome = "Santa Luzia", endereco = "Rua A, 10" } } } }));
+                Ev("sece-a", new { titulo = "Cantata de Natal", data = Dia(3), hora = "19:30", localId = "L1", descricao = "Com o coral", cartaz });
+                Ev("sece-b", new { titulo = "Evento que passou", data = Dia(-3), hora = "10:00" });
+                Ev("sece-c", new { titulo = "Novena", data = Dia(1), dataFim = Dia(9), diario = true, hora = "", localTexto = "Matriz" });
+                Ev("sece-d", new { titulo = "Apagado na Secretaria", data = Dia(4) });
+                File.WriteAllText(Path.Combine(nuvem, "removidos", "config__sece-d.json"), "{}");
+                Environment.SetEnvironmentVariable("PRESS_AGENDA_TESTE", nuvem);
+                var s = await Entradas.LerSite(); s.Areas = new List<string> { "livro", "agenda" }; s.Inicio = new List<string> { "agenda", "livro" }; await Entradas.SalvarSite(s);
+                var mudou = await AgendaSite.Varrer(null); var ag = await AgendaSite.Ler();
+                Ok(mudou && ag.Count == 2 && ag[0].Id == "sece-c" && ag[1].Id == "sece-a", "agenda: 2 eventos por vir (o que passou e o apagado ficam fora), na ordem da data");
+                var a1 = ag.First(e => e.Id == "sece-a");
+                Ok(a1.Local == "Capela Santa Luzia, Rua A, 10" && a1.Cartaz != "" && await AgendaSite.Cartaz(a1.Cartaz) != null, "local da Secretaria e cartaz guardado (cópia pequena)");
+                Ok(!await AgendaSite.Varrer(null), "agenda sem mudança: não grava nada");
+                var a = await Gerador.Gerar(await Entradas.LerSite(), (await Entradas.Todas()).pub, Gerador.MidiaPadrao);
+                var ini = T(a, "index.html"); var pga = T(a, "agenda.html"); var ics = T(a, "agenda/sece-a.ics");
+                Ok(ini.Contains("Agenda</h2>") && ini.Contains("href=\"agenda.html\"") && ini.IndexOf("Agenda</h2>") < ini.IndexOf("Do Livro Tombo"), "início com o bloco Agenda, na ordem");
+                Ok(pga.Contains("Cantata de Natal") && pga.Contains("Novena") && !pga.Contains("passou") && !pga.Contains("Apagado") && pga.Contains("Todos os dias"), "página Agenda com os eventos por vir");
+                Ok(ics.Contains("BEGIN:VEVENT") && ics.Contains("SUMMARY:Cantata de Natal") && ics.Contains("DTSTART:" + Dia(3).Replace("-", "") + "T193000") && ics.Contains("LOCATION:Capela Santa Luzia\\, Rua A\\, 10")
+                    && T(a, "agenda/sece-c.ics").Contains("RRULE:FREQ=DAILY;COUNT=9") && a.ContainsKey("agenda/" + a1.Cartaz), "\"Salvar na minha agenda\" (.ics) e cartaz no site");
+                File.Delete(Path.Combine(nuvem, "eventos", "sece-a.json"));
+                Ok(await AgendaSite.Varrer(null) && (await AgendaSite.Ler()).Count == 1 && await AgendaSite.Cartaz(a1.Cartaz) == null, "evento que saiu da nuvem: sai do site e o cartaz é apagado");
+                Environment.SetEnvironmentVariable("PRESS_AGENDA_TESTE", null);
+            }
+
+            // (23/12/2026) varredura do Ao vivo: lives públicas do Cast na nuvem → redação → faixa, bloco e página "Ao vivo"
+            {
+                string T(Dictionary<string, byte[]> a, string k) => a.TryGetValue(k, out var b) ? System.Text.Encoding.UTF8.GetString(b) : "";
+                var json = Path.Combine(Program.PastaDados, "teste-ao-vivo.json");
+                string Hora(double h) => DateTime.Now.AddHours(h).ToString("yyyy-MM-ddTHH:mm");
+                void Lista(params object[] l) { File.WriteAllText(json, System.Text.Json.JsonSerializer.Serialize(new { gerado = DateTime.Now, lista = l })); File.SetLastWriteTimeUtc(json, DateTime.UtcNow.AddSeconds(new Random().Next(10, 999))); }
+                var noAr = new { id = "abcDEF12345", titulo = "Missa da Noite de Natal", inicio = Hora(-0.2), estado = "aovivo" };
+                var amanha = new { id = "xyz98765432", titulo = "Missa do Dia de Natal", inicio = Hora(20), estado = "agendada" };
+                Lista(noAr, amanha, new { id = "id ruim!", titulo = "x", inicio = Hora(1), estado = "agendada" });
+                Environment.SetEnvironmentVariable("PRESS_AOVIVO_TESTE", json);
+                var s = await Entradas.LerSite(); s.Areas = new List<string> { "livro", "aovivo" }; s.Inicio = new List<string> { "aovivo", "livro" }; await Entradas.SalvarSite(s);
+                var mudou = await AoVivo.Varrer(null); var l = await AoVivo.Ler();
+                Ok(mudou && l.Count == 2 && l[0].Estado == "aovivo" && l[0].Link == "https://www.youtube.com/watch?v=abcDEF12345", "ao vivo: a live no ar e a agendada (id estranho fica fora)");
+                Ok(!await AoVivo.Varrer(null), "ao vivo sem mudança: não grava nada");
+                var a = await Gerador.Gerar(await Entradas.LerSite(), (await Entradas.Todas()).pub, Gerador.MidiaPadrao);
+                var ini = T(a, "index.html"); var pgv = T(a, "ao-vivo.html");
+                Ok(ini.Contains("class=\"faixa-aovivo\"") && T(a, "livro-tombo.html").Contains("class=\"faixa-aovivo\"") && ini.Contains("data-ate=") && ini.Contains("e.remove()"), "faixa \"Ao vivo agora\" em todas as páginas, que some sozinha no navegador");
+                Ok(ini.Contains("Ao vivo</h2>") && ini.Contains("Próxima transmissão") && ini.IndexOf("Ao vivo</h2>") < ini.IndexOf("Do Livro Tombo"), "início com o bloco Ao vivo, na ordem");
+                Ok(pgv.Contains("youtube-nocookie.com/embed/abcDEF12345") && pgv.Contains("Próximas transmissões") && pgv.Contains("Missa do Dia de Natal") && pgv.Contains("Transmissões anteriores"), "página Ao vivo: vídeo no ar, próximas e as anteriores (do Clara Mídias)");
+                Lista(amanha);
+                Ok(await AoVivo.Varrer(null) && !T(await Gerador.Gerar(await Entradas.LerSite(), (await Entradas.Todas()).pub, Gerador.MidiaPadrao), "index.html").Contains("class=\"faixa-aovivo\""), "a live acabou: a faixa sai do site");
+                Lista(noAr); await AoVivo.Varrer(null);
+                s = await Entradas.LerSite(); s.Areas = new List<string> { "livro" }; s.Inicio = new List<string> { "livro" }; await Entradas.SalvarSite(s);
+                Ok(!T(await Gerador.Gerar(await Entradas.LerSite(), (await Entradas.Todas()).pub, Gerador.MidiaPadrao), "index.html").Contains("faixa-aovivo"), "site sem a área Ao vivo: sem faixa");
+                Environment.SetEnvironmentVariable("PRESS_AOVIVO_TESTE", null);
+            }
+
+            // (23/12/2026) varredura da Infantil: vídeos do Studio publicados pelo Clara Mídias → redação → bloco e página "Infantil"
+            {
+                string T(Dictionary<string, byte[]> a, string k) => a.TryGetValue(k, out var b) ? System.Text.Encoding.UTF8.GetString(b) : "";
+                var dir = Path.Combine(Program.PastaDados, "teste-infantil"); Directory.CreateDirectory(dir);
+                var capa = Path.Combine(dir, "capa.png");
+                using (var bmp = new System.Drawing.Bitmap(480, 360)) { using (var g = System.Drawing.Graphics.FromImage(bmp)) g.Clear(System.Drawing.Color.Gold); bmp.Save(capa, System.Drawing.Imaging.ImageFormat.Png); }
+                var json = Path.Combine(dir, "infantil.json");
+                void Lista(params object[] l) { File.WriteAllText(json, System.Text.Json.JsonSerializer.Serialize(new { gerado = DateTime.Now, lista = l })); File.SetLastWriteTimeUtc(json, DateTime.UtcNow.AddSeconds(new Random().Next(10, 999))); }
+                var v1 = new { id = "kid111AAAAA", titulo = "São José carpinteiro", descricao = "Para conversar com as crianças sobre o trabalho.", data = "2026-12-20T10:00", capa };
+                var v2 = new { id = "kid222BBBBB", titulo = "O presépio", descricao = "", data = "2026-12-22T10:00", capa };
+                Lista(v1, v2, new { id = "<script>", titulo = "x", descricao = "", data = "2026-12-23T10:00", capa });
+                Environment.SetEnvironmentVariable("PRESS_INFANTIL_TESTE", json);
+                var s = await Entradas.LerSite(); s.Areas = new List<string> { "livro", "infantil" }; s.Inicio = new List<string> { "infantil", "livro" }; await Entradas.SalvarSite(s);
+                var mudou = await InfantilSite.Varrer(null); var l = await InfantilSite.Ler();
+                Ok(mudou && l.Count == 2 && l[0].Id == "kid222BBBBB" && l.All(v => v.Capa != "") && await InfantilSite.Capa(l[0].Capa) != null, "infantil: os 2 vídeos, o mais novo primeiro, com miniatura guardada (id estranho fica fora)");
+                Ok(!await InfantilSite.Varrer(null), "infantil sem mudança: não grava nada");
+                var a = await Gerador.Gerar(await Entradas.LerSite(), (await Entradas.Todas()).pub, Gerador.MidiaPadrao);
+                var ini = T(a, "index.html"); var pgi = T(a, "infantil.html");
+                Ok(ini.Contains("Infantil</h2>") && ini.Contains("kid222BBBBB") && !ini.Contains("kid111AAAAA") && ini.Contains("href=\"infantil.html\"") && ini.IndexOf("Infantil</h2>") < ini.IndexOf("Do Livro Tombo"), "início com o bloco Infantil (o vídeo mais novo), na ordem");
+                Ok(System.Net.WebUtility.HtmlDecode(pgi).Contains("São José carpinteiro") && System.Net.WebUtility.HtmlDecode(pgi).Contains("O presépio"), "página Infantil com os 2 vídeos");
+                Ok(pgi.Contains("youtube-nocookie.com/embed/") && !pgi.Contains("<iframe"), "página Infantil: o YouTube só carrega no clique");
+                Ok(a.ContainsKey("infantil/kid222BBBBB.jpg") && pgi.Contains("src=\"infantil/kid222BBBBB.jpg\""), "página Infantil: miniaturas guardadas no próprio site");
+                Lista(v2);
+                Ok(await InfantilSite.Varrer(null) && (await InfantilSite.Ler()).Count == 1 && await InfantilSite.Capa("kid111AAAAA.jpg") == null, "vídeo que saiu da lista: sai do site e a miniatura é apagada");
+                s = await Entradas.LerSite(); s.Areas = new List<string> { "livro" }; s.Inicio = new List<string> { "livro" }; await Entradas.SalvarSite(s);
+                Ok(!T(await Gerador.Gerar(await Entradas.LerSite(), (await Entradas.Todas()).pub, Gerador.MidiaPadrao), "index.html").Contains("Infantil</h2>"), "site sem a área Infantil: sem o bloco");
+                Environment.SetEnvironmentVariable("PRESS_INFANTIL_TESTE", null);
+            }
+
+            // (23/12/2026) tirinhas do santo do dia: aprovadas no Studio → nuvem → redação → bloco e página "Infantil", no dia de cada uma
+            {
+                string T(Dictionary<string, byte[]> a, string k) => a.TryGetValue(k, out var b) ? System.Text.Encoding.UTF8.GetString(b) : "";
+                var dir = Path.Combine(Program.PastaDados, "teste-tirinhas"); Directory.CreateDirectory(dir);
+                string Dia(int n) => DateTime.Today.AddDays(n).ToString("yyyy-MM-dd");
+                void Jpg(string nome) { using var bmp = new System.Drawing.Bitmap(540, 1370); using (var g = System.Drawing.Graphics.FromImage(bmp)) g.Clear(System.Drawing.Color.MediumPurple); bmp.Save(Path.Combine(dir, nome), System.Drawing.Imaging.ImageFormat.Jpeg); }
+                var json = Path.Combine(dir, "tirinhas.json");
+                void Lista(params int[] dias)
+                {
+                    var l = dias.Select(n => new { data = Dia(n), santo = "Santo " + (n + 10), titulo = "Título " + n, arquivo = Dia(n) + ".jpg", alt = "Tirinha do santo do dia: Santo " + (n + 10) + ". Quadro 1: Vovô: \"Olá\"" }).ToList<object>();
+                    l.Add(new { data = Dia(0), santo = "falso", titulo = "", arquivo = "../../segredo.jpg", alt = "" });
+                    File.WriteAllText(json, System.Text.Json.JsonSerializer.Serialize(new { gerado = DateTime.Now, lista = l }));
+                    File.SetLastWriteTimeUtc(json, DateTime.UtcNow.AddSeconds(new Random().Next(10, 999)));
+                }
+                foreach (var n in new[] { -1, 0, 1 }) Jpg(Dia(n) + ".jpg");
+                Lista(-1, 0, 1);
+                Environment.SetEnvironmentVariable("PRESS_TIRINHAS_TESTE", dir);
+                var s = await Entradas.LerSite(); s.Areas = new List<string> { "livro", "infantil" }; s.Inicio = new List<string> { "infantil", "livro" }; await Entradas.SalvarSite(s);
+                var mudou = await TirinhasSite.Varrer(null); var l = await TirinhasSite.Ler();
+                Ok(mudou && l.Count == 2 && l[0].Data == Dia(0) && l[1].Data == Dia(-1) && await TirinhasSite.Imagem(Dia(0) + ".jpg") != null, "tirinhas: a de hoje e a de ontem (a de amanhã espera o dia; nome de arquivo estranho fica fora)");
+                Ok(!await TirinhasSite.Varrer(null) && TirinhasSite.UltimoResultado.Contains("esperando o dia"), "tirinhas sem mudança: não grava nada (e avisa que há uma esperando)");
+                var a = await Gerador.Gerar(await Entradas.LerSite(), (await Entradas.Todas()).pub, Gerador.MidiaPadrao);
+                var ini = T(a, "index.html"); var pgi = System.Net.WebUtility.HtmlDecode(T(a, "infantil.html"));
+                Ok(ini.Contains("class=\"tirinha grande\"") && ini.Contains("tirinhas/" + Dia(0) + ".jpg") && !ini.Contains(Dia(-1) + ".jpg") && a.ContainsKey("tirinhas/" + Dia(0) + ".jpg"), "início: a tirinha de hoje no bloco Infantil");
+                Ok(pgi.Contains("Tirinha do santo do dia") && pgi.Contains("Tirinhas anteriores") && pgi.Contains("Quadro 1: Vovô") && !pgi.Contains(Dia(1)), "página Infantil: a de hoje grande, as anteriores, texto alternativo; a de amanhã ainda não");
+                TirinhasSite.Hoje = () => DateTime.Today.AddDays(1);
+                Ok(await TirinhasSite.Varrer(null) && (await TirinhasSite.Ler())[0].Data == Dia(1), "virou o dia: a tirinha aprovada para amanhã entra sozinha");
+                Lista(0, 1);
+                Ok(await TirinhasSite.Varrer(null) && (await TirinhasSite.Ler()).Count == 2 && await TirinhasSite.Imagem(Dia(-1) + ".jpg") == null, "tirinha tirada no Studio: sai do site e a imagem é apagada");
+                TirinhasSite.Hoje = () => DateTime.Today;
+                s = await Entradas.LerSite(); s.Areas = new List<string> { "livro" }; s.Inicio = new List<string> { "livro" }; await Entradas.SalvarSite(s);
+                Environment.SetEnvironmentVariable("PRESS_TIRINHAS_TESTE", null);
+            }
+
+            // (23/12/2026) pastorais: lista e eventos aprovados da Secretaria (site/pastorais.json) + texto da Pascom → páginas
+            {
+                string T(Dictionary<string, byte[]> a, string k) => a.TryGetValue(k, out var b) ? System.Net.WebUtility.HtmlDecode(System.Text.Encoding.UTF8.GetString(b)) : "";
+                var arqP = Path.Combine(Program.PastaDados, "teste-pastorais.json");
+                string Dia(int n) => DateTime.Today.AddDays(n).ToString("yyyy-MM-dd");
+                object paginas = new { };
+                void Sec(bool aberta, params object[] eventos)
+                {
+                    File.WriteAllText(arqP, System.Text.Json.JsonSerializer.Serialize(new
+                    {
+                        gerado = DateTime.Now, agendaAberta = aberta,
+                        pastorais = new object[] { new { id = "ecc", nome = "Encontro de Casais com Cristo" }, new { id = "musica", nome = "Pastoral da Música" }, new { id = "../x", nome = "falsa" }, new { id = "vazia", nome = "Pastoral Sem Nada" } },
+                        eventos, paginas,
+                    }));
+                    File.SetLastWriteTimeUtc(arqP, DateTime.UtcNow.AddSeconds(new Random().Next(10, 999)));
+                }
+                Sec(true, new { pastoral = "ecc", titulo = "Encontro de casais", ini = Dia(5), fim = "", hora = "19:30", local = "Salão paroquial" },
+                          new { pastoral = "musica", titulo = "Ensaio geral", ini = Dia(-3), fim = "", hora = "20:00", local = "" },
+                          new { pastoral = "intrusa", titulo = "Não deveria", ini = Dia(2), fim = "", hora = "", local = "" });
+                Environment.SetEnvironmentVariable("PRESS_PASTORAIS_TESTE", arqP);
+                var s = await Entradas.LerSite(); s.Areas = new List<string> { "livro", "pastorais" }; s.Inicio = new List<string> { "pastorais", "livro" }; await Entradas.SalvarSite(s);
+                var ag = (await PastoraisSite.Varrer(null)) ? await PastoraisSite.Agenda() : null;
+                Ok(ag != null && ag.Pastorais.Count == 3 && ag.Eventos.Count == 2 && ag.Eventos.All(e => e.Pastoral != "intrusa"), "pastorais: lista e eventos da Secretaria (id estranho e pastoral desconhecida ficam fora)");
+                Ok(!await PastoraisSite.Varrer(null), "pastorais sem mudança: não grava nada");
+                Ok(await PastoraisSite.Salvar(new PastoralSite { Id = "musica", Nome = "x", Sobre = "Cantamos nas Missas.", Contato = "Fale com a Maria (21) 98765-4321" }) != null, "contato com celular de pessoa: o Press recusa (LGPD)");
+                Ok(await PastoraisSite.Salvar(new PastoralSite { Id = "musica", Nome = "Pastoral da Música", Icone = "🎵", Sobre = "Cantamos nas Missas.\n\nVenha ensaiar.", Encontros = "Quintas, 20h, na matriz", Contato = "WhatsApp da pastoral: (21) 99999-0000" }) == null
+                   && await PastoraisSite.Salvar(new PastoralSite { Nome = "Grupo de Oração Nova Vida", Sobre = "Oramos juntos." }) == null, "texto da Pascom salvo (e pastoral criada só no Press)");
+                var a = await Gerador.Gerar(await Entradas.LerSite(), (await Entradas.Todas()).pub, Gerador.MidiaPadrao);
+                if (Environment.GetEnvironmentVariable("PRESS_TESTE_SAIDA") is string sai && sai != "")   // para olhar as páginas no navegador
+                    foreach (var kv in a) { var f = Path.Combine(sai, kv.Key.Replace('/', Path.DirectorySeparatorChar)); Directory.CreateDirectory(Path.GetDirectoryName(f)); File.WriteAllBytes(f, kv.Value); }
+                var lista = T(a, "pastorais.html"); var ecc = T(a, "pastoral-ecc.html"); var mus = T(a, "pastoral-musica.html"); var ini = T(a, "index.html");
+                Ok(lista.Contains("Encontro de Casais com Cristo") && lista.Contains("Pastoral da Música") && lista.Contains("Grupo de Oração Nova Vida") && !lista.Contains("Pastoral Sem Nada") && !a.ContainsKey("pastoral-vazia.html"),
+                   "página Pastorais: só as que têm texto ou evento");
+                Ok(ecc.Contains("Encontro de casais") && ecc.Contains("Salão paroquial") && ecc.Contains("Procure a secretaria") && mus.Contains("Cantamos nas Missas.") && mus.Contains("Venha ensaiar.") && !mus.Contains("Ensaio geral"),
+                   "página de cada pastoral: texto, encontros futuros (o que passou some) e contato padrão");
+                Ok(ini.Contains("Encontro de casais") && ini.Contains("pastorais.html") && a.Keys.Any(k => k.StartsWith("agenda/p-") && k.EndsWith(".ics")), "início: próximos encontros das pastorais, com o .ics");
+
+                // (23/12/2026) 📅 calendário: a Agenda (a Novena do teste da agenda continua na redação) + os encontros das pastorais
+                s = await Entradas.LerSite(); s.Areas = new List<string> { "livro", "pastorais", "calendario" }; s.Inicio = new List<string> { "semana", "livro" }; await Entradas.SalvarSite(s);
+                var ac = await Gerador.Gerar(await Entradas.LerSite(), (await Entradas.Todas()).pub, Gerador.MidiaPadrao);
+                if (Environment.GetEnvironmentVariable("PRESS_TESTE_SAIDA") is string sai2 && sai2 != "")
+                    foreach (var kv in ac) { var f = Path.Combine(sai2, kv.Key.Replace('/', Path.DirectorySeparatorChar)); Directory.CreateDirectory(Path.GetDirectoryName(f)); File.WriteAllBytes(f, kv.Value); }
+                var cal = T(ac, "calendario.html"); var feed = T(ac, "calendario.ics"); var fEcc = T(ac, "agenda/pastoral-ecc.ics"); var ic = T(ac, "index.html");
+                Ok(cal.Contains("Novena") && cal.Contains("Encontro de casais") && cal.Contains("data-grupo=\"ecc\"") && cal.Contains("data-grupo=\"paroquia\"") && cal.Contains("data-dia=\"" + Dia(5) + "\"")
+                   && !cal.Contains("Ensaio geral") && cal.Contains("href=\"pastoral-ecc.html\"") && cal.Contains("filtro-cal") && cal.Contains("data-fim="),
+                   "calendário: agenda e pastorais juntas, mês a mês, com filtro (o que passou fica fora e o resto sai sozinho no navegador)");
+                Ok(feed.Contains("X-WR-CALNAME:") && System.Text.RegularExpressions.Regex.Matches(feed, "BEGIN:VEVENT").Count == 2 && feed.Contains("RRULE:FREQ=DAILY;COUNT=9")
+                   && fEcc.Contains("SUMMARY:Encontro de casais") && !fEcc.Contains("Novena") && a.Count > 0 && T(ac, "pastoral-ecc.html").Contains("Assinar os encontros desta pastoral") && cal.Contains("webcal://"),
+                   "calendário para assinar no celular: um com tudo e um por pastoral");
+                Ok(ic.Contains("Próximos dias</h2>") && ic.IndexOf("Novena") > 0 && ic.IndexOf("Novena") < ic.IndexOf("Encontro de casais") && ic.Contains("href=\"calendario.html\">Ver o calendário"),
+                   "início: bloco Próximos dias com agenda e pastorais, na ordem");
+                Ok(ic.Contains("href=\"calendario.html\"") && T(ac, "pastorais.html").Contains("📅 Todos os encontros no calendário"), "menu e página Pastorais levam ao calendário");
+                s = await Entradas.LerSite(); s.Areas = new List<string> { "livro", "calendario" }; await Entradas.SalvarSite(s);
+                ac = await Gerador.Gerar(await Entradas.LerSite(), (await Entradas.Todas()).pub, Gerador.MidiaPadrao); cal = T(ac, "calendario.html");
+                Ok(cal.Contains("Encontro de casais") && !cal.Contains("href=\"pastoral-ecc.html\"") && !ac.ContainsKey("pastoral-ecc.html") && ac.ContainsKey("calendario.ics"),
+                   "calendário sem a área Pastorais: os encontros aparecem, mas sem link para página que não existe");
+                s = await Entradas.LerSite(); s.Areas = new List<string> { "livro", "pastorais" }; s.Inicio = new List<string> { "pastorais", "livro" }; await Entradas.SalvarSite(s);
+                Sec(false, new { pastoral = "ecc", titulo = "Encontro de casais", ini = Dia(5), fim = "", hora = "19:30", local = "Salão paroquial" });
+                Ok(await PastoraisSite.Varrer(null) && (await PastoraisSite.Agenda()).Eventos.Count == 0, "agenda do portal fechada: nenhum evento vai para o site");
+
+                // (portal 0.7.0) texto da coordenação pelo portal: espera a Pascom; ✅ usar = um clique
+                paginas = new Dictionary<string, object>
+                {
+                    ["ecc"] = new { icone = "💑", sobre = "Casais que caminham juntos na fé.", encontros = "Sábados, 19h", participar = "Procure a equipe no fim da Missa.", contato = "", em = "2026-12-23T10:00:00Z" },
+                    ["intrusa"] = new { sobre = "não deveria", em = "2026-12-23T10:00:00Z" },
+                };
+                Sec(true, new { pastoral = "ecc", titulo = "Encontro de casais", ini = Dia(5), fim = "", hora = "19:30", local = "Salão paroquial" });
+                await PastoraisSite.Varrer(null);
+                var a2 = await Gerador.Gerar(await Entradas.LerSite(), (await Entradas.Todas()).pub, Gerador.MidiaPadrao);
+                Ok(await PastoraisSite.Pendentes() == 1 && !T(a2, "pastoral-ecc.html").Contains("Casais que caminham"), "texto da coordenação chega, mas não vai ao site antes da Pascom usar");
+                Ok(await PastoraisSite.UsarProposta("ecc") == null && await PastoraisSite.Pendentes() == 0, "✅ usar no site: um clique e some da lista de espera");
+                a2 = await Gerador.Gerar(await Entradas.LerSite(), (await Entradas.Todas()).pub, Gerador.MidiaPadrao);
+                Ok(T(a2, "pastoral-ecc.html").Contains("Casais que caminham") && T(a2, "pastoral-ecc.html").Contains("Sábados, 19h"), "depois de usar, a página da pastoral mostra o texto da coordenação");
+                paginas = new Dictionary<string, object> { ["ecc"] = new { sobre = "Texto novo.", contato = "Carla (21) 97777-1234", em = "2026-12-24T10:00:00Z" } };
+                Sec(true); await PastoraisSite.Varrer(null);
+                Ok(await PastoraisSite.Pendentes() == 1 && await PastoraisSite.UsarProposta("ecc") != null && await PastoraisSite.IgnorarProposta("ecc") == null && await PastoraisSite.Pendentes() == 0,
+                   "texto com celular de pessoa não entra no site (LGPD); ignorar tira da espera");
+                s = await Entradas.LerSite(); s.Areas = new List<string> { "livro" }; s.Inicio = new List<string> { "livro" }; await Entradas.SalvarSite(s);
+                Environment.SetEnvironmentVariable("PRESS_PASTORAIS_TESTE", null);
+            }
+
+            // (23/12/2026) 📚 seções editáveis por site: renomear, reordenar, esconder, apagar vazia, criar; o endereço não muda
+            {
+                string T(Dictionary<string, byte[]> a, string k) => a.TryGetValue(k, out var b) ? System.Net.WebUtility.HtmlDecode(System.Text.Encoding.UTF8.GetString(b)) : "";
+                var s = await Entradas.LerSite(); var (pub2, ras2) = await Entradas.Todas(); var uso = pub2.Concat(ras2).Select(e => e.Secao).ToHashSet();
+                List<SecaoSite> Copia() => Secoes.Editaveis(s).Select(x => new SecaoSite { Id = x.Id, Nome = x.Nome, Desc = x.Desc, Oculta = x.Oculta }).ToList();
+                Ok(Secoes.Arrumar(s, Copia().Where(x => x.Id != "matriz").ToList(), uso) != null && Secoes.Arrumar(s, Copia().Where(x => x.Id != Secoes.PadraoId).ToList(), uso) != null,
+                   "seções: a que tem registros e a padrão não podem ser apagadas");
+                var l = Copia();
+                var mat = l.First(x => x.Id == "matriz"); mat.Nome = "Nossa igreja matriz"; l.Remove(mat); l.Insert(0, mat);
+                l.First(x => x.Id == "msf").Oculta = true; l.RemoveAll(x => x.Id == "parocos");
+                l.Add(new SecaoSite { Nome = "Música e Liturgia", Desc = "Os corais e a equipe de liturgia" }); l.Add(new SecaoSite { Id = "../segredo", Nome = "Outra seção" });
+                Ok(Secoes.Arrumar(s, l, uso) == null && s.Secoes.Count == 8 && s.Secoes[0].Id == "matriz" && s.Secoes.Any(x => x.Id == "musica-e-liturgia") && s.Secoes.Any(x => x.Id == "outra-secao") && !s.Secoes.Any(x => x.Id.Contains('/')),
+                   "seções: renomear, reordenar, esconder, apagar a vazia e criar (endereço pelo nome, nada de caminho estranho)");
+                await Entradas.SalvarSite(s);
+                var ex = await Entradas.Salvar(new Entrada { Titulo = "Registro com seção que sumiu", Data = "2000", Secao = "parocos" }, false);
+                Ok(ex.Secao == Secoes.PadraoId, "registro numa seção que não existe mais vai para a seção padrão");
+                var a = await Gerador.Gerar(await Entradas.LerSite(), (await Entradas.Todas()).pub, Gerador.MidiaPadrao);
+                var sec = T(a, "secoes.html"); var reg2 = T(a, "registro/" + e2.Id + ".html"); var reg3 = T(a, "registro/" + e3.Id + ".html");
+                Ok(sec.Contains("Nossa igreja matriz") && sec.IndexOf("Nossa igreja matriz") < sec.IndexOf("Origens e fundação") && sec.Contains("Música e Liturgia") && !sec.Contains("Párocos e vigários")
+                   && a.ContainsKey("secao/matriz.html") && a.ContainsKey("secao/musica-e-liturgia.html") && !a.ContainsKey("secao/parocos.html") && !a.ContainsKey("secao/msf.html"),
+                   "site: seções na ordem nova, com o nome novo no mesmo endereço; a apagada e a escondida sem página");
+                Ok(reg3.Contains("Nossa igreja matriz") && reg2 != "" && !reg2.Contains("secao/msf.html") && reg2.Contains("<h1>Fundação dos Missionários"), "registro de seção escondida continua, sem link para página que não existe");
+                (pub2, ras2) = await Entradas.Todas(); uso = pub2.Concat(ras2).Select(e => e.Secao).ToHashSet();
+                Ok(Secoes.Arrumar(s, Secoes.Padrao(s), uso) == null, "voltar às seções de fábrica (as novas estavam vazias)");
+                s.Secoes = new List<SecaoSite>(); await Entradas.SalvarSite(s);
+            }
+
             Console.WriteLine(falhas == 0 ? "TUDO CERTO" : falhas + " FALHA(S)");
             return falhas == 0 ? 0 : 1;
+        }
+
+        // (23/12/2026) ClaraPress.exe --endereco <arquivo.txt>: troca só o "Endereco" do site.json da redação do site atual
+        // (mexe no JSON como está, para não perder nada que a versão instalada guarde). Guarda a cópia de antes ao lado.
+        public static async Task<int> AjustarEndereco(string arquivo)
+        {
+            try
+            {
+                if (Repos.ModoLocal) { Console.WriteLine("ERRO: só no site de verdade (sem PRESS_REPO_LOCAL)"); return 2; }
+                var texto = File.ReadAllText(arquivo, System.Text.Encoding.UTF8).Replace("\r\n", "\n").Trim();
+                if (texto.Length < 10) { Console.WriteLine("ERRO: endereço vazio"); return 2; }
+                Console.WriteLine("site: " + Sites.Atual + " · redação: " + Repos.Redacao.Nome);
+                var b = await Repos.Redacao.Ler("site.json");
+                if (b == null) { Console.WriteLine("ERRO: a redação não tem site.json"); return 3; }
+                File.WriteAllBytes(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(arquivo)), "site-antes.json"), b);
+                var no = System.Text.Json.Nodes.JsonNode.Parse(b).AsObject();
+                Console.WriteLine("Endereco antes: " + (no["Endereco"]?.GetValue<string>() ?? "(vazio)"));
+                no["Endereco"] = texto;
+                var novo = System.Text.Encoding.UTF8.GetBytes(no.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+                var mudou = await Repos.Redacao.Gravar(new Dictionary<string, byte[]> { ["site.json"] = novo }, "Endereço da Matriz", "Clara Press");
+                var conf = System.Text.Json.Nodes.JsonNode.Parse(await Repos.Redacao.Ler("site.json"))["Endereco"]?.GetValue<string>();
+                Console.WriteLine("gravado: " + mudou + " · conferido: " + (conf == texto));
+                Console.WriteLine("Endereco agora: " + conf);
+                Console.WriteLine("FIM 0");
+                return conf == texto ? 0 : 4;
+            }
+            catch (Exception e) { Console.WriteLine("ERRO: " + e.Message); Console.WriteLine("FIM 1"); return 1; }
+        }
+
+        // (23/12/2026) teste com a nuvem DE VERDADE, só lendo: MiguelAngelusPress.exe --ler-nuvem <pasta de saída>
+        // Lê do Drive da paróquia (pelo acesso da Secretaria/MiguelAngelus deste computador) o que os outros programas mandaram
+        // e monta o site numa pasta. Nada é gravado no Drive nem publicado (só com PRESS_REPO_LOCAL).
+        public static async Task<int> LerNuvem(string saida)
+        {
+            if (!Repos.ModoLocal) { Console.WriteLine("só roda com PRESS_REPO_LOCAL (nunca publica no site de verdade)"); return 2; }
+            foreach (var v in new[] { "PRESS_REDES_TESTE", "PRESS_AGENDA_TESTE", "PRESS_AOVIVO_TESTE", "PRESS_INFANTIL_TESTE", "PRESS_TIRINHAS_TESTE", "PRESS_PASTORAIS_TESTE" })
+                Environment.SetEnvironmentVariable(v, null);
+            if (await Equipe.Vazia()) await Equipe.CriarPrimeiroAdmin("teste", "Teste da nuvem", "ler-nuvem-" + Guid.NewGuid().ToString("N")[..12]);
+            else Console.WriteLine("(usando a equipe que já está nesta pasta de teste)");
+            var s = await Entradas.LerSite(); s.Modelo = "paroquia";
+            s.Areas = Gerador.AreasPadrao; s.Inicio = Gerador.BlocosPadrao; s.PublicarSozinho = false;
+            await Entradas.SalvarSite(s);
+            var leituras = new (string nome, Func<Task<bool>> ler, Func<object> info)[]
+            {
+                ("Nas redes (Clara Mídias)", () => Redes.Varrer(Console.WriteLine, true), Redes.Info),
+                ("Agenda (Secretaria)", () => AgendaSite.Varrer(Console.WriteLine, true), AgendaSite.Info),
+                ("Pastorais (Secretaria)", () => PastoraisSite.Varrer(Console.WriteLine, true), PastoraisSite.Info),
+                ("Ao vivo (Cast)", () => AoVivo.Varrer(Console.WriteLine, true), AoVivo.Info),
+                ("Infantil (Studio → Mídias)", () => InfantilSite.Varrer(Console.WriteLine, true), InfantilSite.Info),
+                ("Tirinhas (Studio)", () => TirinhasSite.Varrer(Console.WriteLine, true), TirinhasSite.Info),
+            };
+            foreach (var (nome, ler, info) in leituras)
+            {
+                bool mudou; try { mudou = await ler(); } catch (Exception e) { Console.WriteLine($"## {nome}: ERRO {e.Message}"); continue; }
+                Console.WriteLine($"## {nome}: {(mudou ? "trouxe" : "não trouxe")} · {System.Text.Json.JsonSerializer.Serialize(info())}");
+            }
+            Console.WriteLine($"   agenda: {(await AgendaSite.Ler()).Count} evento(s) · redes: {(await Redes.Ler()).Count} · ao vivo: {(await AoVivo.Ler()).Count} · infantil: {(await InfantilSite.Ler()).Count} · tirinhas: {(await TirinhasSite.Ler()).Count} · pastorais com página: {(await PastoraisSite.DoSite()).Count}");
+            var a = await Gerador.Gerar(await Entradas.LerSite(), (await Entradas.Todas()).pub, Gerador.MidiaPadrao);
+            foreach (var kv in a) { var f = Path.Combine(saida, kv.Key.Replace('/', Path.DirectorySeparatorChar)); Directory.CreateDirectory(Path.GetDirectoryName(f)); File.WriteAllBytes(f, kv.Value); }
+            Console.WriteLine($"site montado em {saida}: {a.Count} arquivo(s); páginas: " + string.Join(", ", a.Keys.Where(k => k.EndsWith(".html") && !k.Contains('/')).OrderBy(k => k)));
+            return 0;
         }
 
         static async Task SiteTeste()

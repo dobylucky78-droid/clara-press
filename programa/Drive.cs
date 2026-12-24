@@ -89,26 +89,9 @@ namespace MiguelAngelusPress
                           "&scope=" + Uri.EscapeDataString(Escopo) + "&code_challenge=" + desafio + "&code_challenge_method=S256&state=" + estado;
                 Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
 
-                var aceitar = ouvinte.AcceptTcpClientAsync();
-                if (await Task.WhenAny(aceitar, Task.Delay(TimeSpan.FromMinutes(5))) != aceitar) throw new ErroUsuario("o login no navegador não foi concluído (passaram 5 minutos)");
-                string codigo, erro;
-                using (var cli = aceitar.Result)
-                using (var fluxo = cli.GetStream())
-                {
-                    var buf = new byte[8192]; var n = await fluxo.ReadAsync(buf, 0, buf.Length);
-                    var linha = Encoding.ASCII.GetString(buf, 0, n).Split('\n')[0];
-                    var consulta = linha.Split(' ').ElementAtOrDefault(1) ?? "";
-                    var q = consulta.Contains('?') ? consulta[(consulta.IndexOf('?') + 1)..].Split('&').Select(p => p.Split('='))
-                        .GroupBy(p => p[0]).ToDictionary(g => g.Key, g => g.First().Length > 1 ? Uri.UnescapeDataString(g.First()[1]) : "") : new Dictionary<string, string>();
-                    q.TryGetValue("code", out codigo); q.TryGetValue("error", out erro);
-                    if (!q.TryGetValue("state", out var est) || est != estado) { codigo = null; erro ??= "resposta inválida"; }
-                    var html = codigo != null
-                        ? "<h2 style='font-family:Segoe UI'>&#10004; Clara Press ligado ao Google Drive.</h2><p style='font-family:Segoe UI'>Pode fechar esta aba e voltar ao programa.</p>"
-                        : "<h2 style='font-family:Segoe UI'>N&atilde;o foi poss&iacute;vel ligar.</h2><p style='font-family:Segoe UI'>" + WebUtility.HtmlEncode(erro ?? "") + "</p>";
-                    var corpo = Encoding.UTF8.GetBytes(html);
-                    var cab = Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {corpo.Length}\r\nConnection: close\r\n\r\n");
-                    await fluxo.WriteAsync(cab); await fluxo.WriteAsync(corpo);
-                }
+                var volta = await RetornoGoogle.Esperar(ouvinte, estado, RetornoGoogle.Pagina("&#10004; Clara Press ligado ao Google Drive.", "Pode fechar esta aba e voltar ao programa."));
+                if (volta == null) throw new ErroUsuario(RetornoGoogle.AvisoTempo);
+                string codigo = volta.Codigo, erro = volta.Erro;
                 if (codigo == null) throw new ErroUsuario("o Google recusou: " + erro);
                 var tok = await Token(new Dictionary<string, string>
                 {

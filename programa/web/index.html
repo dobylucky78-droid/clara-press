@@ -13,7 +13,7 @@
     <div class="splash-marca">
       <img src="icone.svg" alt="">
       <div class="splash-nome"><b>Clara</b> <span class="splash-press">Press</span></div>
-      <div class="splash-sub">O Livro Tombo digital da paróquia</div>
+      <div class="splash-sub">O site da paróquia, com o Livro Tombo digital</div>
       <div class="splash-serie">da série MiguelAngelus</div>
     </div>
     <div class="splash-info">
@@ -31,7 +31,7 @@
 <section id="telaConfig" class="tela centro" hidden>
   <div class="caixa larga">
     <h1><img class="logo" src="icone.svg" alt=""> Clara Press</h1>
-    <p class="sub">Editor do Livro Tombo digital da paróquia. Ligue este computador a um site.</p>
+    <p class="sub">Editor do site da paróquia e do Livro Tombo digital. Ligue este computador a um site.</p>
     <p id="configVoltar" hidden><button type="button" id="btnDesistir">← Voltar ao site anterior</button></p>
     <div class="duas">
       <form id="fConvite" class="cartao">
@@ -83,7 +83,10 @@
     <div class="acoes">
       <button id="btnVerPrevia" title="Ver o site inteiro como está (com o que já foi publicado)">👁 Ver o site</button>
       <button id="btnPublicarTudo" data-papel="revisor" title="Gerar o site de novo e mandar (use depois de mudar os dados do site)">⟳ Atualizar o site</button>
-      <button id="btnSite" data-papel="admin">⚙ Dados do site</button>
+      <button id="btnWizard" data-papel="admin" title="Escolher as áreas do site, a página inicial e a aparência, passo a passo">🧭 Montar o site</button>
+      <button id="btnPastorais" data-papel="revisor" title="O texto público de cada pastoral (quem somos, encontros, como participar)">⛪ Pastorais</button>
+        <button id="btnSite" data-papel="admin">⚙ Dados do site</button>
+      <button id="btnSecoes" data-papel="admin" title="As seções do Livro Tombo deste site: nome, ordem, esconder, criar">📚 Seções</button>
       <button id="btnEquipe" data-papel="admin">👥 Equipe</button>
       <button id="btnBuscarVersao" title="Procurar agora se saiu uma versão nova da Clara Press">⬆ Buscar atualização</button>
       <span class="quem" id="quem"></span>
@@ -159,12 +162,13 @@
 <dialog id="dlgSobre" class="sobre">
   <form method="dialog">
     <div class="sobre-topo"><img src="icone.svg" alt=""><div><div class="sobre-nome"><span class="ouro">Clara</span> <span class="press">Press</span></div>
-      <div class="dica">O Livro Tombo digital da paróquia · da série MiguelAngelus · <span id="sobreVersao"></span></div></div></div>
-    <p>A <b>Clara Press</b> é o programa da Pascom da <b>Paróquia São José Operário</b> para escrever, revisar e publicar o site da
-      paróquia como um <b>Livro Tombo digital</b>: a história da comunidade, os acontecimentos e as celebrações, com fotos e vídeos,
+      <div class="dica">O site da paróquia, com o Livro Tombo digital · da série MiguelAngelus · <span id="sobreVersao"></span></div></div></div>
+    <p>A <b>Clara Press</b> é o programa da Pascom da <b>Paróquia São José Operário</b> para montar e manter o <b>site da
+      paróquia</b>: horários, agenda e calendário, pastorais, transmissões, redes e uma área para as crianças, puxados sozinhos dos outros
+      programas da série. No centro está o <b>Livro Tombo digital</b>: a história da comunidade, os acontecimentos e as celebrações, com fotos e vídeos,
       registrados por uma equipe e guardados para quem vier depois.</p>
-    <p>O nome é uma homenagem à <b>Ana Clara</b>, coroinha da paróquia e especialista em vídeos para as redes sociais — a mesma
-      inspiração do <b>Clara Studio</b>.</p>
+    <p>O nome é uma homenagem à <b>Ana Clara</b>, a <b>Clarinha</b>: coroinha da paróquia, especialista em blogs e redes sociais
+      e irmã do <b>Miguel</b>, criador do <b>MiguelAngelus</b> — a mesma inspiração do <b>Clara Studio</b> e do <b>Clara Mídias</b>.</p>
     <p class="dica"><b>Clara</b>, de quem ilumina e deixa as coisas claras; <b>Press</b>, de imprensa: o registro do que a comunidade vive.
       Faz parte da série, ao lado do <b>MiguelAngelus</b>, da <b>Secretaria</b>, do <b>Cast</b>, da <b>Mesa</b> e do <b>Clara Studio</b>.</p>
     <div class="creditos">
@@ -258,7 +262,7 @@
           <input name="logo2Texto" placeholder="nome do segundo logo (ex.: Pascom)"></div>
       </div>
       <div class="linha">
-        <label>Congregação que cuida da paróquia <span class="dica">(vazio = não aparece a seção dela)</span><input name="congregacao"></label>
+        <label>Congregação que cuida da paróquia <span class="dica">(vazio = não aparece a seção dela; depois de mexer em 📚 Seções, o nome da seção se troca lá)</span><input name="congregacao"></label>
         <label>Frase do rodapé<input name="rodape" placeholder="Mantido pela Pascom da paróquia"></label>
       </div>
       <p class="dica">Para ver como ficou: salve e use <b>👁 Ver o site</b> (a prévia já mostra o tema novo).</p>
@@ -285,6 +289,127 @@
   <p class="dica">Depois de salvar, use <b>⟳ Atualizar o site</b> para mandar a mudança.</p>
 </dialog>
 
+<!-- (23/12/2026) 📚 seções do Livro Tombo editáveis por site (o endereço de cada uma não muda ao renomear) -->
+<dialog id="dSecoes" class="secoes-ed">
+  <h2>📚 Seções do Livro Tombo</h2>
+  <p class="dica">Cada registro fica numa seção, e cada seção vira uma página do site. Troque o nome, a descrição e a ordem (↑ ↓), esconda (👁) ou crie seções novas.
+    O endereço da página não muda quando você troca o nome, então os links antigos continuam funcionando. Só dá para apagar uma seção sem registros: para as outras, use 👁 para esconder (os registros continuam na linha do tempo).</p>
+  <p class="dica" id="seInfo"></p>
+  <div id="seLista" class="se-lista"></div>
+  <div class="linha"><button type="button" id="seNova">＋ Seção nova</button><span class="espaco"></span><button type="button" id="sePadrao">↺ Voltar às de fábrica</button></div>
+  <p class="erro" id="seErro"></p>
+  <div class="botoes"><button type="button" class="fechar">Cancelar</button><span class="espaco"></span><button type="button" class="pri" id="seSalvar">Salvar</button></div>
+  <p class="dica">Depois de salvar, use <b>⟳ Atualizar o site</b> para mandar a mudança.</p>
+</dialog>
+
+<!-- (23/12/2026) ⛪ páginas das pastorais: a lista vem da Secretaria (e dá para criar outras aqui); o texto é público -->
+<dialog id="dPastorais" class="pastorais-ed">
+  <h2>⛪ Páginas das pastorais</h2>
+  <p class="dica" id="paInfo">Cada pastoral ganha uma página no site com o que você escrever aqui e os próximos encontros do calendário da Secretaria.
+    <b>Nada de lista de membros, nome ou celular de pessoas</b>: participar de uma pastoral é dado religioso (LGPD). Use o contato da própria pastoral ou "procure a secretaria".</p>
+  <div class="pa-corpo">
+    <div class="pa-lado"><ul id="paLista"></ul><button type="button" id="paNova">＋ Pastoral que não está na Secretaria</button></div>
+    <form id="fPastoral" class="pa-form" hidden>
+      <div id="paProposta" class="pa-proposta" hidden></div>
+      <div class="linha"><label style="flex:0 0 90px">Ícone<input name="icone" maxlength="8" placeholder="⛪"></label><label>Nome<input name="nome" maxlength="80"></label></div>
+      <p class="dica" id="paDaSec" hidden>O nome vem da Secretaria (para mudar, mude lá, no 📆 Calendário pastoral).</p>
+      <label>Quem somos <span class="dica">(o que a pastoral faz; deixe uma linha em branco entre os parágrafos)</span><textarea name="sobre" rows="5" maxlength="3000"></textarea></label>
+      <label>Encontros <span class="dica">(quando e onde se reúnem; uma linha por encontro)</span><textarea name="encontros" rows="2" maxlength="800" placeholder="Toda quarta, às 19h30, no salão paroquial"></textarea></label>
+      <label>Como participar<textarea name="participar" rows="3" maxlength="1500"></textarea></label>
+      <label>Contato <span class="dica">(só o da pastoral: e-mail, Instagram ou WhatsApp DELA. Vazio = "procure a secretaria")</span><input name="contato" maxlength="400"></label>
+      <div class="linha logos-edit"><div class="logo-edit"><b>Logo ou foto</b><span class="dica">sem crianças nem pessoas que não autorizaram</span><div class="logo-caixa"><img id="paLogoImg" alt=""><span id="paLogoVazio" class="dica">sem imagem</span></div>
+        <span><button type="button" id="paLogoTrocar">Escolher…</button> <button type="button" id="paLogoTirar">Tirar</button></span></div>
+        <div><label class="check"><input type="checkbox" name="foraDoSite"> Não mostrar no site</label><p class="dica" id="paSituacao"></p></div></div>
+      <p class="erro" id="paErro"></p>
+      <div class="botoes"><button type="button" id="paExcluir" class="perigo" hidden>Apagar esta pastoral</button><span class="espaco"></span><button type="submit" class="pri">Salvar</button></div>
+    </form>
+  </div>
+  <div class="botoes"><span class="dica" id="paLida"></span><span class="espaco"></span><button type="button" id="paFechar">Fechar</button></div>
+</dialog>
+
+<!-- (23/12/2026) wizard "Montar o site": modelo → áreas → conteúdo → página inicial → aparência e prévia -->
+<dialog id="dWizard" class="wizard">
+  <div class="wz-topo">
+    <h2>🧭 Montar o site</h2>
+    <ol class="wz-passos" id="wzPassos"><li data-p="1">Modelo</li><li data-p="2">Áreas</li><li data-p="3">Conteúdo</li><li data-p="4">Página inicial</li><li data-p="5">Aparência</li></ol>
+  </div>
+  <form id="fWizard">
+    <section class="wz-passo" data-p="1">
+      <p class="dica">Como o site da paróquia vai ser? Dá para mudar depois, quantas vezes quiser — nada vai para o ar sem <b>⟳ Atualizar o site</b>.</p>
+      <div class="wz-modelos">
+        <label class="wz-modelo"><input type="radio" name="modelo" value="paroquia"><b>⛪ Site da paróquia</b>
+          <span>Início com horários, novidades e dízimo; o Livro Tombo vira uma das áreas mais importantes do site, com a história da paróquia. Áreas novas (agenda, redes, ao vivo, pastorais, infantil) entram aos poucos, puxando dos outros programas da série.</span></label>
+        <label class="wz-modelo"><input type="radio" name="modelo" value="livro"><b>📜 Só o Livro Tombo</b>
+          <span>Como era até agora: o site inteiro é o Livro Tombo digital.</span></label>
+      </div>
+      <div class="linha">
+        <label>Nome da paróquia<input name="paroquia"></label>
+        <label>Chamada <span class="dica">(linha pequena acima do nome)</span><input name="titulo" placeholder="Ex.: Bem-vindo!"></label>
+      </div>
+      <label>Subtítulo<input name="subtitulo" placeholder="Ex.: Ilha do Governador · Rio de Janeiro"></label>
+    </section>
+
+    <section class="wz-passo" data-p="2" hidden>
+      <p class="dica">Marque as áreas que vão aparecer no menu e acerte a ordem com ↑ ↓. Área sem conteúdo não aparece no site (página vazia parece site abandonado).</p>
+      <ul class="wz-lista" id="wzAreas"></ul>
+      <div class="cartao wz-redes">
+        <b>🔄 Leituras automáticas</b> <span class="dica">— com o Press aberto, ele lê sozinho, de hora em hora, o que os outros programas mandam para a nuvem da paróquia (só o que o site usa).</span>
+        <div class="linha"><span class="wz-fonte">🌐 Nas redes <small>(Clara Mídias)</small></span><span id="wzRedesEstado" class="dica">ainda não lida</span></div>
+        <div class="linha"><span class="wz-fonte">📅 Agenda <small>(Secretaria)</small></span><span id="wzAgendaEstado" class="dica">ainda não lida</span></div>
+        <div class="linha"><span class="wz-fonte">⛪ Pastorais <small>(Secretaria)</small></span><span id="wzPastoraisEstado" class="dica">ainda não lida</span></div>
+        <div class="linha"><span class="wz-fonte">📰 Tirinhas <small>(Studio, aprovadas)</small></span><span id="wzTirinhasEstado" class="dica">ainda não lida</span></div>
+        <div class="linha"><span class="wz-fonte">🧸 Infantil <small>(Studio → Clara Mídias)</small></span><span id="wzInfantilEstado" class="dica">ainda não lida</span></div>
+        <div class="linha"><span class="wz-fonte">🔴 Ao vivo <small>(Cast, a cada 2 min)</small></span><span id="wzAoVivoEstado" class="dica">ainda não lida</span></div>
+        <div class="linha"><span class="espaco"></span><button type="button" id="wzRedesLer">Ler agora</button></div>
+        <label class="check"><input type="checkbox" name="publicarSozinho"> atualizar o site sozinho quando algo mudar <span class="dica">(postagem nova, evento novo ou que passou, missa que entrou ou saiu do ar; só quando quem estiver usando o Press for revisor ou administrador)</span></label>
+      </div>
+    </section>
+
+    <section class="wz-passo" data-p="3" hidden>
+      <p class="dica">O que vai em cada área escolhida. Use linha em branco para separar parágrafos; <b>**negrito**</b> e <i>## subtítulo</i> funcionam como nos registros.</p>
+      <div data-area="inicio"><label>Apresentação <span class="dica">(boas-vindas na página inicial)</span><textarea name="apresentacao" rows="4"></textarea></label></div>
+      <div data-area="horarios" class="linha">
+        <label>Missas e celebrações <span class="dica">(uma linha por horário)</span><textarea name="horarios" rows="5" placeholder="Domingo: 8h, 10h e 18h&#10;Terça a sexta: 7h&#10;Confissões: sábado, 9h às 11h"></textarea></label>
+        <label>Secretaria <span class="dica">(atendimento, telefone)</span><textarea name="secretaria" rows="5" placeholder="Terça a sexta: 9h às 17h&#10;Sábado: 9h às 12h&#10;Telefone: (21) …"></textarea></label>
+      </div>
+      <div data-area="sacramentos"><label>Sacramentos <span class="dica">(o que é preciso e como agendar)</span><textarea name="sacramentos" rows="7" placeholder="## Batismo&#10;Curso de pais e padrinhos no 1º sábado do mês. Documentos: certidão de nascimento…&#10;&#10;## Casamento&#10;Procure a secretaria com 6 meses de antecedência…"></textarea></label></div>
+      <div data-area="dizimo">
+        <label>Dízimo e ofertas <span class="dica">(texto curto)</span><textarea name="dizimoTexto" rows="3"></textarea></label>
+        <div class="linha">
+          <label>Chave PIX da paróquia <span class="dica">(CNPJ, e-mail ou telefone da paróquia — nunca de uma pessoa)</span><input name="pix" autocomplete="off"></label>
+          <label>Favorecido <span class="dica">(como aparece no banco)</span><input name="pixNome"></label>
+        </div>
+        <div class="logo-edit wz-qr"><b>QR Code do PIX</b><span class="dica">imagem gerada pelo app do banco da paróquia (opcional)</span>
+          <div class="logo-caixa"><img id="wzQrImg" alt=""><span id="wzQrVazio" class="dica">sem QR</span></div>
+          <span><button type="button" id="wzQrTrocar">Escolher imagem…</button> <button type="button" id="wzQrTirar">Tirar</button></span></div>
+      </div>
+      <div data-area="contato" class="linha">
+        <label>Endereço<textarea name="endereco" rows="3"></textarea></label>
+        <label>Contato <span class="dica">(e-mail, WhatsApp da secretaria)</span><textarea name="contato" rows="3"></textarea></label>
+      </div>
+    </section>
+
+    <section class="wz-passo" data-p="4" hidden>
+      <p class="dica">Os blocos da página inicial, de cima para baixo. A capa (brasão e nome) fica sempre no alto. Bloco sem conteúdo não aparece.</p>
+      <ul class="wz-lista" id="wzBlocos"></ul>
+    </section>
+
+    <section class="wz-passo" data-p="5" hidden>
+      <div class="linha">
+        <label>Tema<select name="tema" id="wzTema"></select></label>
+        <label>Cor de destaque<span class="cor"><input type="color" id="wzCor"><label class="check"><input type="checkbox" id="wzCorDoTema" checked> a do tema</label></span></label>
+        <label>Letra dos títulos<select name="fonteTitulos"><option value="classica">Clássica (de livro)</option><option value="moderna">Moderna</option></select></label>
+      </div>
+      <p class="dica">Logos, domínio e rodapé continuam em <b>⚙ Dados do site</b>. Veja como ficou antes de salvar:</p>
+      <p><button type="button" id="wzPrevia">👁 Ver como fica</button></p>
+    </section>
+
+    <p class="erro" id="wzErro"></p>
+    <div class="botoes"><button type="button" class="fechar">Cancelar</button><span class="espaco"></span>
+      <button type="button" id="wzVoltar">← Voltar</button><button type="button" id="wzAvancar" class="pri">Avançar →</button><button type="submit" id="wzSalvar" class="pri ouro" hidden>Salvar</button></div>
+  </form>
+</dialog>
+
 <dialog id="dSenha">
   <h2>Trocar a senha</h2>
   <form id="fSenha">
@@ -308,5 +433,8 @@
 <div id="trabalhando" class="trabalhando" hidden><div class="roda"></div><p id="trabalhandoTxt">Um momento…</p></div>
 
 <script src="app.js"></script>
+<script src="wizard.js"></script>
+<script src="pastorais.js"></script>
+<script src="secoes.js"></script>
 </body>
 </html>

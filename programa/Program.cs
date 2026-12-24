@@ -28,6 +28,18 @@ namespace MiguelAngelusPress
                 Sites.Carregar(); Config.Carregar();
                 return Teste.Rodar(args[1], args[2]).GetAwaiter().GetResult();
             }
+            if (args.Length == 2 && args[0] == "--ler-nuvem")   // (23/12/2026) teste só de leitura com o Drive de verdade
+            {
+                Sites.Carregar(); Config.Carregar();
+                return Teste.LerNuvem(args[1]).GetAwaiter().GetResult();
+            }
+            // (23/12/2026) muda só o Endereço no site.json da redação (o resto do arquivo fica como está). O texto vem de um
+            // arquivo UTF-8; a cópia de antes fica ao lado dele. Não publica: o site muda no próximo Publicar.
+            if (args.Length == 2 && args[0] == "--endereco")
+            {
+                Sites.Carregar(); Config.Carregar();
+                return Teste.AjustarEndereco(args[1]).GetAwaiter().GetResult();
+            }
             Registro.Info("Clara Press " + Versao + " abriu");
             AppDomain.CurrentDomain.UnhandledException += (s, e) => Registro.Erro("não tratado", e.ExceptionObject as Exception);
             Application.ThreadException += (s, e) => Registro.Erro("tela", e.Exception);

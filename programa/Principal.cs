@@ -32,12 +32,62 @@ namespace MiguelAngelusPress
             WindowState = FormWindowState.Maximized;
             Controls.Add(web);
             Load += async (s, e) => await Iniciar();
+            // (23/12/2026) varredura com o programa aberto: confere de minuto em minuto se já é hora (1 min depois de entrar, depois a cada hora)
+            relogio.Tick += async (s, e) =>
+            {
+                if (Equipe.Logado == null || ocupado) return;
+                if (DateTime.Now >= proximaVarredura) { proximaVarredura = DateTime.Now.AddMinutes(IntervaloVarredura); proximaAoVivo = DateTime.Now.AddMinutes(2); await Varrer(false); }
+                // (23/12/2026) o Ao vivo (Cast) é conferido a cada 2 minutos: missa no ar não pode esperar uma hora
+                else if (DateTime.Now >= proximaAoVivo) { proximaAoVivo = DateTime.Now.AddMinutes(2); await Varrer(false, soAoVivo: true); }
+            };
+            relogio.Start();
             FormClosing += (s, e) =>
             {
                 if (ocupado && MessageBox.Show(this, "Ainda está enviando para o site. Fechar assim mesmo?", "Clara Press", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
                     e.Cancel = true;
             };
         }
+
+        readonly System.Windows.Forms.Timer relogio = new System.Windows.Forms.Timer { Interval = 60_000 };
+        DateTime proximaVarredura = DateTime.MaxValue;   // marcada ao entrar
+        DateTime proximaAoVivo = DateTime.MaxValue;
+        static readonly int IntervaloVarredura = int.TryParse(Environment.GetEnvironmentVariable("PRESS_VARREDURA_MIN"), out var v) && v > 0 && Repos.ModoLocal ? v : 60;
+        DateTime? publicouSozinho;
+
+        // lê o que os outros programas mandaram (as redes, do Clara Mídias; a agenda, da Secretaria) e, se mudou e o site usa,
+        // atualiza o site sozinho — só se estiver ligado no wizard e quem estiver logado puder publicar
+        async Task<object> Varrer(bool manual, bool soAoVivo = false)
+        {
+            // só lê o que este site usa (evita trazer as redes ou a agenda de uma paróquia para o site de outra no mesmo
+            // computador); o "Ler agora" do wizard lê sempre
+            SiteCfg s; try { s = await Entradas.LerSite(); } catch (Exception e) { Registro.Erro("varredura: ler o site", e); return InfoVarredura(); }
+            bool Usa(string id) => s.ModeloParoquia && ((s.Areas?.Contains(id) ?? false) || (s.Inicio?.Contains(id) ?? false));
+            var oQue = new List<string>();
+            if (soAoVivo && !Usa("aovivo")) return InfoVarredura();
+            if (!soAoVivo && (Usa("redes") || manual) && await Redes.Varrer(manual ? Andamento : null, manual) && Usa("redes")) oQue.Add("Nas redes");
+            // (23/12/2026) o 📅 Calendário e o bloco "Próximos dias" juntam a agenda e os encontros das pastorais
+            bool cal = Usa("calendario") || Usa("semana");
+            if (!soAoVivo && (Usa("agenda") || cal || manual) && await AgendaSite.Varrer(manual ? Andamento : null, manual) && (Usa("agenda") || cal)) oQue.Add("Agenda");
+            if (!soAoVivo && (Usa("pastorais") || cal || manual) && await PastoraisSite.Varrer(manual ? Andamento : null, manual) && (Usa("pastorais") || cal)) oQue.Add("Pastorais");
+            if (!soAoVivo && (Usa("infantil") || manual) && await TirinhasSite.Varrer(manual ? Andamento : null, manual) && Usa("infantil")) oQue.Add("Tirinhas");
+            if (!soAoVivo && (Usa("infantil") || manual) && await InfantilSite.Varrer(manual ? Andamento : null, manual) && Usa("infantil")) oQue.Add("Infantil");
+            if ((Usa("aovivo") || manual) && await AoVivo.Varrer(manual ? Andamento : null, manual) && Usa("aovivo")) oQue.Add("Ao vivo");
+            if (oQue.Count > 0)
+                try
+                {
+                    if (s.PublicarSozinho && Equipe.Logado?.PodePublicar == true && !ocupado)
+                    {
+                        ocupado = true;
+                        try { await Gerador.PublicarSite(manual ? Andamento : null, string.Join(" e ", oQue) + ": atualizado sozinho"); publicouSozinho = DateTime.Now; }
+                        finally { ocupado = false; }
+                    }
+                }
+                catch (Exception e) { Registro.Erro("varredura: publicar", e); }
+            var info = InfoVarredura();
+            Enviar(new { tipo = "varredura", info });
+            return info;
+        }
+        object InfoVarredura() => new { redes = Redes.Info(), agenda = AgendaSite.Info(), aovivo = AoVivo.Info(), infantil = InfantilSite.Info(), tirinhas = TirinhasSite.Info(), pastorais = PastoraisSite.Info(), publicou = publicouSozinho, proxima = proximaVarredura == DateTime.MaxValue ? (DateTime?)null : proximaVarredura };
 
         async Task Iniciar()
         {
@@ -137,7 +187,7 @@ namespace MiguelAngelusPress
                 case "trocarSite":
                     if (Repos.ModoLocal) throw new ErroUsuario("no modo de teste há um site só");
                     if (ocupado) throw new ErroUsuario("espere terminar o envio para o site");
-                    Sites.Escolher(S(m, "id")); MapearPastas(); return null;
+                    Sites.Escolher(S(m, "id")); MapearPastas(); Redes.Esquecer(); AgendaSite.Esquecer(); AoVivo.Esquecer(); InfantilSite.Esquecer(); TirinhasSite.Esquecer(); PastoraisSite.Esquecer(); return null;
                 case "novoSite":
                     if (Repos.ModoLocal) throw new ErroUsuario("no modo de teste há um site só");
                     if (ocupado) throw new ErroUsuario("espere terminar o envio para o site");
@@ -189,8 +239,15 @@ namespace MiguelAngelusPress
                 case "entrar":
                     if (await Equipe.Entrar(S(m, "usuario"), S(m, "senha")) is string ee) throw new ErroUsuario(ee);
                     Config.Atual.UltimoUsuario = Equipe.Logado.Usuario; Config.Salvar();
+                    proximaVarredura = DateTime.Now.AddMinutes(1);
                     return null;
-                case "sair": Equipe.Logado = null; return null;
+                case "sair": Equipe.Logado = null; proximaVarredura = DateTime.MaxValue; return null;
+                case "varredura": return InfoVarredura();
+                case "varrerAgora":
+                    PrecisaLogin();
+                    if (ocupado) throw new ErroUsuario("espere terminar o envio para o site");
+                    proximaVarredura = DateTime.Now.AddMinutes(IntervaloVarredura);
+                    return await Varrer(true);
                 case "trocarSenha":
                     if (await Equipe.TrocarMinhaSenha(S(m, "atual"), S(m, "nova")) is string et) throw new ErroUsuario(et);
                     return null;
@@ -214,7 +271,30 @@ namespace MiguelAngelusPress
                             };
                         }).OrderBy(x => x.Data).ToList();
                     }
-                case "secoes": PrecisaLogin(); return Secoes.Do(await Entradas.LerSite()).Select(s => new { s.id, s.nome, s.desc }).ToList();
+                // (23/12/2026) as seções deste site (com as escondidas, para o registro que já está numa delas)
+                case "secoes": PrecisaLogin(); return Secoes.Editaveis(await Entradas.LerSite()).Select(s => new { id = s.Id, nome = s.Nome, desc = s.Desc, oculta = s.Oculta }).ToList();
+                case "secoesEditar":
+                    {
+                        PrecisaLogin(); var s = await Entradas.LerSite(); var (pub, ras) = await Entradas.Todas();
+                        var conta = pub.Concat(ras).GroupBy(e => e.Id).Select(g => g.First()).GroupBy(e => e.Secao ?? "").ToDictionary(g => g.Key, g => g.Count());
+                        return new
+                        {
+                            personalizadas = s.Secoes?.Count > 0, padrao = Secoes.PadraoId,
+                            lista = Secoes.Editaveis(s).Select(x => new { id = x.Id, nome = x.Nome, desc = x.Desc, oculta = x.Oculta, registros = conta.TryGetValue(x.Id, out var n) ? n : 0 }).ToList(),
+                        };
+                    }
+                case "salvarSecoes":
+                    {
+                        PrecisaLogin();
+                        if (Equipe.Logado?.Admin != true) throw new ErroUsuario("só o administrador muda as seções");
+                        var s = await Entradas.LerSite(); var (pub, ras) = await Entradas.Todas();
+                        var voltar = m["voltarPadrao"]?.GetValue<bool>() == true;
+                        var nova = voltar ? Secoes.Padrao(s) : De<List<SecaoSite>>(m, "secoes");
+                        var erro = Secoes.Arrumar(s, nova, pub.Concat(ras).Select(e => e.Secao ?? "").ToHashSet());
+                        if (erro != null) throw new ErroUsuario(erro);
+                        if (voltar) s.Secoes = new List<SecaoSite>();
+                        await Entradas.SalvarSite(s); return null;
+                    }
                 case "abrir":
                     {
                         PrecisaLogin();
@@ -296,6 +376,20 @@ namespace MiguelAngelusPress
                     return null;
                 case "site": PrecisaLogin(); return await Entradas.LerSite();
                 case "temas": return Gerador.Temas.Select(x => new { x.id, x.nome }).ToList();
+                // (23/12/2026) wizard "Montar o site": catálogo de áreas/blocos e prévia sem salvar
+                case "catalogo":
+                    return new
+                    {
+                        areas = Gerador.AreasCatalogo.Select(a => new { a.id, a.nome, a.desc, a.pronta, a.fonte }).ToList(),
+                        blocos = Gerador.BlocosCatalogo.Select(b => new { b.id, b.nome, b.desc, b.pronto }).ToList(),
+                        areasPadrao = Gerador.AreasPadrao, blocosPadrao = Gerador.BlocosPadrao,
+                    };
+                case "previaSite":
+                    {
+                        PrecisaLogin();
+                        var s = De<SiteCfg>(m, "site");
+                        return "https://previa.local/" + await Gerador.Previa(null, s);
+                    }
                 case "escolherLogo":
                     {
                         PrecisaLogin();
@@ -310,6 +404,20 @@ namespace MiguelAngelusPress
                         await Entradas.LerLogo(n); return "https://fotos.local/_layout/" + n;
                     }
                 case "salvarSite": PrecisaLogin(); await Entradas.SalvarSite(De<SiteCfg>(m, "site")); return null;
+                // (23/12/2026) ⛪ páginas das pastorais
+                case "pastorais": PrecisaLogin(); return await PastoraisSite.ParaEditor();
+                case "salvarPastoral":
+                    {
+                        PrecisaLogin();
+                        var p = De<PastoralSite>(m, "pastoral");
+                        var erro = await PastoraisSite.Salvar(p);
+                        if (erro != null) throw new InvalidOperationException(erro);
+                        return p.Id;
+                    }
+                case "excluirPastoral": PrecisaLogin(); await PastoraisSite.Excluir(S(m, "id")); return null;
+                case "usarProposta": { PrecisaLogin(); var erro = await PastoraisSite.UsarProposta(S(m, "id")); if (erro != null) throw new InvalidOperationException(erro); return null; }
+                case "ignorarProposta": { PrecisaLogin(); var erro = await PastoraisSite.IgnorarProposta(S(m, "id")); if (erro != null) throw new InvalidOperationException(erro); return null; }
+                case "propostasPendentes": PrecisaLogin(); return await PastoraisSite.Pendentes();
                 case "convite":
                     {
                         PrecisaLogin();

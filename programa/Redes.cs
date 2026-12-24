@@ -1,0 +1,211 @@
+// (23/12/2026) Área "Nas redes" do site: as postagens públicas do YouTube, Facebook e Instagram, que o Clara Mídias
+// grava na nuvem da paróquia ("MiguelAngelus/Midias/redes-publicas.json"). Varredura com o programa aberto:
+//  - lê a lista (só baixa se mudou), guarda uma cópia pequena de cada capa (a da Meta expira em poucos dias) e grava
+//    tudo na redação (redes.json + redes/<arquivo>.jpg), para qualquer computador da equipe publicar igual;
+//  - se o site usa a área ou o bloco "Nas redes" e está ligado "publicar sozinho", atualiza o site (só quem é revisor).
+// Acesso ao Drive: o da Secretaria ou do MiguelAngelus deste computador (google.dat), senão a conta Google do próprio
+// Press. Teste: PRESS_REDES_TESTE = caminho de um redes-publicas.json local (só junto com PRESS_REPO_LOCAL).
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+
+namespace MiguelAngelusPress
+{
+    sealed class PostRede
+    {
+        public string Rede { get; set; } = "";
+        public string Id { get; set; } = "";
+        public string Tipo { get; set; } = "";
+        public string Data { get; set; } = "";       // aaaa-mm-ddTHH:mm
+        public string Titulo { get; set; } = "";
+        public string Link { get; set; } = "";
+        public string Capa { get; set; } = "";       // nome do arquivo em redes/ (cópia guardada) ou "" (sem capa)
+    }
+
+    static class Redes
+    {
+        static readonly JsonSerializerOptions js = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true };
+        internal static readonly HttpClient http = new HttpClient { Timeout = TimeSpan.FromSeconds(40) };
+        internal const string Api = "https://www.googleapis.com/drive/v3/";
+        static string Teste => Repos.ModoLocal ? Environment.GetEnvironmentVariable("PRESS_REDES_TESTE") : null;
+
+        public static DateTime? UltimaLeitura { get; private set; }
+        public static string UltimoErro { get; private set; } = "";
+        public static string UltimoResultado { get; private set; } = "";
+        static string modVisto = "";
+        static bool rodando;
+
+        // ---------------------------------------------------------------- o que está na redação
+        public static async Task<List<PostRede>> Ler()
+        {
+            try { var b = await Repos.Redacao.Ler("redes.json"); return b == null ? new List<PostRede>() : JsonSerializer.Deserialize<List<PostRede>>(b, js) ?? new List<PostRede>(); }
+            catch { return new List<PostRede>(); }
+        }
+        public static Task<byte[]> Capa(string arquivo) => Repos.Redacao.Ler("redes/" + arquivo);
+
+        // ---------------------------------------------------------------- acesso ao Drive (só leitura)
+        static (string fonte, string cliente, string segredo, string refresh)? DosOutros()
+        {
+            var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            foreach (var (pasta, nome) in new[] { ("SecretariaMiguelAngelus", "Secretaria"), ("MiguelAngelus", "MiguelAngelus") })
+            {
+                var arq = Path.Combine(local, pasta, "google.dat");
+                if (!File.Exists(arq)) continue;
+                try
+                {
+                    var d = JsonSerializer.Deserialize<Dictionary<string, string>>(Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(arq), null, DataProtectionScope.CurrentUser)));
+                    if (d != null && d.TryGetValue("refresh", out var r) && !string.IsNullOrEmpty(r) && d.TryGetValue("cliente", out var c) && !string.IsNullOrEmpty(c))
+                        return (nome, c, d.GetValueOrDefault("segredo") ?? "", r);
+                }
+                catch { }
+            }
+            return null;
+        }
+        internal static async Task<string> Token()
+        {
+            var cr = DosOutros();
+            if (cr == null)
+            {
+                if (Config.Atual.NoDrive) return await GoogleConta.Atual.Acesso();   // a conta Google do próprio Press
+                throw new ErroUsuario("este computador não tem acesso à nuvem da paróquia (abra a Secretaria ou o MiguelAngelus conectados, ou ligue a redação do Press ao Drive)");
+            }
+            var r = await http.PostAsync("https://oauth2.googleapis.com/token", new FormUrlEncodedContent(new Dictionary<string, string>
+            { ["client_id"] = cr.Value.cliente, ["client_secret"] = cr.Value.segredo, ["refresh_token"] = cr.Value.refresh, ["grant_type"] = "refresh_token" }));
+            var t = await r.Content.ReadAsStringAsync();
+            if (!r.IsSuccessStatusCode) throw new ErroUsuario($"o acesso da {cr.Value.fonte} ao Google Drive expirou: conecte de novo nela");
+            return (string)JsonNode.Parse(t)["access_token"];
+        }
+        internal static async Task<JsonNode> Get(string url, string tok)
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, url); req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tok);
+            using var r = await http.SendAsync(req); var t = await r.Content.ReadAsStringAsync();
+            if (!r.IsSuccessStatusCode) throw new ErroUsuario($"Google Drive ({(int)r.StatusCode})");
+            return JsonNode.Parse(t);
+        }
+        internal static string Q(string q) => Uri.EscapeDataString(q);
+        internal const string TipoPasta = "application/vnd.google-apps.folder";
+
+        // devolve (conteúdo, data de modificação); conteúdo null = não mudou desde "jaVi"; null = não existe ainda
+        static Task<(byte[] b, string mod)?> LerDaNuvem(string jaVi) => LerArquivo("Midias", "redes-publicas.json", jaVi, Teste);
+
+        // um arquivo de MiguelAngelus/<sub>/<nome> (só leitura); "teste" = caminho de um arquivo local no lugar da nuvem
+        static readonly Dictionary<string, string> pastasVistas = new Dictionary<string, string>();
+        internal static async Task<(byte[] b, string mod)?> LerArquivo(string sub, string nome, string jaVi, string teste)
+        {
+            if (teste != null)
+            {
+                if (!File.Exists(teste)) return null;
+                var m = File.GetLastWriteTimeUtc(teste).ToString("o");
+                return m == jaVi ? (null, m) : (File.ReadAllBytes(teste), m);
+            }
+            var tok = await Token();
+            async Task<string> Achar(string q, string campos = "id") { var l = (await Get(Api + "files?fields=files(" + campos + ")&q=" + Q(q), tok))["files"]?.AsArray(); return l != null && l.Count > 0 ? l[0].ToJsonString() : null; }
+            if (!pastasVistas.TryGetValue(sub, out var pid))
+            {
+                var raiz = await Achar($"name='MiguelAngelus' and mimeType='{TipoPasta}' and trashed=false and 'root' in parents");
+                if (raiz == null) return null;
+                pid = (string)JsonNode.Parse(raiz)["id"];
+                foreach (var parte in sub.Split('/'))   // (23/12/2026) aceita subpasta: "Studio/Tirinhas"
+                {
+                    var pm = await Achar($"name='{parte}' and mimeType='{TipoPasta}' and trashed=false and '{pid}' in parents");
+                    if (pm == null) return null;
+                    pid = (string)JsonNode.Parse(pm)["id"];
+                }
+                pastasVistas[sub] = pid;
+            }
+            var arq = await Achar($"name='{nome}' and trashed=false and '{pid}' in parents", "id,modifiedTime");
+            if (arq == null) return null;
+            var a = JsonNode.Parse(arq); var mod = (string)a["modifiedTime"] ?? "";
+            if (mod != "" && mod == jaVi) return (null, mod);
+            using var req = new HttpRequestMessage(HttpMethod.Get, Api + "files/" + (string)a["id"] + "?alt=media"); req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tok);
+            using var r = await http.SendAsync(req);
+            if (!r.IsSuccessStatusCode) throw new ErroUsuario($"Google Drive ({(int)r.StatusCode}) ao baixar {nome}");
+            return (await r.Content.ReadAsByteArrayAsync(), mod);
+        }
+        internal static void EsquecerPastas() => pastasVistas.Clear();
+        // ---------------------------------------------------------------- capas: cópia pequena (lado maior 480)
+        static readonly Regex ImgOk = new Regex(@"^https://([a-z0-9-]+\.)*(ytimg\.com|fbcdn\.net|cdninstagram\.com|facebook\.com|instagram\.com)/", RegexOptions.IgnoreCase);
+        static string NomeCapa(PostRede p) => p.Rede + "-" + Regex.Replace(p.Id, "[^A-Za-z0-9_-]", "_") + ".jpg";
+        internal static async Task<byte[]> BaixarCapa(string url)
+        {
+            if (string.IsNullOrWhiteSpace(url)) return null;
+            byte[] b;
+            if (Repos.ModoLocal && File.Exists(url)) b = File.ReadAllBytes(url);   // teste: caminho local (só com PRESS_REPO_LOCAL)
+            else
+            {
+                if (!ImgOk.IsMatch(url)) return null;   // só imagens das próprias redes
+                using var r = await http.GetAsync(url);
+                if (!r.IsSuccessStatusCode || r.Content.Headers.ContentLength > 8_000_000) return null;
+                b = await r.Content.ReadAsByteArrayAsync();
+            }
+            try
+            {
+                var tmp = Path.Combine(Path.GetTempPath(), "clarapress-capa-" + Guid.NewGuid().ToString("N") + ".jpg");
+                using (var ms = new MemoryStream(b)) using (var img = Image.FromStream(ms)) Fotos.Reduzir(img, 480, tmp, 78);
+                var saida = File.ReadAllBytes(tmp); try { File.Delete(tmp); } catch { }
+                return saida;
+            }
+            catch { return null; }
+        }
+
+        // ---------------------------------------------------------------- a varredura
+        // devolve true se a lista da redação mudou
+        public static async Task<bool> Varrer(Action<string> andamento, bool forcar = false)
+        {
+            if (rodando || Equipe.Logado == null) return false;
+            rodando = true;
+            try
+            {
+                var lido = await LerDaNuvem(forcar ? "" : modVisto);
+                UltimaLeitura = DateTime.Now; UltimoErro = "";
+                if (lido == null) { UltimoResultado = "o Clara Mídias ainda não mandou a lista das redes"; return false; }
+                modVisto = lido.Value.mod;
+                if (lido.Value.b == null) { UltimoResultado = "nada novo nas redes"; return false; }
+                var lista = (JsonNode.Parse(lido.Value.b)?["lista"]?.AsArray() ?? new JsonArray())
+                    .Select(x => new PostRede
+                    {
+                        Rede = (string)x["rede"] ?? "", Id = (string)x["id"] ?? "", Tipo = (string)x["tipo"] ?? "", Data = (string)x["data"] ?? "",
+                        Titulo = (string)x["titulo"] ?? "", Link = (string)x["link"] ?? "", Capa = (string)x["capa"] ?? "",
+                    })
+                    .Where(p => (p.Rede == "youtube" || p.Rede == "facebook" || p.Rede == "instagram") && p.Id != "" && p.Link.StartsWith("https://"))
+                    .OrderByDescending(p => p.Data).ToList();
+
+                var antes = await Ler(); var porChave = antes.ToDictionary(p => p.Rede + "|" + p.Id);
+                var mud = new Dictionary<string, byte[]>(); int novas = 0;
+                foreach (var p in lista)
+                {
+                    var url = p.Capa; p.Capa = "";
+                    if (porChave.TryGetValue(p.Rede + "|" + p.Id, out var a) && a.Capa != "") { p.Capa = a.Capa; continue; }   // capa já guardada
+                    if (a == null) novas++;
+                    andamento?.Invoke($"guardando a capa de {p.Rede}…");
+                    var b = await BaixarCapa(url);
+                    if (b != null) { p.Capa = NomeCapa(p); mud["redes/" + p.Capa] = b; }
+                }
+                // capas de postagens que saíram da lista
+                var ficam = new HashSet<string>(lista.Select(p => p.Capa).Where(c => c != ""));
+                foreach (var a in antes.Where(a => a.Capa != "" && !ficam.Contains(a.Capa))) mud["redes/" + a.Capa] = null;
+                var novo = JsonSerializer.SerializeToUtf8Bytes(lista, js);
+                if (antes.Count == lista.Count && JsonSerializer.Serialize(antes, js) == JsonSerializer.Serialize(lista, js)) { UltimoResultado = "nada novo nas redes"; return false; }
+                mud["redes.json"] = novo;
+                await Repos.Redacao.Gravar(mud, $"Nas redes: {lista.Count} postagens" + (novas > 0 ? $" ({novas} nova(s))" : ""), Equipe.Logado?.Nome ?? "Clara Press");
+                UltimoResultado = novas > 0 ? $"{novas} postagem(ns) nova(s) das redes" : "lista das redes atualizada";
+                return true;
+            }
+            catch (Exception e) { UltimoErro = e.Message; UltimoResultado = ""; return false; }
+            finally { rodando = false; }
+        }
+
+        public static void Esquecer() { EsquecerPastas(); modVisto = ""; UltimaLeitura = null; UltimoErro = ""; UltimoResultado = ""; }
+        public static object Info() => new { lida = UltimaLeitura, erro = UltimoErro, resultado = UltimoResultado };
+    }
+}

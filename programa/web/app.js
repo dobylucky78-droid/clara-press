@@ -70,12 +70,17 @@ async function comecar() {
   $('#telaPrincipal').hidden = false;
   $('#quem').textContent = EST.logado.nome + ' · ' + { editor: 'editor', revisor: 'revisor', admin: 'administrador' }[EST.logado.papel];
   papeis();
-  if (!SECOES.length) {
-    SECOES = await pedir('secoes');
-    $('#selSecao').innerHTML = SECOES.map(s => `<option value="${s.id}">${esc(s.nome)}</option>`).join('');
-  }
+  if (!SECOES.length) await encherSecoes();
   if (EST.logado.trocarSenha) abrirSenha(true);
   await carregarLista();
+}
+
+// as seções deste site (📚 Seções muda; a escondida continua na lista para o registro que já está nela)
+async function encherSecoes() {
+  SECOES = await pedir('secoes');
+  const sel = $('#selSecao'), v = sel.value;
+  sel.innerHTML = SECOES.map(s => `<option value="${esc(s.id)}">${esc(s.nome)}${s.oculta ? ' (escondida)' : ''}</option>`).join('');
+  if (v && SECOES.some(s => s.id === v)) sel.value = v;
 }
 
 // ------------------------------------------------------------ vários sites
@@ -350,6 +355,7 @@ $('#fSenha').addEventListener('submit', async ev => {
 
 const CAMPOS_SITE = ['titulo', 'paroquia', 'subtitulo', 'apresentacao', 'horarios', 'endereco', 'dominio', 'contato', 'tema', 'fonteTitulos', 'logo2Texto', 'congregacao', 'rodape'];
 const LOGOS = { 1: '', 2: '' };
+let SITE_CARREGADO = null;
 async function mostrarLogo(n) {
   const img = $('#logo' + n + 'Img'), vazio = $('#logo' + n + 'Vazio');
   const url = LOGOS[n] ? await pedir('urlLogo', { nome: LOGOS[n] }) : null;
@@ -367,7 +373,7 @@ $$('.trocarLogo').forEach(b => b.addEventListener('click', async () => {
 $$('.tirarLogo').forEach(b => b.addEventListener('click', () => { LOGOS[b.dataset.logo] = ''; mostrarLogo(b.dataset.logo); }));
 $('#btnSite').addEventListener('click', async () => {
   try {
-    const s = await pedir('site'); const f = $('#fSite');
+    const s = await pedir('site'); const f = $('#fSite'); SITE_CARREGADO = s;
     if (!$('#selTema').options.length) $('#selTema').innerHTML = (await pedir('temas')).map(x => `<option value="${x.id}">${esc(x.nome)}</option>`).join('');
     for (const k of CAMPOS_SITE) f[k].value = s[k] || '';
     if (!f.tema.value) f.tema.value = 'livro';
@@ -379,7 +385,8 @@ $('#btnSite').addEventListener('click', async () => {
   } catch (e) { aviso(e.message, true); }
 });
 $('#fSite').addEventListener('submit', async ev => {
-  ev.preventDefault(); const f = ev.target; const site = {};
+  // parte do que foi carregado, para não perder o que o wizard guarda (áreas, blocos, PIX…)
+  ev.preventDefault(); const f = ev.target; const site = Object.assign({}, SITE_CARREGADO || {});
   for (const k of CAMPOS_SITE) site[k] = f[k].value;
   site.corDestaque = $('#corDoTema').checked ? '' : $('#corDestaque').value;
   site.logo = LOGOS[1]; site.logo2 = LOGOS[2];
@@ -453,9 +460,9 @@ $('#copiarConvite').addEventListener('click', () => pedir('copiar', { texto: $('
 $('#copiarCodigo').addEventListener('click', () => pedir('copiar', { texto: $('#txtCodigo').textContent }).then(() => aviso('Código copiado.')));
 
 window.addEventListener('beforeunload', ev => { if (sujo) { ev.preventDefault(); ev.returnValue = ''; } });
-// tela de abertura: fica pelo menos 2,5 s e sai quando a primeira sincronização termina
+// tela de abertura: fica pelo menos 5 s (era 2,5 s; pedido de 22/12) e sai quando a primeira sincronização termina
 const splashDesde = Date.now();
-const tirarSplash = () => setTimeout(() => { const s = $('#splash'); if (!s || s.classList.contains('saindo')) return; s.classList.add('saindo'); setTimeout(() => s.remove(), 400); }, Math.max(0, 2500 - (Date.now() - splashDesde)));
+const tirarSplash = () => setTimeout(() => { const s = $('#splash'); if (!s || s.classList.contains('saindo')) return; s.classList.add('saindo'); setTimeout(() => s.remove(), 400); }, Math.max(0, 5000 - (Date.now() - splashDesde)));
 setTimeout(tirarSplash, 30000);   // garantia
 comecar().catch(e => aviso(e.message, true)).finally(() => { if ($('#splashVersao') && EST) $('#splashVersao').textContent = 'Versão ' + EST.versao; tirarSplash(); setTimeout(procurarVersaoNova, 4000); });
 
