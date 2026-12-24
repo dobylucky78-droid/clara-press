@@ -181,6 +181,7 @@ namespace MiguelAngelusPress
         {
             List<PostRede> Top(string rede, IEnumerable<PostRede> l) =>
                 l.Where(p => p.Rede == rede).OrderByDescending(p => p.Destaque).ThenByDescending(p => p.Data).Take(PorRede).ToList();
+            todos = SemRepetidasNaRede(todos);
             var ig = Top("instagram", todos); var yt = Top("youtube", todos);
             var usados = new HashSet<PostRede>(); var livres = new List<PostRede>();
             foreach (var f in todos.Where(p => p.Rede == "facebook").OrderByDescending(p => p.Data))
@@ -192,6 +193,40 @@ namespace MiguelAngelusPress
                 if (f.Destaque) par.Destaque = true;
             }
             return ig.Concat(yt).Concat(Top("facebook", livres)).OrderByDescending(p => p.Data).ToList();
+        }
+        // (24/12/2026) a mesma postagem repetida NA MESMA rede (publicada duas vezes, ou o mesmo vídeo subido de novo): fica uma
+        // só — a de destaque, senão a mais nova. "Mesma" = texto parecido (como entre as redes) e até 3 dias de diferença;
+        // sem texto: até 10 minutos.
+        internal static List<PostRede> SemRepetidasNaRede(List<PostRede> todos)
+        {
+            var ficam = new List<PostRede>();
+            foreach (var p in todos.OrderByDescending(p => p.Destaque).ThenByDescending(p => p.Data))
+            {
+                var np = Normal(p.Titulo); var temData = Quando(p.Data, out var tp);
+                var repetida = temData && ficam.Any(f =>
+                {
+                    if (f.Rede != p.Rede || !Quando(f.Data, out var tf)) return false;
+                    var d = Math.Abs((tf - tp).TotalMinutes); var nf = Normal(f.Titulo);
+                    return nf == "" && np == "" ? d <= 10 : d <= 3 * 24 * 60 && Igual(nf, np);
+                });
+                if (!repetida) ficam.Add(p);
+            }
+            return ficam;
+        }
+        // na mesma rede a comparação é mais rígida que entre redes ("Novena · 1º dia" e "Novena · 2º dia" são postagens
+        // diferentes): texto igual; ou os dois longos (cortados pelo Mídias em 140) e um é o começo do outro; ou quase as
+        // mesmas palavras (90%, a partir de 6)
+        internal static bool Igual(string a, string b)
+        {
+            if (a == "" || b == "") return false;
+            if (a == b) return true;
+            var (c, l) = a.Length <= b.Length ? (a, b) : (b, a);
+            if (c.Length >= 100 && l.StartsWith(c.Contains(' ') ? c.Substring(0, c.LastIndexOf(' ')) : c)) return true;
+            var pa = a.Split(' ').Where(w => w.Length >= 3).ToList(); var pb = b.Split(' ').Where(w => w.Length >= 3).ToList();
+            if (pa.Count < 6 || pb.Count < 6) return false;
+            if (a.Where(char.IsDigit).Count() > 0 && new string(a.Where(char.IsDigit).ToArray()) != new string(b.Where(char.IsDigit).ToArray())) return false;   // números diferentes (dia, hora, data) = postagens diferentes
+            var sa = new HashSet<string>(pa); var sb = new HashSet<string>(pb); var com = sa.Intersect(sb).Count();
+            return com >= 0.9 * sa.Count && com >= 0.9 * sb.Count;
         }
         static bool Quando(string d, out DateTime t) =>
             DateTime.TryParseExact(d ?? "", "yyyy-MM-ddTHH:mm", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out t);

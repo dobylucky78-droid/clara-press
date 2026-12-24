@@ -189,7 +189,21 @@ namespace MiguelAngelusPress
                     var r2 = Redes.Escolher(base2);
                     Ok(!r2.Any(p => p.Id == "ig1") && r2.Any(p => p.Id == "fb1") && r2.First(p => p.Id == "fb1").Tambem.Count == 0, "redes: a do Instagram saiu das 10 dela — a do Facebook volta a aparecer");
                     Ok(Redes.Parecido(Redes.Normal("Missa às 19h! Venha 🙏 https://x.com/a #fé"), Redes.Normal("missa as 19h venha")) && !Redes.Parecido(Redes.Normal("Missa às 19h"), Redes.Normal("Terço às 19h")), "redes: comparação de texto sem acentos, emojis, links e hashtags");
-                }
+                    // (24/12) repetida na MESMA rede (publicada duas vezes): fica uma só; "1º dia" e "2º dia" continuam as duas
+                    var mesma = new List<PostRede> {
+                        P("facebook", "a1", "2026-12-21T10:00", "Missas de Ano-Novo | Celebre conosco! Estamos chegando ao fim de mais um ano 🙏"),
+                        P("facebook", "a2", "2026-12-21T10:07", "Missas de Ano-Novo | Celebre conosco! Estamos chegando ao fim de mais um ano 🙏"),
+                        P("facebook", "n1", "2026-12-16T19:00", "Novena de Natal da nossa paróquia: 1º dia, hoje às 19h na Matriz"),
+                        P("facebook", "n2", "2026-12-17T19:00", "Novena de Natal da nossa paróquia: 2º dia, hoje às 19h na Matriz"),
+                        P("instagram", "i1", "2026-12-10T08:00", "Bom dia! Que Deus abençoe a sua semana com muita paz e alegria"),
+                        P("instagram", "i2", "2026-12-20T08:00", "Bom dia! Que Deus abençoe a sua semana com muita paz e alegria"),
+                        P("youtube", "y1", "2026-12-02T10:00", "CAMPANHA AMIGOS DE SÃO JOSÉ"),
+                        P("youtube", "y2", "2026-12-04T10:00", "CAMPANHA AMIGOS DE SÃO JOSÉ | JUNTOS PELA REFORMA DA NOSSA IGREJA MATRIZ"),
+                    };
+                    var r3 = Redes.Escolher(mesma);
+                    Ok(r3.Count(p => p.Id == "a1" || p.Id == "a2") == 1 && r3.Any(p => p.Id == "a2"), "redes: a mesma postagem duas vezes na mesma rede aparece uma vez só (a mais nova)");
+                    Ok(r3.Any(p => p.Id == "n1") && r3.Any(p => p.Id == "n2"), "redes: '1º dia' e '2º dia' da novena são postagens diferentes");
+                    Ok(r3.Any(p => p.Id == "i1") && r3.Any(p => p.Id == "i2") && r3.Any(p => p.Id == "y1") && r3.Any(p => p.Id == "y2"), "redes: texto igual com mais de 3 dias, ou só parecido, continua");                }
                 var lidas = await Redes.Ler();
                 Ok(lidas.First(p => p.Rede == "youtube").Capa != "" && await Redes.Capa(lidas.First(p => p.Rede == "instagram").Capa) != null && lidas.First(p => p.Rede == "facebook").Capa == "", "capas guardadas na redação (cópia pequena)");
                 Ok(!await Redes.Varrer(null), "sem mudança na lista: não grava nada");
