@@ -508,6 +508,127 @@ namespace MiguelAngelusPress
                 Ok(pj.Contains("Os preparativos") && pj.Contains("<strong>novena</strong>") && pj.Contains("Missa em ação de graças pelo Jubileu") && !pj.Contains("Reunião do conselho</h3>") && pj.Contains("Rumo aos 70 anos") && pj.Contains("70 anos de história") && ini.Contains("href=\"jubileu.html\""), "página do Jubileu: texto, programação e postagens (só as do jubileu), história e menu");
                 var saida = Path.Combine(Program.PastaDados, "site-portal");
                 foreach (var kv in a) { var f = Path.Combine(saida, kv.Key.Replace('/', Path.DirectorySeparatorChar)); Directory.CreateDirectory(Path.GetDirectoryName(f)); File.WriteAllBytes(f, kv.Value); }
+
+                // (24/12/2026) 🏠 Estúdio do site, fase 1: lugar e ordem dos blocos, e o menu
+                async Task<Dictionary<string, byte[]>> GerarCom(Action<SiteCfg> mudar)
+                {
+                    var sx = await Entradas.LerSite(); mudar(sx); await Entradas.SalvarSite(sx);
+                    return await Gerador.Gerar(await Entradas.LerSite(), (await Entradas.Todas()).pub, Gerador.MidiaPadrao);
+                }
+                var fabrica = T(await GerarCom(x => x.PortalBlocos = new List<BlocoLugar>()), "index.html");
+                var lugares0 = Gerador.LugaresPortal(await Entradas.LerSite());
+                Ok(lugares0.Select(l => l.Id).SequenceEqual(Gerador.BlocosPortal.Select(b => b.id)) && lugares0.All(l => !l.Oculto), "estúdio: sem nada guardado, os blocos ficam no lugar de fábrica");
+                Ok(T(await GerarCom(x => x.PortalBlocos = Gerador.BlocosPortal.Select(b => new BlocoLugar { Id = b.id, Zona = b.zona }).ToList()), "index.html") == fabrica, "estúdio: o layout de fábrica guardado sai igual ao portal de hoje");
+                var mexido = Gerador.BlocosPortal.Select(b => new BlocoLugar { Id = b.id, Zona = b.zona }).ToList();
+                mexido.First(b => b.Id == "noticias").Zona = "baixo"; mexido.First(b => b.Id == "padroeiro").Oculto = true;
+                var agenda = mexido.First(b => b.Id == "agenda"); mexido.Remove(agenda); agenda.Zona = "principal"; mexido.Insert(0, agenda);
+                mexido.Add(new BlocoLugar { Id = "inventado", Zona = "lado" }); mexido.First(b => b.Id == "celebracoes").Zona = "nenhures";
+                var im = T(await GerarCom(x => x.PortalBlocos = mexido), "index.html");
+                File.WriteAllText(Path.Combine(saida, "estudio-mexido.html"), im);   // para ver a tela do estúdio com a prévia de verdade
+                Ok(im.IndexOf("Notícias da Igreja") > im.IndexOf("</aside>") && im.IndexOf("Notícias da Igreja") > 0, "estúdio: Notícias na faixa de baixo, depois das colunas");
+                Ok(!im.Contains("rogai por nós") && im.IndexOf("🗓 Agenda") < im.IndexOf("Nas redes da paróquia") && im.IndexOf("🗓 Agenda") < im.IndexOf("class=\"pt-lateral\""), "estúdio: padroeiro escondido; a Agenda subiu para o alto da coluna principal");
+                Ok(im.Contains("Próximas celebrações") && im.IndexOf("Próximas celebrações") > im.IndexOf("class=\"pt-lateral\"") && Gerador.LugaresPortal(await Entradas.LerSite()).Count == Gerador.BlocosPortal.Length, "estúdio: bloco inventado sai; zona errada volta ao lugar de fábrica");
+                var semLado = T(await GerarCom(x => x.PortalBlocos = Gerador.BlocosPortal.Select(b => new BlocoLugar { Id = b.id, Zona = b.zona == "lado" ? "principal" : b.zona }).ToList()), "index.html");
+                Ok(semLado.Contains("pt-colunas sem-lado") && !semLado.Contains("class=\"pt-lateral\"") && semLado.Contains("Secretaria paroquial"), "estúdio: tudo na coluna principal = sem coluna do lado");
+                var am = await GerarCom(x => { x.PortalBlocos = new List<BlocoLugar>(); x.MenuNomes = new Dictionary<string, string> { ["jubileu"] = "Jubileu 70 anos", ["inicio"] = " " }; x.MenuMais = new List<string> { "calendario", "pastorais" }; x.MenuFora = new List<string> { "livro" }; });
+                var im2 = T(am, "index.html"); File.WriteAllText(Path.Combine(saida, "estudio-menu.html"), im2); var nav = im2.Substring(im2.IndexOf("<nav class=\"menu\">"), im2.IndexOf("</nav>", im2.IndexOf("<nav class=\"menu\">")) - im2.IndexOf("<nav class=\"menu\">"));
+                Ok(nav.Contains(">Jubileu 70 anos</a>") && nav.Contains(">Início</a>") && nav.IndexOf("jubileu.html") < nav.IndexOf("redes.html"), "menu: nome trocado (e o vazio volta ao de fábrica)");
+                Ok(nav.Contains("<details class=\"menu-mais\">") && nav.IndexOf("calendario.html") > nav.IndexOf("menu-mais") && nav.IndexOf("pastorais.html") > nav.IndexOf("menu-mais") && nav.IndexOf("redes.html") < nav.IndexOf("menu-mais"), "menu: Calendário e Pastorais dentro do \"Mais ▾\"");
+                Ok(!nav.Contains("livro-tombo.html") && am.ContainsKey("livro-tombo.html"), "menu: Livro Tombo fora do menu, mas a página continua no site");
+                Ok(T(am, "calendario.html").Contains("<summary aria-current=\"page\">Mais ▾</summary>"), "menu: na página que está no \"Mais\", o \"Mais\" fica marcado");
+                await GerarCom(x => { x.MenuNomes = new Dictionary<string, string>(); x.MenuMais = new List<string>(); x.MenuFora = new List<string>(); });
+
+                // (24/12/2026) 🏠 Estúdio do site, fase 2: linhas com moldes de colunas, ajustes de cada bloco, prévia marcada
+                var lin0 = Gerador.LinhasPortal(await Entradas.LerSite());
+                Ok(lin0.Count == 2 && lin0[0].Molde == "1" && lin0[1].Molde == "2-1" && lin0[1].Colunas[1].Any(b => b.Id == "padroeiro"), "estúdio F2: sem linhas guardadas, a página vem da fase 1 (largura toda + 2/3 e 1/3)");
+                Ok(T(await GerarCom(x => x.PortalLinhas = lin0), "index.html") == fabrica, "estúdio F2: as linhas de fábrica guardadas saem iguais ao portal de hoje");
+                BlocoCfg B(string id) => new BlocoCfg { Id = id };
+                var ontem = DateTime.Today.AddDays(-1).ToString("yyyy-MM-dd"); var amanha = DateTime.Today.AddDays(1).ToString("yyyy-MM-dd");
+                var linhas2 = new List<LinhaPortal>
+                {
+                    new LinhaPortal { Molde = "1-1-1", Colunas = { new List<BlocoCfg> { B("noticias") }, new List<BlocoCfg> { B("agenda") }, new List<BlocoCfg> { B("celebracoes") } } },
+                    new LinhaPortal { Molde = "1", Colunas = { new List<BlocoCfg> { new BlocoCfg { Id = "redes", Variante = "misturado", Qtd = 1 }, B("noticias") } } },
+                    new LinhaPortal { Molde = "2-1", Colunas = { new List<BlocoCfg> { new BlocoCfg { Id = "eventos", Titulo = "Programe-se", Variante = "faixa", Qtd = 99 }, new BlocoCfg { Id = "campanhas", Ate = ontem } },
+                        new List<BlocoCfg> { new BlocoCfg { Id = "padroeiro", Aparelho = "pc" }, new BlocoCfg { Id = "pastorais", De = amanha } }, new List<BlocoCfg> { B("comunidades") } } },
+                    new LinhaPortal { Molde = "9-9", Colunas = { new List<BlocoCfg> { B("inventado"), new BlocoCfg { Id = "agenda", Variante = "xyz" } } } },
+                };
+                var i2 = T(await GerarCom(x => x.PortalLinhas = linhas2), "index.html");
+                var lin2 = Gerador.LinhasPortal(await Entradas.LerSite());
+                Ok(i2.Contains("pt-colunas m-1-1-1") && i2.IndexOf("Notícias da Igreja") < i2.IndexOf("🗓 Agenda") && i2.IndexOf("🗓 Agenda") < i2.IndexOf("Próximas celebrações"), "estúdio F2: linha de 3 colunas (Notícias | Agenda | Celebrações)");
+                Ok(i2.Contains("rede-todas") && !i2.Contains("pt-rede rede-youtube") && !i2.Contains("pt-manchetes") && lin2.SelectMany(l => l.Colunas).SelectMany(c => c).Count(b => b.Id == "noticias") == 1, "estúdio F2: redes misturadas numa faixa; manchetes fora da página; bloco repetido sai");
+                Ok(i2.Contains("<h2 class=\"pt-faixa\">Programe-se</h2>") && i2.Contains("pt-cartazes pt-deslizar") && lin2[2].Colunas[0][0].Qtd == 12, "estúdio F2: título trocado, faixa que desliza e quantidade limitada ao máximo");
+                Ok(!i2.Contains("id=\"campanhas\"") && i2.Contains("<div class=\"pt-so-pc\"><section class=\"pt-caixa padroeiro\">"), "estúdio F2: campanha que passou da data some; padroeiro só no computador");
+                Ok(i2.Contains($"<div class=\"pt-quando\" data-mostrar-de=\"{amanha}\" hidden>") && i2.Contains("dataset.mostrarDe"), "estúdio F2: pastorais só a partir de amanhã (escondido, o navegador mostra no dia)");
+                Ok(lin2[2].Colunas.Count == 2 && lin2[2].Colunas[1].Any(b => b.Id == "comunidades") && lin2[3].Molde == "1" && lin2[3].Colunas[0].Count == 0, "estúdio F2: coluna a mais vai para a última; molde e bloco inventados saem");
+                Ok(!i2.Contains("data-bloco="), "estúdio F2: o site publicado não leva as marcas do estúdio");
+                await Gerador.Previa(null, await Entradas.LerSite());
+                var pv = File.ReadAllText(Path.Combine(Gerador.PastaPrevia, "index.html"));
+                Ok(pv.Contains("data-bloco=\"eventos\"") && pv.Contains("estudio:'bloco'") && pv.Contains("data-mostrar-de") && !pv.Contains($"data-mostrar-de=\"{amanha}\" hidden>"), "estúdio F2: a prévia marca os blocos para clicar e mostra o que ainda vai aparecer");
+                Ok(!T(await Gerador.Gerar(await Entradas.LerSite(), (await Entradas.Todas()).pub, Gerador.MidiaPadrao), "index.html").Contains("data-bloco="), "estúdio F2: depois da prévia, o site continua sem as marcas");
+                File.WriteAllText(Path.Combine(saida, "estudio-f2.html"), i2); File.WriteAllText(Path.Combine(saida, "estudio-f2-previa.html"), pv);
+                await GerarCom(x => x.PortalLinhas = new List<LinhaPortal>());
+                await Gerador.Previa(null, await Entradas.LerSite());
+                File.Copy(Path.Combine(Gerador.PastaPrevia, "index.html"), Path.Combine(saida, "estudio-previa-fabrica.html"), true);
+
+                // (24/12/2026) 🏠 Estúdio, fase 3: tempo litúrgico, aparência, blocos novos e "subir no celular"
+                string TL(string d) => Gerador.TempoLiturgico(DateTime.ParseExact(d, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+                Ok(TL("2026-11-28") == "comum" && TL("2026-11-29") == "advento" && TL("2026-12-24") == "advento" && TL("2026-12-25") == "natal" && TL("2027-01-10") == "natal" && TL("2027-01-11") == "comum"
+                    && TL("2027-02-09") == "comum" && TL("2027-02-10") == "quaresma" && TL("2027-03-28") == "pascoa" && TL("2027-05-16") == "pascoa" && TL("2027-05-17") == "comum", "tempo litúrgico: Advento, Natal até o Batismo, Quaresma (Cinzas), Páscoa até Pentecostes");
+                var areasAntes = (await Entradas.LerSite()).Areas.ToList();
+                var ap = await GerarCom(x => x.Aparencia = new AparenciaCfg { CorApoio = "#123456", CorFundo = "azul", Cantos = 4, Largura = 5000, Sombra = "forte", FonteTexto = "moderna", Css = ".topo{color:red}</style><script>x</script>" });
+                var tc = T(ap, "tema.css"); var apS = (await Entradas.LerSite()).Aparencia;
+                Ok(tc.Contains("--ouro:#123456") && !tc.Contains("--papel:azul") && tc.Contains("border-radius:4px") && tc.Contains("max-width:1800px") && tc.Contains("--sombra:0 2px 6px") && tc.Contains("--serifa:\"Segoe UI\""), "aparência: tokens no tema.css (cor inválida sai, largura limitada)");
+                Ok(tc.Contains(".topo{color:red}") && !tc.Contains("</style>") && tc.IndexOf("CSS avançado") > tc.IndexOf("border-radius") && apS.CorFundo == "" && apS.Largura == 1800, "aparência: CSS avançado por último e sem fechar a tag");
+                await GerarCom(x => x.Aparencia = new AparenciaCfg());
+                var amanha3 = DateTime.Today.AddDays(1).ToString("yyyy-MM-dd"); var ontem3 = DateTime.Today.AddDays(-1).ToString("yyyy-MM-dd");
+                var novos = new List<LinhaPortal> { new LinhaPortal { Molde = "1-1", Colunas = {
+                    new List<BlocoCfg> { new BlocoCfg { Id = "texto-a1", Titulo = "Aviso", Texto = "Olá **comunidade**" }, new BlocoCfg { Id = "banner-b1", Imagem = "embutido:brasao-paroquia.png", Link = "javascript:alert(1)" },
+                        new BlocoCfg { Id = "botao-c1", Texto = "Inscreva-se", Link = "pastorais.html" }, new BlocoCfg { Id = "botao-c2", Texto = "Sem link", Link = "javascript:x" } },
+                    new List<BlocoCfg> { new BlocoCfg { Id = "video-d1", Link = "https://youtu.be/dQw4w9WgXcQ", Celular = "topo" }, new BlocoCfg { Id = "contagem-e1", Titulo = "Festa", Data = amanha3 }, new BlocoCfg { Id = "contagem-e2", Data = ontem3 },
+                        new BlocoCfg { Id = "texto-MAIUSC", Texto = "x" }, new BlocoCfg { Id = "padroeiro" } } } } };
+                var i3 = T(await GerarCom(x => x.PortalLinhas = novos), "index.html");
+                Ok(i3.Contains("pt-texto") && i3.Contains("<h2 class=\"pt-faixa\">Aviso</h2>") && i3.Contains("<strong>comunidade</strong>"), "bloco novo: texto livre com título e negrito");
+                Ok(i3.Contains("class=\"pt-banner\"") && i3.Contains("img/brasao-paroquia.png") && !i3.Contains("javascript:"), "bloco novo: banner com a imagem (link perigoso cai)");
+                Ok(i3.Contains("href=\"pastorais.html\">Inscreva-se</a>") && !i3.Contains("Sem link"), "bloco novo: botão (sem link válido não aparece)");
+                Ok(i3.Contains("youtube-nocookie.com/embed/dQw4w9WgXcQ") && i3.Contains("class=\"portal cel-ordem\"") && i3.Contains("<div class=\"pt-cel-topo\"><section class=\"pt-secao pt-video\">"), "bloco novo: vídeo do YouTube, subindo no celular");
+                Ok(i3.Contains("Faltam <b>1</b> dia") && i3.Contains($"data-alvo=\"{amanha3}\"") && !i3.Contains($"data-alvo=\"{ontem3}\"") && !i3.Contains("texto-MAIUSC"), "bloco novo: contagem regressiva (a que passou some; id inválido sai)");
+                File.WriteAllText(Path.Combine(saida, "estudio-f3-novos.html"), i3);
+                // fase 4: página montada com blocos, no menu
+                var pagT = new List<PaginaLivre> { new PaginaLivre { Id = "catequese", Titulo = "Catequese", Resumo = "Para crianças e adultos", Linhas = { new LinhaPortal { Molde = "1", Colunas = { new List<BlocoCfg> { new BlocoCfg { Id = "texto-p1", Texto = "Inscrições abertas" }, new BlocoCfg { Id = "agenda" } } } } } },
+                    new PaginaLivre { Id = "../fora", Titulo = "Inválida" }, new PaginaLivre { Id = "semtitulo", Titulo = " " } };
+                var a4 = await GerarCom(x => { x.PortalLinhas = new List<LinhaPortal>(); x.Paginas = pagT; x.Areas = x.Areas.Prepend("pg-catequese").Append("pg-nao-existe").ToList(); });
+                var s4 = await Entradas.LerSite();
+                Ok(s4.Paginas.Count == 1 && s4.Areas[0] == "pg-catequese" && !s4.Areas.Contains("pg-nao-existe"), "página nova: id inválido e sem título saem; no menu como pg-catequese");
+                Ok(a4.ContainsKey("pagina-catequese.html") && T(a4, "pagina-catequese.html").Contains("<h1>Catequese</h1>") && T(a4, "pagina-catequese.html").Contains("Inscrições abertas") && T(a4, "pagina-catequese.html").Contains("🗓 Agenda")
+                    && T(a4, "index.html").Contains("<a href=\"pagina-catequese.html\">Catequese</a>") && T(a4, "pagina-catequese.html").Contains("<a href=\"pagina-catequese.html\" aria-current=\"page\">Catequese</a>"), "página nova: gerada com os blocos e no menu (marcada quando aberta)");
+                Ok(await Gerador.Previa(null, s4, "catequese") == "pagina-catequese.html" && File.ReadAllText(Path.Combine(Gerador.PastaPrevia, "pagina-catequese.html")).Contains("data-bloco=\"texto-p1\""), "página nova: prévia da própria página, com os blocos marcados");
+                File.Copy(Path.Combine(Gerador.PastaPrevia, "pagina-catequese.html"), Path.Combine(saida, "estudio-pagina-previa.html"), true);
+                // layouts por época
+                var md = DateTime.Today.ToString("MM-dd");
+                LinhaPortal Um(string id, string txt) => new LinhaPortal { Molde = "1", Colunas = { new List<BlocoCfg> { new BlocoCfg { Id = id, Texto = txt } } } };
+                var eps = new List<EpocaPortal> { new EpocaPortal { Id = "festa", Nome = "Festa", De = md, Ate = md, Linhas = { Um("texto-f1", "Hoje é dia de festa") } },
+                    new EpocaPortal { Id = "natal", Nome = "Natal", Tempo = "natal", Linhas = { Um("texto-n1", "Feliz Natal a todos") } },
+                    new EpocaPortal { Id = "virada", Nome = "Virada", De = "12-31", Ate = "01-02", Ligada = false, Linhas = { Um("texto-v1", "x") } } };
+                var a5 = await GerarCom(x => x.Epocas = eps); var s5 = await Entradas.LerSite();
+                Ok(T(a5, "index.html").Contains("Hoje é dia de festa") && !T(a5, "index.html").Contains("Feliz Natal"), "época: o layout da época que vale hoje (pelas datas) entra no lugar do normal");
+                Ok(Gerador.EpocaDaVez(s5, new DateTime(2026, 12, 26))?.Id == "natal" && Gerador.EpocaDaVez(s5, new DateTime(2027, 1, 1))?.Id == "natal" && Gerador.EpocaDaVez(s5, new DateTime(2027, 6, 1)) == null, "época: pelo tempo litúrgico; desligada não vale");
+                s5.Epocas[2].Ligada = true; s5.Epocas[1].Ligada = false; Ok(Gerador.EpocaDaVez(s5, new DateTime(2027, 1, 1))?.Id == "virada" && Gerador.EpocaDaVez(s5, new DateTime(2026, 12, 31))?.Id == "virada", "época: datas que viram o ano (31/12 a 02/01)");
+                await Gerador.Previa(null, s5, null, "natal"); var pvN = File.ReadAllText(Path.Combine(Gerador.PastaPrevia, "index.html"));
+                await Gerador.Previa(null, s5, null, ""); var pvZ = File.ReadAllText(Path.Combine(Gerador.PastaPrevia, "index.html"));
+                Ok(pvN.Contains("Feliz Natal") && !pvZ.Contains("dia de festa") && !pvZ.Contains("Feliz Natal") && T(await Gerador.Gerar(s5, (await Entradas.Todas()).pub, Gerador.MidiaPadrao), "index.html").Contains("dia de festa"), "época: a prévia mostra a época escolhida (ou a normal) sem mudar o site");
+                // papéis: o designer mexe no layout, mas não nos dados do site nem nas áreas ligadas
+                Ok(await Equipe.Salvar("dani", "Dani (designer)", "designer", "senha-inicial-2", true) == null, "designer criado");
+                Ok(await Equipe.Entrar("dani", "senha-inicial-2") == null && Equipe.Logado.Designer && !Equipe.Logado.Admin && !Equipe.Logado.PodePublicar, "designer entra (sem publicar)");
+                var sd = await Entradas.LerSite(); var nome0 = sd.Paroquia; sd.Paroquia = "Mudou"; sd.Epocas = new List<EpocaPortal>(); sd.Areas = sd.Areas.Where(a => a != "pg-catequese").Append("pg-catequese").Append("sacramentos").ToList();
+                string erroD = null; try { await Entradas.SalvarSite(sd); } catch (Exception ex) { erroD = ex.Message; }
+                Ok(erroD != null && erroD.Contains("administrador"), "designer não salva os dados do site");
+                await Entradas.SalvarEstudio(sd, "tirou as épocas");
+                var sd2 = await Entradas.LerSite(); var hist = await Entradas.HistoricoEstudio();
+                Ok(sd2.Paroquia == nome0 && sd2.Epocas.Count == 0 && sd2.Areas.Last() == "pg-catequese" && sd2.Areas.Contains("sacramentos") == areasAntes.Contains("sacramentos"), "designer salva só o Estúdio (o nome da paróquia e as áreas ligadas não mudam)");
+                Ok(hist.Count >= 1 && hist[0].Resumo == "tirou as épocas" && hist[0].Quem.StartsWith("Dani") && hist[0].Antes.Epocas.Count == 3, "histórico: o estado anterior fica guardado para desfazer");
+                Ok(await Equipe.Entrar("marcio", "senha-de-teste-1") == null, "admin volta");
+                // tudo de volta: sem nada do Estúdio, o portal de fábrica de novo
+                Ok(T(await GerarCom(x => { x.PortalLinhas = new List<LinhaPortal>(); x.Paginas = new List<PaginaLivre>(); x.Epocas = new List<EpocaPortal>(); x.Aparencia = new AparenciaCfg(); x.Areas = areasAntes; }), "index.html") == fabrica, "estúdio F3/F4: sem nada guardado, o portal de fábrica continua igual");
                 s = await Entradas.LerSite(); s.Layout = "blocos"; await Entradas.SalvarSite(s);
                 Ok(!T(await Gerador.Gerar(await Entradas.LerSite(), (await Entradas.Todas()).pub, Gerador.MidiaPadrao), "index.html").Contains("class=\"portal\""), "layout em blocos continua possível");
                 foreach (var v in new[] { "PRESS_REDES_TESTE", "PRESS_AGENDA_TESTE", "PRESS_CAMPANHAS_TESTE", "PRESS_NOTICIAS_TESTE", "PRESS_PASTORAIS_TESTE" }) Environment.SetEnvironmentVariable(v, null);

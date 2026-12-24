@@ -83,11 +83,6 @@
     <div class="acoes">
       <button id="btnVerPrevia" title="Ver o site inteiro como está (com o que já foi publicado)">👁 Ver o site</button>
       <button id="btnPublicarTudo" data-papel="revisor" title="Gerar o site de novo e mandar (use depois de mudar os dados do site)">⟳ Atualizar o site</button>
-      <button id="btnWizard" data-papel="admin" title="Escolher as áreas do site, a página inicial e a aparência, passo a passo">🧭 Montar o site</button>
-      <button id="btnPastorais" data-papel="revisor" title="O texto público de cada pastoral (quem somos, encontros, como participar)">⛪ Pastorais</button>
-        <button id="btnSite" data-papel="admin">⚙ Dados do site</button>
-      <button id="btnSecoes" data-papel="admin" title="As seções do Livro Tombo deste site: nome, ordem, esconder, criar">📚 Seções</button>
-      <button id="btnEquipe" data-papel="admin">👥 Equipe</button>
       <button id="btnBuscarVersao" title="Procurar agora se saiu uma versão nova da Clara Press">⬆ Buscar atualização</button>
       <span class="quem" id="quem"></span>
       <button id="btnSenha" title="Trocar a minha senha">🔑</button>
@@ -95,6 +90,88 @@
     </div>
   </header>
   <div class="corpo">
+    <!-- (24/12/2026) 🏠 Estúdio do site: a lateral fixa; o Livro Tombo virou um dos itens -->
+    <nav class="trilho" id="trilho" aria-label="Áreas do Clara Press">
+      <span class="trilho-grupo">O site</span>
+      <button type="button" data-vista="inicio" data-papel="designer" title="As linhas, colunas e blocos da página inicial (e os layouts por época), com a prévia ao lado">🏠 Página inicial</button>
+      <button type="button" data-vista="paginas" data-papel="designer" title="Páginas novas montadas com blocos (Catequese, Festa do padroeiro…)">📄 Páginas</button>
+      <button type="button" data-vista="menu" data-papel="designer" title="A ordem, os nomes e o &quot;Mais ▾&quot; do menu do site">🧭 Menu do site</button>
+      <button type="button" data-vista="aparencia" data-papel="designer" title="Tema, cores, fontes, cantos, sombras, largura e CSS avançado">🎨 Aparência</button>
+      <button type="button" data-vista="livro" title="Os registros da história da paróquia">📜 Livro Tombo</button>
+      <span class="trilho-grupo" data-papel="revisor">Conteúdo</span>
+      <button type="button" id="btnPastorais" data-papel="revisor" title="O texto público de cada pastoral (quem somos, encontros, como participar)">⛪ Pastorais</button>
+      <button type="button" id="btnSecoes" data-papel="admin" title="As seções do Livro Tombo deste site: nome, ordem, esconder, criar">📚 Seções</button>
+      <span class="trilho-grupo" data-papel="admin">Ajustes</span>
+      <button type="button" id="btnWizard" data-papel="admin" title="Escolher as áreas do site, o conteúdo e a aparência, passo a passo">🪄 Montar o site</button>
+      <button type="button" id="btnSite" data-papel="admin" title="Textos, logos e aparência">⚙ Dados do site</button>
+      <button type="button" id="btnEquipe" data-papel="admin">👥 Equipe</button>
+    </nav>
+    <!-- 🏠 / 🧭 o estúdio: o painel de ajustes à esquerda e a prévia do site ao lado -->
+    <div class="vista estudio" data-vista="estudio" hidden>
+      <div class="est-painel">
+        <section data-painel="inicio">
+          <h2>🏠 Página inicial</h2>
+          <p class="dica">A página é uma pilha de linhas; cada linha tem as suas colunas. Arraste os blocos (⠿) entre as colunas, ou para "Fora da página". Clique num bloco, aqui ou na prévia, para ajustar título, quantidade, jeito, aparelho, datas e a ordem no celular. Bloco sem conteúdo não aparece no site. No celular as colunas ficam uma embaixo da outra.</p>
+          <p class="dica est-aviso" id="estAvisoModelo" hidden></p>
+          <div class="est-alvo" id="estAlvoCaixa">
+            <label>Layout <select id="estAlvo" title="O layout normal ou um layout para uma época (Natal, Quaresma, festa…)"></select></label>
+            <span class="est-hoje" id="estHoje"></span>
+          </div>
+          <div class="est-epoca" id="estEpoca" hidden>
+            <label>Nome <input id="epNome" maxlength="60" placeholder="Natal"></label>
+            <label>Quando vale <select id="epTempo"></select></label>
+            <div class="est-datas" id="epDatas"><label>de (dia/mês) <input id="epDe" maxlength="5" placeholder="20/12"></label><label>até (dia/mês) <input id="epAte" maxlength="5" placeholder="06/01"></label></div>
+            <label class="est-check"><input type="checkbox" id="epLigada"> ligado (sem marcar, fica guardado e não entra no site)</label>
+            <p class="dica">Enquanto a época durar, este layout entra no lugar do normal; depois o normal volta sozinho. O site muda na primeira ⟳ Atualização do dia.</p>
+            <button type="button" id="epApagar" class="perigo">Apagar este layout</button>
+          </div>
+          <div id="estZonas" class="est-zonas"></div>
+        </section>
+        <section data-painel="paginas" hidden>
+          <h2>📄 Páginas</h2>
+          <p class="dica">Páginas novas montadas com os mesmos blocos da página inicial (Catequese, Festa do padroeiro, Inscrições…). Cada uma entra no 🧭 Menu do site, onde dá para mudar a ordem ou tirar do menu.</p>
+          <div class="est-alvo"><label>Página <select id="estPagSel"></select></label><button type="button" id="estPagNova">＋ Nova página</button></div>
+          <div class="est-epoca" id="estPagCampos" hidden>
+            <label>Título <input id="pgTitulo" maxlength="80"></label>
+            <label>Frase embaixo do título <input id="pgResumo" maxlength="200" placeholder="(opcional)"></label>
+            <label>Endereço <span class="est-endereco"><span>pagina-</span><input id="pgId" maxlength="40"><span>.html</span></span></label>
+            <button type="button" id="pgApagar" class="perigo">Apagar esta página</button>
+          </div>
+          <div id="estZonasPag" class="est-zonas"></div>
+        </section>
+        <section data-painel="aparencia" hidden>
+          <h2>🎨 Aparência</h2>
+          <p class="dica">O tema dá as cores de base; os ajustes finos ficam por cima. Vazio = o do tema. Os logos e os textos continuam em ⚙ Dados do site.</p>
+          <div class="est-aparencia" id="estAparencia"></div>
+        </section>
+        <section data-painel="menu" hidden>
+          <h2>🧭 Menu do site</h2>
+          <p class="dica">Arraste (⠿) para mudar a ordem. O nome pode ser trocado (vazio = o de fábrica). Em <b>Mais ▾</b> o item fica num menu que abre, e <b>fora do menu</b> a página continua no site, só sai do menu. Áreas novas se ligam em 🪄 Montar o site.</p>
+          <div class="est-menu-inicio"><span class="est-alca"></span><b>Início</b><input id="estNomeInicio" placeholder="Início" maxlength="30"><span class="dica">sempre o primeiro</span></div>
+          <ul id="estMenu" class="est-lista est-menu"></ul>
+          <p class="dica" id="estMenuDica"></p>
+        </section>
+        <p class="erro" id="estErro"></p>
+        <div class="est-botoes">
+          <button type="button" id="estPadrao" title="Volta esta tela ao de fábrica (só salva quando clicar em Salvar)">↺ Voltar ao padrão</button>
+          <button type="button" id="estDescartar">Desfazer mudanças</button>
+          <button type="button" id="estHistorico" title="Os layouts salvos antes (para voltar a um deles)">🕘 Histórico</button>
+          <span class="espaco"></span>
+          <span class="dica" id="estEstado"></span>
+          <button type="button" id="estSalvar" class="pri">💾 Salvar</button>
+        </div>
+      </div>
+      <div class="est-previa">
+        <div class="est-previa-topo">
+          <b>Prévia</b> <span class="dica">— como vai ficar (nada vai para o ar sem ⟳ Atualizar o site)</span>
+          <span class="espaco"></span>
+          <span class="est-aparelhos"><button type="button" data-aparelho="pc" class="sel" title="Computador">💻</button><button type="button" data-aparelho="tablet" title="Tablet">▭</button><button type="button" data-aparelho="cel" title="Celular">📱</button></span>
+          <button type="button" id="estRecarregar" title="Montar a prévia de novo">⟳</button>
+        </div>
+        <div class="est-moldura" id="estMoldura"><iframe id="estFrame" title="Prévia do site"></iframe><div class="est-carregando" id="estCarregando" hidden>Montando a prévia…</div></div>
+      </div>
+    </div>
+    <div class="vista" data-vista="livro">
     <aside class="lateral">
       <button class="pri cheio" id="btnNova">＋ Novo registro</button>
       <input id="busca" type="search" placeholder="Procurar…">
@@ -152,6 +229,7 @@
         </div>
       </form>
     </main>
+    </div>
   </div>
 </section>
 
@@ -203,7 +281,7 @@
     <div class="linha">
       <label>Nome<input name="nome" required></label>
       <label>Usuário<input name="usuario" required autocomplete="off"></label>
-      <label>Papel<select name="papel"><option value="editor">Editor (escreve)</option><option value="revisor">Revisor (aprova e publica)</option><option value="admin">Administrador</option></select></label>
+      <label>Papel<select name="papel"><option value="editor">Redator (escreve)</option><option value="designer">Designer (layout, menu e aparência)</option><option value="revisor">Revisor (aprova e publica)</option><option value="admin">Administrador</option></select></label>
     </div>
     <div class="linha">
       <label>Senha inicial <span class="dica">(a pessoa troca no primeiro acesso)</span><input name="senha" type="password" autocomplete="new-password"></label>
@@ -330,7 +408,7 @@
 <!-- (23/12/2026) wizard "Montar o site": modelo → áreas → conteúdo → página inicial → aparência e prévia -->
 <dialog id="dWizard" class="wizard">
   <div class="wz-topo">
-    <h2>🧭 Montar o site</h2>
+    <h2>🪄 Montar o site</h2>
     <ol class="wz-passos" id="wzPassos"><li data-p="1">Modelo</li><li data-p="2">Áreas</li><li data-p="3">Conteúdo</li><li data-p="4">Página inicial</li><li data-p="5">Aparência</li></ol>
   </div>
   <form id="fWizard">
@@ -463,6 +541,13 @@
   <div class="botoes"><button type="button" class="fechar">Cancelar</button><span class="espaco"></span><button type="button" class="pri" id="textoOk">OK</button></div>
 </dialog>
 
+<dialog id="dHistEst" class="hist-est">
+  <h2>🕘 Histórico do Estúdio</h2>
+  <p class="dica">Cada vez que alguém salva no Estúdio, o que estava antes fica guardado aqui (os 30 últimos). "Voltar a este" põe aquele layout na tela; só vale depois de 💾 Salvar.</p>
+  <div id="histEstLista"></div>
+  <div class="botoes"><span class="espaco"></span><button type="button" class="fechar">Fechar</button></div>
+</dialog>
+
 <div id="aviso" class="aviso" hidden></div>
 <div id="trabalhando" class="trabalhando" hidden><div class="roda"></div><p id="trabalhandoTxt">Um momento…</p></div>
 
@@ -470,5 +555,6 @@
 <script src="wizard.js"></script>
 <script src="pastorais.js"></script>
 <script src="secoes.js"></script>
+<script src="estudio.js"></script>
 </body>
 </html>

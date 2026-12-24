@@ -11,6 +11,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace MiguelAngelusPress
 {
@@ -142,162 +143,502 @@ namespace MiguelAngelusPress
             return sb.Append("</section>").ToString();
         }
 
+        // (24/12/2026) 🏠 Estúdio do site. Fase 1: cada bloco do portal com um lugar de fábrica numa das 4 partes da página.
+        // Fase 2: a página é uma pilha de LINHAS; cada linha tem um molde de colunas e cada coluna, os seus blocos (com ajustes).
+        public static readonly (string id, string nome)[] ZonasPortal =
+        {
+            ("topo", "Faixa de cima (largura toda)"), ("principal", "Coluna principal"), ("lado", "Coluna do lado"), ("baixo", "Faixa de baixo (largura toda)"),
+        };
+        public static readonly (string id, string nome, string zona, string desc)[] BlocosPortal =
+        {
+            ("manchetes", "📰 Manchetes", "topo", "As postagens mais novas das redes, a missa ao vivo e o destaque (próxima transmissão, campanha ou evento). Sem postagens, o texto de apresentação"),
+            ("jubileu", "🎉 Faixa do Jubileu", "topo", "Selo, contagem regressiva e o próximo evento do jubileu"),
+            ("tirinha", "📰 Tirinha do dia", "topo", "A tirinha do santo do dia, deitada como gibi (no celular, em pé)"),
+            ("redes", "📱 Nas redes da paróquia", "principal", "Uma faixa por rede que desliza para o lado (Clara Mídias)"),
+            ("campanhas", "💝 Campanhas", "principal", "As campanhas da Secretaria, com Pix e QR"),
+            ("eventos", "🎉 Vem aí na paróquia", "principal", "Os cartazes dos próximos eventos (Secretaria)"),
+            ("pastorais", "🤝 Pastorais e movimentos", "principal", "As pastorais com o próximo encontro"),
+            ("infantil", "🧸 Para as crianças", "principal", "Os vídeos mais novos dos personagens (Clara Studio)"),
+            ("livro", "📜 Livro Tombo em destaque", "principal", "Os registros mais novos (só com \"O Livro Tombo está pronto\" marcado no 🪄 Montar o site)"),
+            ("noticias", "🌍 Notícias da Igreja", "principal", "Manchetes dos sites católicos escolhidos"),
+            ("padroeiro", "✠ Padroeiro", "lado", "A imagem e o nome do padroeiro, com a festa"),
+            ("celebracoes", "⛪ Próximas celebrações", "lado", "As missas e celebrações dos próximos dias (agenda do MiguelAngelus)"),
+            ("agenda", "🗓 Agenda", "lado", "Os próximos eventos sem cartaz"),
+            ("comunidades", "📍 Nossas comunidades", "lado", "A Matriz e as capelas, com o mapa"),
+            ("visita", "📍 Venha nos visitar", "lado", "O endereço com mapa (quando não há comunidades na agenda do MA)"),
+            ("horarios", "🕒 Horários", "lado", "O texto dos horários (quando não há horários na agenda do MA)"),
+            ("dizimo", "🙏 Dízimo e ofertas", "lado", "Texto curto, QR e a chave Pix"),
+            ("secretaria", "🏛 Secretaria paroquial", "lado", "Atendimento e contato"),
+        };
+        // os ajustes que cada bloco aceita: título trocável, quantidade (padrão, máximo, o que conta) e variantes ("" = a de fábrica)
+        public static readonly Dictionary<string, (bool titulo, int qtd, int max, string conta, string[] variantes)> OpcoesBloco = new Dictionary<string, (bool, int, int, string, string[])>
+        {
+            ["manchetes"] = (false, 0, 0, "", new string[0]),
+            ["jubileu"] = (false, 0, 0, "", new string[0]),
+            ["tirinha"] = (false, 0, 0, "", new string[0]),
+            ["redes"] = (true, Redes.PorRede, Redes.PorRede, "postagens de cada rede", new[] { "=Uma faixa por rede", "misturado=Uma faixa só, as redes misturadas" }),
+            ["campanhas"] = (true, 0, 0, "", new string[0]),
+            ["eventos"] = (true, 6, 12, "cartazes", new[] { "=Grade", "faixa=Faixa que desliza" }),
+            ["pastorais"] = (true, 8, 20, "pastorais", new[] { "=Grade", "faixa=Faixa que desliza" }),
+            ["infantil"] = (true, 1, 4, "vídeos", new string[0]),
+            ["livro"] = (true, 3, 12, "registros", new[] { "=Grade", "faixa=Faixa que desliza" }),
+            ["noticias"] = (true, 8, 20, "manchetes", new string[0]),
+            ["padroeiro"] = (false, 0, 0, "", new string[0]),
+            ["celebracoes"] = (true, 2, 7, "dias", new string[0]),
+            ["agenda"] = (true, 5, 15, "eventos", new string[0]),
+            ["comunidades"] = (true, 0, 0, "", new string[0]),
+            ["visita"] = (true, 0, 0, "", new string[0]),
+            ["horarios"] = (true, 0, 0, "", new string[0]),
+            ["dizimo"] = (true, 0, 0, "", new string[0]),
+            ["secretaria"] = (true, 0, 0, "", new string[0]),
+            // (F3) blocos novos: podem entrar quantos quiser (o id é tipo-xxxx); o título é opcional
+            ["texto"] = (true, 0, 0, "", new[] { "=Numa caixa", "solto=Solto, sem caixa" }),
+            ["banner"] = (true, 0, 0, "", new string[0]),
+            ["botao"] = (true, 0, 0, "", new[] { "=Centralizado", "largo=Largura toda" }),
+            ["video"] = (true, 0, 0, "", new string[0]),
+            ["contagem"] = (true, 0, 0, "", new string[0]),
+        };
+        // (24/12/2026, F3) os blocos novos, com o conteúdo no próprio bloco (o mesmo tipo pode entrar várias vezes)
+        public static readonly (string id, string nome, string desc)[] BlocosNovos =
+        {
+            ("texto", "✍ Texto livre", "Um aviso ou um texto curto, com **negrito** e parágrafos"),
+            ("banner", "🖼 Imagem / banner", "Uma imagem larga, com link se quiser"),
+            ("botao", "🔘 Botão de chamada", "Um botão grande para uma página ou um formulário"),
+            ("video", "▶ Vídeo do YouTube", "Um vídeo do YouTube na página (cole o endereço)"),
+            ("contagem", "⏳ Contagem regressiva", "Quantos dias faltam para uma data (some depois do dia)"),
+        };
+        public static string TipoBloco(string id)
+        {
+            var i = (id ?? "").IndexOf('-');
+            return i > 0 && BlocosNovos.Any(n => n.id == id.Substring(0, i)) ? id.Substring(0, i) : id ?? "";
+        }
+        static bool BlocoValido(string id) => BlocosNovos.Any(n => n.id == TipoBloco(id)) ? Regex.IsMatch(id ?? "", "^[a-z]+-[a-z0-9]{1,12}$") : BlocosPortal.Any(c => c.id == id);
+        static readonly string[] Tempos = { "advento", "natal", "quaresma", "pascoa" };
+        public static readonly (string id, string nome)[] TemposLiturgicos = { ("advento", "Advento"), ("natal", "Tempo do Natal"), ("quaresma", "Quaresma"), ("pascoa", "Tempo Pascal") };
+        public static readonly (string id, string nome)[] MoldesPortal =
+        {
+            ("1", "Largura toda"), ("2-1", "2/3 + 1/3"), ("1-2", "1/3 + 2/3"), ("1-1", "Metade + metade"), ("1-1-1", "3 colunas"),
+        };
+        static int Colunas(string molde) => molde.Split('-').Length;
+
+        // FASE 1: os lugares guardados, arrumados (desconhecido sai; o que faltou entra no lugar de fábrica)
+        public static List<BlocoLugar> LugaresPortal(SiteCfg s)
+        {
+            var r = new List<BlocoLugar>(); var vistos = new HashSet<string>();
+            foreach (var b in s.PortalBlocos ?? new List<BlocoLugar>())
+                if (b != null && BlocosPortal.Any(c => c.id == b.Id) && ZonasPortal.Any(z => z.id == b.Zona) && vistos.Add(b.Id))
+                    r.Add(new BlocoLugar { Id = b.Id, Zona = b.Zona, Oculto = b.Oculto });
+            for (int i = 0; i < BlocosPortal.Length; i++)
+            {
+                var c = BlocosPortal[i]; if (vistos.Contains(c.id)) continue;
+                var antes = BlocosPortal.Take(i).Select(x => x.id).LastOrDefault(id => r.Any(l => l.Id == id && l.Zona == c.zona));
+                var pos = antes != null ? r.FindIndex(l => l.Id == antes) + 1 : r.FindIndex(l => l.Zona == c.zona);
+                r.Insert(pos < 0 ? r.Count : pos, new BlocoLugar { Id = c.id, Zona = c.zona }); vistos.Add(c.id);
+            }
+            return r;
+        }
+
+        // FASE 2: as linhas da página, arrumadas. Sem linhas guardadas, vêm do layout da fase 1 (ou de fábrica):
+        // faixa de cima → linha de largura toda; principal + lado → linha 2/3 + 1/3; faixa de baixo → largura toda.
+        // Com linhas guardadas, um bloco que não está em nenhuma fica fora da página (na paleta do estúdio).
+        public static List<LinhaPortal> LinhasPortal(SiteCfg s)
+        {
+            // (F4) layout da época (Natal, Quaresma, festa…) no lugar do normal enquanto ela durar
+            var ep = EpocaDaVez(s);
+            if (ep != null) return ArrumarLinhas(ep.Linhas);
+            if (s.PortalLinhas == null || s.PortalLinhas.Count == 0)
+            {
+                var lug = LugaresPortal(s);
+                List<BlocoCfg> Da(string z) => lug.Where(l => l.Zona == z && !l.Oculto).Select(l => new BlocoCfg { Id = l.Id }).ToList();
+                var r = new List<LinhaPortal>
+                {
+                    new LinhaPortal { Molde = "1", Colunas = { Da("topo") } },
+                    new LinhaPortal { Molde = "2-1", Colunas = { Da("principal"), Da("lado") } },
+                };
+                if (Da("baixo").Count > 0) r.Add(new LinhaPortal { Molde = "1", Colunas = { Da("baixo") } });
+                return r;
+            }
+            return ArrumarLinhas(s.PortalLinhas);
+        }
+        public static List<LinhaPortal> ArrumarLinhas(IEnumerable<LinhaPortal> origem)
+        {
+            var vistos = new HashSet<string>(); var linhas = new List<LinhaPortal>();
+            foreach (var l in (origem ?? new List<LinhaPortal>()).Where(x => x != null).Take(30))
+            {
+                var molde = MoldesPortal.Any(m => m.id == l.Molde) ? l.Molde : "1"; var n = Colunas(molde);
+                var cols = (l.Colunas ?? new List<List<BlocoCfg>>()).Select(c => c ?? new List<BlocoCfg>()).ToList();
+                while (cols.Count > n) { cols[n - 1].AddRange(cols[n]); cols.RemoveAt(n); }   // molde com menos colunas: o que sobra vai para a última
+                while (cols.Count < n) cols.Add(new List<BlocoCfg>());
+                linhas.Add(new LinhaPortal { Molde = molde, Colunas = cols.Select(c => c.Where(b => b != null && BlocoValido(b.Id) && vistos.Add(b.Id)).Take(40).Select(ArrumarBloco).ToList()).ToList() });
+            }
+            return linhas;
+        }
+        static BlocoCfg ArrumarBloco(BlocoCfg b)
+        {
+            var o = OpcoesBloco[TipoBloco(b.Id)];
+            static string Data(string d) => DateTime.TryParseExact(d ?? "", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _) ? d : "";
+            var t = (b.Titulo ?? "").Trim();
+            return new BlocoCfg
+            {
+                Id = b.Id, Titulo = o.titulo ? (t.Length > 80 ? t.Substring(0, 80) : t) : "",
+                Qtd = o.max > 0 ? Math.Clamp(b.Qtd, 0, o.max) : 0,
+                Variante = o.variantes.Any(v => v.Split('=')[0] == (b.Variante ?? "")) ? b.Variante ?? "" : "",
+                Aparelho = b.Aparelho == "pc" || b.Aparelho == "cel" ? b.Aparelho : "",
+                De = Data(b.De), Ate = Data(b.Ate),
+                Celular = b.Celular == "topo" ? "topo" : "",
+                Texto = Corte(b.Texto, 4000), Link = LinkSeguro(b.Link),
+                Imagem = Regex.IsMatch(b.Imagem ?? "", "^(embutido:)?[a-zA-Z0-9._-]{1,80}$") ? b.Imagem : "",
+                Data = Data(b.Data),
+            };
+        }
+        static string Corte(string t, int max) { t = (t ?? "").Trim(); return t.Length > max ? t.Substring(0, max) : t; }
+        // só endereços da web, e-mail, telefone, WhatsApp ou páginas do próprio site (nada de javascript:)
+        public static string LinkSeguro(string l)
+        {
+            l = (l ?? "").Trim();
+            if (l == "") return "";
+            if (Regex.IsMatch(l, @"^(https?://|mailto:|tel:)[^\s""<>]+$", RegexOptions.IgnoreCase)) return l.Length > 500 ? "" : l;
+            if (Regex.IsMatch(l, @"^[a-z0-9][a-z0-9/._-]*\.html(#[\w-]+)?$|^#[\w-]+$", RegexOptions.IgnoreCase)) return l;
+            return "";
+        }
+
+        // ---------------------------------------------------------------- (F4) épocas e tempo litúrgico
+        static readonly System.Threading.AsyncLocal<string> epocaForcada = new System.Threading.AsyncLocal<string>();   // a prévia de um layout de época
+        public static EpocaPortal EpocaDaVez(SiteCfg s, DateTime? dia = null)
+        {
+            var l = s.Epocas ?? new List<EpocaPortal>();
+            if (epocaForcada.Value is string f) return f == "" ? null : l.FirstOrDefault(e => e.Id == f);
+            var d = dia ?? DateTime.Today; var md = d.ToString("MM-dd"); var tempo = TempoLiturgico(d);
+            return l.FirstOrDefault(e => e != null && e.Ligada && (e.Tempo != ""
+                ? e.Tempo == tempo
+                : e.De != "" && e.Ate != "" && (string.CompareOrdinal(e.De, e.Ate) <= 0 ? string.CompareOrdinal(md, e.De) >= 0 && string.CompareOrdinal(md, e.Ate) <= 0
+                                                                                        : string.CompareOrdinal(md, e.De) >= 0 || string.CompareOrdinal(md, e.Ate) <= 0)));
+        }
+        // o tempo litúrgico do dia (calendário romano, como no Brasil: a Epifania no domingo entre 2 e 8 de janeiro)
+        public static string TempoLiturgico(DateTime d)
+        {
+            d = d.Date; var y = d.Year;
+            var pascoa = Pascoa(y);
+            var natal = new DateTime(y, 12, 25);
+            var advento = natal.AddDays(-(natal.DayOfWeek == DayOfWeek.Sunday ? 7 : (int)natal.DayOfWeek) - 21);
+            var jan2 = new DateTime(y, 1, 2); var epifania = jan2.AddDays((7 - (int)jan2.DayOfWeek) % 7);
+            var batismo = epifania.Day >= 7 ? epifania.AddDays(1) : epifania.AddDays(7);
+            if (d >= natal || d <= batismo) return "natal";
+            if (d >= advento) return "advento";
+            if (d >= pascoa.AddDays(-46) && d < pascoa) return "quaresma";
+            if (d >= pascoa && d <= pascoa.AddDays(49)) return "pascoa";
+            return "comum";
+        }
+        static DateTime Pascoa(int y)
+        {
+            int a = y % 19, b = y / 100, c = y % 100, d = b / 4, e = b % 4, f = (b + 8) / 25, g = (b - f + 1) / 3, h = (19 * a + b - d - g + 15) % 30;
+            int i = c / 4, k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = (a + 11 * h + 22 * l) / 451;
+            return new DateTime(y, (h + l - 7 * m + 114) / 31, (h + l - 7 * m + 114) % 31 + 1);
+        }
+
+        // (F3/F4) arruma o que o Estúdio guarda: linhas, páginas, épocas e aparência (chamado ao salvar o site)
+        public static void ArrumarEstudio(SiteCfg s)
+        {
+            s.PortalLinhas = s.PortalLinhas == null || s.PortalLinhas.Count == 0 ? new List<LinhaPortal>() : ArrumarLinhas(s.PortalLinhas);
+            s.PortalBlocos ??= new List<BlocoLugar>();
+            var ids = new HashSet<string>();
+            s.Paginas = (s.Paginas ?? new List<PaginaLivre>()).Where(p => p != null && Regex.IsMatch(p.Id ?? "", "^[a-z0-9][a-z0-9-]{0,39}$") && Tem(p.Titulo) && ids.Add(p.Id)).Take(20)
+                .Select(p => new PaginaLivre { Id = p.Id, Titulo = Corte(p.Titulo, 80), Resumo = Corte(p.Resumo, 200), Linhas = ArrumarLinhas(p.Linhas) }).ToList();
+            ids.Clear();
+            static string Md(string x) => Regex.IsMatch(x ?? "", "^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$") ? x : "";
+            s.Epocas = (s.Epocas ?? new List<EpocaPortal>()).Where(e => e != null && Regex.IsMatch(e.Id ?? "", "^[a-z0-9-]{1,40}$") && ids.Add(e.Id)).Take(10)
+                .Select(e => new EpocaPortal { Id = e.Id, Nome = Tem(e.Nome) ? Corte(e.Nome, 60) : "Época", Tempo = Tempos.Contains(e.Tempo) ? e.Tempo : "", De = Md(e.De), Ate = Md(e.Ate), Ligada = e.Ligada, Linhas = ArrumarLinhas(e.Linhas) }).ToList();
+            var a = s.Aparencia ?? new AparenciaCfg();
+            static string Cor(string c) => Regex.IsMatch(c ?? "", "^#[0-9a-fA-F]{6}$") ? c : "";
+            s.Aparencia = new AparenciaCfg
+            {
+                CorApoio = Cor(a.CorApoio), CorFundo = Cor(a.CorFundo), CorTexto = Cor(a.CorTexto),
+                FonteTexto = a.FonteTexto == "moderna" || a.FonteTexto == "classica" ? a.FonteTexto : "",
+                Cantos = a.Cantos < 0 ? -1 : Math.Min(a.Cantos, 30), Sombra = new[] { "nenhuma", "leve", "forte" }.Contains(a.Sombra) ? a.Sombra : "",
+                Largura = a.Largura <= 0 ? 0 : Math.Clamp(a.Largura, 900, 1800),
+                Css = Corte((a.Css ?? "").Replace("</", "<\\/"), 20000),
+            };
+        }
+        // (F4) página nova montada com blocos: título, uma frase e as linhas, com o mesmo montador da página inicial
+        static string PaginaLivreHtml(SiteCfg s, List<Entrada> pub, string qr, PaginaLivre p)
+            => $"<header class=\"pg-cabeca\"><h1>{H(p.Titulo)}</h1>{(Tem(p.Resumo) ? $"<p>{H(p.Resumo)}</p>" : "")}</header>\n" + InicioPortal(s, pub, qr, p.Linhas);
+        static string IdYoutube(string l)
+        {
+            var m = Regex.Match(l ?? "", @"(?:youtube\.com/(?:watch\?(?:.*&)?v=|shorts/|live/|embed/)|youtu\.be/)([A-Za-z0-9_-]{11})");
+            return m.Success ? m.Groups[1].Value : "";
+        }
+        // as imagens dos blocos 🖼 (carregadas no Gerar antes de montar as páginas): nome guardado → caminho no site
+        static Dictionary<string, string> imagensBloco = new Dictionary<string, string>();
+        static IEnumerable<string> ImagensDosBlocos(SiteCfg s) => LinhasPortal(s).Concat((s.Paginas ?? new List<PaginaLivre>()).SelectMany(p => ArrumarLinhas(p.Linhas)))
+            .SelectMany(l => l.Colunas).SelectMany(c => c).Where(b => TipoBloco(b.Id) == "banner" && b.Imagem != "").Select(b => b.Imagem).Distinct();
+
+        // na prévia do estúdio: cada bloco marcado (clicar escolhe no painel) e a rolagem guardada (AsyncLocal: não vaza para o site publicado)
+        static readonly System.Threading.AsyncLocal<bool> marcarBlocos = new System.Threading.AsyncLocal<bool>();
+        const string ScriptEstudio = "<style>.est-bloco{display:contents}.est-bloco>*{cursor:pointer}.est-bloco>*:hover{outline:2px dashed rgba(201,164,90,.9);outline-offset:3px}.est-sel{outline:3px solid #c9a45a!important;outline-offset:3px}</style>"
+            + "<script>(function(){const P=window.parent;if(P===window)return;"
+            + "document.addEventListener('click',e=>{const b=e.target.closest('[data-bloco]');if(!b)return;e.preventDefault();e.stopPropagation();P.postMessage({estudio:'bloco',id:b.dataset.bloco},'*')},true);"
+            + "let t=0;addEventListener('scroll',()=>{clearTimeout(t);t=setTimeout(()=>P.postMessage({estudio:'rolou',y:scrollY},'*'),150)});"
+            + "addEventListener('message',e=>{const m=e.data||{};if(m.estudio!=='marcar')return;document.querySelectorAll('.est-sel').forEach(x=>x.classList.remove('est-sel'));const b=m.id&&document.querySelector('[data-bloco=\"'+m.id+'\"]');if(!b)return;const el=b.firstElementChild||b;el.classList.add('est-sel');if(m.rolar)el.scrollIntoView({behavior:'smooth',block:'center'})});"
+            + "const y=+(new URLSearchParams(location.search).get('y')||0);if(y)scrollTo(0,y);addEventListener('load',()=>{if(y)scrollTo(0,y);P.postMessage({estudio:'pronto'},'*')});})()</script>";
+
         // ---------------------------------------------------------------- a página inicial
-        static string InicioPortal(SiteCfg s, List<Entrada> pub, string qr)
+        static string InicioPortal(SiteCfg s, List<Entrada> pub, string qr, List<LinhaPortal> daPagina = null)
         {
             var areas = AreasDo(s);
-            var c = new StringBuilder("<div class=\"portal\">\n");
+            var linhas = daPagina != null ? ArrumarLinhas(daPagina) : LinhasPortal(s);
+            var naPagina = linhas.SelectMany(l => l.Colunas).SelectMany(c => c).ToDictionary(b => b.Id);
+            bool Ver(string id) => naPagina.ContainsKey(id);
+            int Qtd(BlocoCfg b) => b.Qtd > 0 ? b.Qtd : OpcoesBloco[TipoBloco(b.Id)].qtd;
+            var hoje = AgendaSite.Hoje;
+            var marcar = marcarBlocos.Value;
             var posts = redesAtual.OrderByDescending(p => p.Data).ToList();
             var noAr = aoVivoAtual.FirstOrDefault(l => l.Estado == "aovivo");
             var proxLive = aoVivoAtual.Where(l => l.Estado == "agendada").OrderBy(l => l.Inicio).FirstOrDefault();
             var abertas = campanhasAtual.Where(x => !x.Agradecimento).ToList();
-
-            // ---- manchete
-            var usados = new HashSet<PostRede>();
-            var man = new StringBuilder();
-            if (noAr != null)
-                man.Append($"<a class=\"pt-card pt-grande pt-noar\" href=\"{H(noAr.Link)}\" target=\"_blank\" rel=\"noopener\" data-ate=\"{Ate(noAr, 4)}\"><span class=\"pt-img\"><img src=\"https://i.ytimg.com/vi/{H(noAr.Id)}/hqdefault.jpg\" alt=\"\" loading=\"eager\"><span class=\"pt-play\" aria-hidden=\"true\">▶</span></span>"
-                    + $"<span class=\"pt-txt\">{Chapeu("● Ao vivo agora", "aovivo")}<span class=\"pt-titulo\">{H(noAr.Titulo)}</span><span class=\"pt-data\">Assistir agora no YouTube →</span></span></a>");
-            var comCapa = posts.Where(p => p.Capa != "").ToList();
-            var primeira = comCapa.FirstOrDefault() ?? posts.FirstOrDefault();
-            if (noAr == null && primeira != null) { man.Append(MancheteRede(primeira, true)); usados.Add(primeira); }
-            var lado = posts.Where(p => !usados.Contains(p)).OrderByDescending(p => p.Capa != "").ThenByDescending(p => p.Data).Take(noAr == null ? 2 : 3).OrderByDescending(p => p.Data).ToList();
-            foreach (var p in lado) usados.Add(p);
-            string destaque = "";
-            if (noAr == null && proxLive != null)
-                destaque = $"<div class=\"pt-destaque\" data-ate=\"{Ate(proxLive, 3)}\">{Chapeu("📡 Próxima transmissão")}<h3>{H(proxLive.Titulo)}</h3><p>{H(QuandoLive(proxLive))}</p><a class=\"botao\" href=\"{H(proxLive.Link)}\" target=\"_blank\" rel=\"noopener\">Lembrar no YouTube</a></div>";
-            else if (abertas.Count > 0)
-            {
-                var k = abertas[0];
-                destaque = $"<a class=\"pt-destaque camp\" href=\"#campanhas\">{(k.Arte != "" ? $"<img src=\"campanhas/{H(k.Arte)}\" alt=\"\">" : "")}{Chapeu("💝 Campanha")}<h3>{H(k.Titulo)}</h3>{(k.Pct > 0 ? $"<div class=\"pt-barra\"><span style=\"width:{Math.Min(100, k.Pct).ToString("0.#", CultureInfo.InvariantCulture)}%\"></span></div>" : "")}<span class=\"botao\">Como ajudar</span></a>";
-            }
-            else if (CartazesDaVez().FirstOrDefault() is EventoSite ev)
-                destaque = $"<a class=\"pt-destaque camp\" href=\"#eventos\"><img src=\"agenda/{H(ev.Cartaz)}\" alt=\"\">{Chapeu("🎉 " + QuandoEvento(ev))}<h3>{H(ev.Titulo)}</h3></a>";
-            if (man.Length > 0 || lado.Count > 0)
-            {
-                c.Append("<section class=\"pt-manchetes\">");
-                c.Append(man);
-                if (lado.Count > 0) { c.Append("<div class=\"pt-lado\">"); foreach (var p in lado) c.Append(MancheteRede(p, false)); c.Append("</div>"); }
-                if (destaque != "") c.Append(destaque);
-                c.Append("</section>\n");
-            }
-            else if (Tem(s.Apresentacao)) c.Append($"<section class=\"apresentacao folha\">{Marcacao(s.Apresentacao)}</section>\n");
-            c.Append(FaixaJubileu(s, areas));
-
-            // (24/12/2026) a tirinha do dia logo abaixo do jubileu, DEITADA como gibi (os quadros recortados da imagem em pé);
-            // no celular fica a imagem em pé
-            if (tirinhasAtual.Count > 0) c.Append(TirinhaDeitada(tirinhasAtual[0], areas.Contains("infantil")));
-            c.Append("<div class=\"pt-colunas\"><div class=\"pt-principal\">\n");
-            // ---- redes: uma coluna por rede (as mais novas de cada), como as "editorias"
-            var resto = posts.Where(p => !usados.Contains(p)).ToList();
-            var porRede = new[] { "instagram", "facebook", "youtube" }.Select(r => (r, l: resto.Where(p => p.Rede == r).OrderBy(p => p.Destaque).ThenByDescending(p => p.Data).Take(Redes.PorRede).ToList())).Where(x => x.l.Count > 0).ToList();
-            if (porRede.Count > 0)
-            {
-                c.Append("<section class=\"pt-secao\"><h2 class=\"pt-faixa\">📱 Nas redes da paróquia</h2><div class=\"pt-redes\">");
-                foreach (var (r, l) in porRede)
-                {
-                    var (nome, icone) = NomesRede.TryGetValue(r, out var n) ? n : (r, "•");
-                    // (23/12, noite) uma faixa por rede, com até 10 postagens, que desliza para o lado
-                    c.Append($"<div class=\"pt-rede rede-{r}\"><h3>{icone} {H(nome)} <small>{l.Count} {(l.Count == 1 ? "postagem" : "postagens")} · deslize →</small></h3><div class=\"pt-tira\">");
-                    foreach (var p in l) c.Append(MancheteRede(p, false));
-                    c.Append("</div></div>");
-                }
-                c.Append("</div>");
-                if (areas.Contains("redes")) c.Append("<p class=\"mais\"><a href=\"redes.html\">Ver todas as postagens →</a></p>");
-                c.Append("</section>\n");
-            }
-            // ---- campanhas
-            if (campanhasAtual.Count > 0)
-            {
-                c.Append("<section class=\"pt-secao\" id=\"campanhas\"><h2 class=\"pt-faixa\">💝 Campanhas</h2><div class=\"pt-campanhas\">");
-                foreach (var k in campanhasAtual) c.Append(CartaoCampanha(k, campanhasAtual.Count == 1));
-                c.Append("</div></section>\n");
-            }
-            // ---- eventos com cartaz
             var cartazes = CartazesDaVez();
-            if (cartazes.Count > 0)
+
+            // ---- manchete (montada antes de tudo: as postagens dela não se repetem nas faixas das redes)
+            var usados = new HashSet<PostRede>();
+            var manchetes = new StringBuilder();
+            if (Ver("manchetes"))
             {
-                c.Append("<section class=\"pt-secao\" id=\"eventos\"><h2 class=\"pt-faixa\">🎉 Vem aí na paróquia</h2><div class=\"pt-cartazes\">");
-                foreach (var e in cartazes.Take(6)) c.Append(CartazEvento(e));
-                c.Append("</div>");
-                if (areas.Contains("agenda")) c.Append("<p class=\"mais\"><a href=\"agenda.html\">Ver a agenda completa →</a></p>");
-                c.Append(ScriptPassou).Append("</section>\n");
-            }
-            // ---- pastorais (como a fila de "colunistas")
-            if (pastoraisAtual.Count > 0)
-            {
-                c.Append("<section class=\"pt-secao\"><h2 class=\"pt-faixa\">🤝 Pastorais e movimentos</h2><div class=\"pt-pastorais\">");
-                foreach (var pg in pastoraisAtual.OrderBy(pg => pg.Eventos.Count == 0).ThenBy(pg => pg.Eventos.FirstOrDefault()?.Ini).Take(8))
+                var man = new StringBuilder();
+                if (noAr != null)
+                    man.Append($"<a class=\"pt-card pt-grande pt-noar\" href=\"{H(noAr.Link)}\" target=\"_blank\" rel=\"noopener\" data-ate=\"{Ate(noAr, 4)}\"><span class=\"pt-img\"><img src=\"https://i.ytimg.com/vi/{H(noAr.Id)}/hqdefault.jpg\" alt=\"\" loading=\"eager\"><span class=\"pt-play\" aria-hidden=\"true\">▶</span></span>"
+                        + $"<span class=\"pt-txt\">{Chapeu("● Ao vivo agora", "aovivo")}<span class=\"pt-titulo\">{H(noAr.Titulo)}</span><span class=\"pt-data\">Assistir agora no YouTube →</span></span></a>");
+                var comCapa = posts.Where(p => p.Capa != "").ToList();
+                var primeira = comCapa.FirstOrDefault() ?? posts.FirstOrDefault();
+                if (noAr == null && primeira != null) { man.Append(MancheteRede(primeira, true)); usados.Add(primeira); }
+                var lado = posts.Where(p => !usados.Contains(p)).OrderByDescending(p => p.Capa != "").ThenByDescending(p => p.Data).Take(noAr == null ? 2 : 3).OrderByDescending(p => p.Data).ToList();
+                foreach (var p in lado) usados.Add(p);
+                string destaque = "";
+                if (noAr == null && proxLive != null)
+                    destaque = $"<div class=\"pt-destaque\" data-ate=\"{Ate(proxLive, 3)}\">{Chapeu("📡 Próxima transmissão")}<h3>{H(proxLive.Titulo)}</h3><p>{H(QuandoLive(proxLive))}</p><a class=\"botao\" href=\"{H(proxLive.Link)}\" target=\"_blank\" rel=\"noopener\">Lembrar no YouTube</a></div>";
+                else if (abertas.Count > 0)
                 {
-                    var p = pg.P; var prox = pg.Eventos.FirstOrDefault();
-                    c.Append($"<a class=\"pt-pastoral\" href=\"{(areas.Contains("pastorais") ? PaginaPastoral(p) : "#")}\">"
-                        + (Tem(p.Logo) ? $"<img src=\"{H(p.Logo)}\" alt=\"\" loading=\"lazy\">" : $"<span class=\"pastoral-icone\" aria-hidden=\"true\">{(Tem(p.Icone) ? H(p.Icone) : "⛪")}</span>")
-                        + $"<span>{Chapeu(p.Nome)}<span class=\"pt-titulo\">{(prox != null ? H(prox.Titulo) : Tem(p.Sobre) ? H(TextoPuro(p.Sobre, 70)) : "Conheça e participe")}</span>"
-                        + (prox != null ? $"<span class=\"pt-data\">{H(QuandoEvento(ComoEvento(prox)))}</span>" : "") + "</span></a>");
+                    var k = abertas[0];
+                    destaque = $"<a class=\"pt-destaque camp\" href=\"#campanhas\">{(k.Arte != "" ? $"<img src=\"campanhas/{H(k.Arte)}\" alt=\"\">" : "")}{Chapeu("💝 Campanha")}<h3>{H(k.Titulo)}</h3>{(k.Pct > 0 ? $"<div class=\"pt-barra\"><span style=\"width:{Math.Min(100, k.Pct).ToString("0.#", CultureInfo.InvariantCulture)}%\"></span></div>" : "")}<span class=\"botao\">Como ajudar</span></a>";
                 }
-                c.Append("</div>");
-                if (areas.Contains("pastorais")) c.Append("<p class=\"mais\"><a href=\"pastorais.html\">Todas as pastorais →</a></p>");
-                c.Append("</section>\n");
-            }
-            // ---- infantil: os vídeos (a tirinha está lá em cima)
-            if (infantilAtual.Count > 0)
-            {
-                c.Append("<section class=\"pt-secao pt-infantil\"><h2 class=\"pt-faixa\">🧸 Para as crianças</h2><div class=\"inf-inicio\">");
-                c.Append("<div class=\"videos-inf um\">" + CartaoInfantil(infantilAtual[0]) + "</div></div>");
-                if (areas.Contains("infantil")) c.Append("<p class=\"mais\"><a href=\"infantil.html\">Mais tirinhas e vídeos →</a></p>");
-                c.Append("</section>\n");
-            }
-            // ---- Livro Tombo em destaque (quando estiver pronto)
-            if (s.LivroDestaque && pub.Count > 0)
-            {
-                c.Append("<section class=\"pt-secao pt-livro\"><h2 class=\"pt-faixa\">📜 Livro Tombo · a história da paróquia</h2><div class=\"cartoes\">");
-                foreach (var e in pub.OrderByDescending(e => e.Publicada).Take(3)) c.Append(Cartao(s, e, ""));
-                c.Append("</div><p class=\"mais\"><a href=\"livro-tombo.html\">Conheça a história da paróquia →</a></p></section>\n");
-            }
-            // ---- notícias da Igreja
-            var fontes = s.FontesNoticias;
-            var nots = noticiasAtual.Where(n => fontes.Contains(n.Fonte)).OrderByDescending(n => n.Data).Take(8).ToList();
-            if (nots.Count > 0)
-            {
-                c.Append("<section class=\"pt-secao\"><h2 class=\"pt-faixa\">🌍 Notícias da Igreja</h2><ul class=\"pt-noticias\">");
-                foreach (var n in nots) c.Append(ItemNoticia(n));
-                c.Append("</ul><p class=\"pt-fonte\">Manchetes dos sites citados; a notícia abre no site de origem.</p></section>\n");
-            }            c.Append("</div>\n<aside class=\"pt-lateral\">\n");
-            c.Append(CaixaPadroeiro(s, true));
-            c.Append(ProximasCelebracoes(2, 10, areas.Contains("comunidades")));
-            var semCartaz = agendaAtual.Where(e => !cartazes.Contains(e)).Take(5).ToList();
-            if (semCartaz.Count > 0)
-            {
-                c.Append("<section class=\"pt-caixa\"><h2 class=\"pt-faixa\">🗓 Agenda</h2><ul class=\"pt-agenda\">");
-                foreach (var e in semCartaz)
+                else if (cartazes.FirstOrDefault() is EventoSite ev)
+                    destaque = $"<a class=\"pt-destaque camp\" href=\"#eventos\"><img src=\"agenda/{H(ev.Cartaz)}\" alt=\"\">{Chapeu("🎉 " + QuandoEvento(ev))}<h3>{H(ev.Titulo)}</h3></a>";
+                if (man.Length > 0 || lado.Count > 0)
                 {
-                    var d = Dia(e.Data);
-                    c.Append($"<li data-fim=\"{e.Fim}\"><span class=\"evento-dia\"><b>{d.Day}</b>{H(d.ToString("MMM", pt).TrimEnd('.'))}</span><span><b>{H(e.Titulo)}</b><small>{H(QuandoEvento(e))}{(e.Local != "" ? " · " + H(e.Local) : "")}</small></span></li>");
+                    manchetes.Append("<section class=\"pt-manchetes\">");
+                    manchetes.Append(man);
+                    if (lado.Count > 0) { manchetes.Append("<div class=\"pt-lado\">"); foreach (var p in lado) manchetes.Append(MancheteRede(p, false)); manchetes.Append("</div>"); }
+                    if (destaque != "") manchetes.Append(destaque);
+                    manchetes.Append("</section>\n");
                 }
-                c.Append("</ul>");
-                if (areas.Contains("agenda")) c.Append("<p class=\"mais\"><a href=\"agenda.html\">Agenda completa →</a></p>");
-                if (areas.Contains("calendario")) c.Append("<p class=\"mais\"><a href=\"calendario.html\">📅 Calendário (e assinar no celular) →</a></p>");
-                c.Append("</section>\n");
+                else if (Tem(s.Apresentacao)) manchetes.Append($"<section class=\"apresentacao folha\">{Marcacao(s.Apresentacao)}</section>\n");
             }
-            c.Append(CaixaComunidades(areas.Contains("comunidades")));
-            if (comunidadesAtual.Locais.Count == 0 && Tem(s.Endereco))
-                c.Append($"<section class=\"pt-caixa\"><h2 class=\"pt-faixa\">📍 Venha nos visitar</h2><p>{Linhas(s.Endereco)}</p><p><a href=\"{Mapa(s)}\" target=\"_blank\" rel=\"noopener\">Ver no mapa →</a></p></section>\n");
-            if (Tem(s.Horarios) && comunidadesAtual.Semana.Count == 0)
-                c.Append($"<section class=\"pt-caixa\"><h2 class=\"pt-faixa\">🕒 Horários</h2><p>{Linhas(s.Horarios)}</p></section>\n");
-            if (Tem(s.Pix) || Tem(s.DizimoTexto))
+
+            string Conteudo(BlocoCfg b)
             {
-                c.Append("<section class=\"pt-caixa pt-dizimo\"><h2 class=\"pt-faixa\">🙏 Dízimo e ofertas</h2>");
-                if (Tem(s.DizimoTexto)) c.Append($"<p>{H(TextoPuro(s.DizimoTexto, 160))}</p>");
-                if (qr != null) c.Append($"<img class=\"pt-qr\" src=\"{qr}\" alt=\"QR code do Pix da paróquia\" loading=\"lazy\">");
-                c.Append(CaixaPix(s));
-                if (areas.Contains("dizimo")) c.Append("<p class=\"mais\"><a href=\"dizimo.html\">Saiba mais →</a></p>");
-                c.Append("</section>\n");
+                var c = new StringBuilder(); var faixa = b.Variante == "faixa" ? " pt-deslizar" : "";
+                switch (TipoBloco(b.Id))
+                {
+                    // ---- (F3) os blocos novos
+                    case "texto":
+                        if (!Tem(b.Texto)) return "";
+                        return $"<section class=\"{(b.Variante == "solto" ? "pt-secao" : "pt-caixa")} pt-texto\">{(Tem(b.Titulo) ? $"<h2 class=\"pt-faixa\">{H(b.Titulo)}</h2>" : "")}{Marcacao(b.Texto)}</section>\n";
+                    case "banner":
+                        {
+                            if (!imagensBloco.TryGetValue(b.Imagem ?? "", out var src) || src == null) return "";
+                            var img = $"<img src=\"{H(src)}\" alt=\"{H(Tem(b.Titulo) ? b.Titulo : Tem(b.Texto) ? b.Texto : "")}\" loading=\"lazy\">";
+                            return $"<section class=\"pt-banner\">{(b.Link != "" ? $"<a href=\"{H(b.Link)}\"{(b.Link.StartsWith("http") ? " target=\"_blank\" rel=\"noopener\"" : "")}>{img}</a>" : img)}{(Tem(b.Texto) ? $"<p>{H(b.Texto)}</p>" : "")}</section>\n";
+                        }
+                    case "botao":
+                        if (b.Link == "" || !Tem(b.Texto)) return "";
+                        return $"<section class=\"pt-chamada{(b.Variante == "largo" ? " largo" : "")}\">{(Tem(b.Titulo) ? $"<h2 class=\"pt-faixa\">{H(b.Titulo)}</h2>" : "")}<a class=\"botao\" href=\"{H(b.Link)}\"{(b.Link.StartsWith("http") ? " target=\"_blank\" rel=\"noopener\"" : "")}>{H(b.Texto)}</a></section>\n";
+                    case "video":
+                        {
+                            var v = IdYoutube(b.Link); if (v == "") return "";
+                            return $"<section class=\"pt-secao pt-video\">{(Tem(b.Titulo) ? $"<h2 class=\"pt-faixa\">{H(b.Titulo)}</h2>" : "")}<div class=\"pt-video-moldura\"><iframe src=\"https://www.youtube-nocookie.com/embed/{v}\" title=\"{H(Tem(b.Titulo) ? b.Titulo : "Vídeo do YouTube")}\" loading=\"lazy\" allow=\"accelerometer; encrypted-media; gyroscope; picture-in-picture\" allowfullscreen></iframe></div>{(Tem(b.Texto) ? $"<p>{H(b.Texto)}</p>" : "")}</section>\n";
+                        }
+                    case "contagem":
+                        {
+                            if (b.Data == "" || string.CompareOrdinal(b.Data, hoje) < 0) return "";
+                            var dias = (int)(DateTime.ParseExact(b.Data, "yyyy-MM-dd", CultureInfo.InvariantCulture) - DateTime.Today).TotalDays;
+                            return $"<section class=\"pt-caixa pt-contagem\" data-alvo=\"{b.Data}\">{(Tem(b.Titulo) ? $"<h2 class=\"pt-faixa\">{H(b.Titulo)}</h2>" : "")}<p class=\"pt-conta\">{(dias == 0 ? "<b>É hoje!</b>" : $"Faltam <b>{dias}</b> {(dias == 1 ? "dia" : "dias")}")}</p><p class=\"pt-data\">{H(Dia(b.Data).ToString("d 'de' MMMM 'de' yyyy", pt))}</p>{(Tem(b.Texto) ? $"<p>{H(b.Texto)}</p>" : "")}</section>\n";
+                        }
+                    case "manchetes": return manchetes.ToString();
+                    case "jubileu": return FaixaJubileu(s, areas);
+                    // (24/12/2026) a tirinha do dia DEITADA como gibi (os quadros recortados da imagem em pé); no celular fica a imagem em pé
+                    case "tirinha": return tirinhasAtual.Count > 0 ? TirinhaDeitada(tirinhasAtual[0], areas.Contains("infantil")) : "";
+                    case "redes":
+                        {
+                            // as mais novas de cada rede que não estão na manchete, como as "editorias"
+                            var resto = posts.Where(p => !usados.Contains(p)).ToList();
+                            var porRede = new[] { "instagram", "facebook", "youtube" }.Select(r => (r, l: resto.Where(p => p.Rede == r).OrderBy(p => p.Destaque).ThenByDescending(p => p.Data).Take(Qtd(b)).ToList())).Where(x => x.l.Count > 0).ToList();
+                            if (porRede.Count == 0) return "";
+                            c.Append("<section class=\"pt-secao\"><h2 class=\"pt-faixa\">📱 Nas redes da paróquia</h2><div class=\"pt-redes\">");
+                            if (b.Variante == "misturado")
+                            {
+                                // (F2) uma faixa só, as redes misturadas, da mais nova para a mais antiga
+                                var todas = porRede.SelectMany(x => x.l).OrderByDescending(p => p.Data).ToList();
+                                c.Append($"<div class=\"pt-rede rede-todas\"><h3>{todas.Count} postagens · deslize →</h3><div class=\"pt-tira\">");
+                                foreach (var p in todas) c.Append(MancheteRede(p, false));
+                                c.Append("</div></div>");
+                            }
+                            else foreach (var (r, l) in porRede)
+                            {
+                                var (nome, icone) = NomesRede.TryGetValue(r, out var n) ? n : (r, "•");
+                                // (23/12, noite) uma faixa por rede, com até 10 postagens, que desliza para o lado
+                                c.Append($"<div class=\"pt-rede rede-{r}\"><h3>{icone} {H(nome)} <small>{l.Count} {(l.Count == 1 ? "postagem" : "postagens")} · deslize →</small></h3><div class=\"pt-tira\">");
+                                foreach (var p in l) c.Append(MancheteRede(p, false));
+                                c.Append("</div></div>");
+                            }
+                            c.Append("</div>");
+                            if (areas.Contains("redes")) c.Append("<p class=\"mais\"><a href=\"redes.html\">Ver todas as postagens →</a></p>");
+                            c.Append("</section>\n");
+                            break;
+                        }
+                    case "campanhas":
+                        if (campanhasAtual.Count == 0) return "";
+                        c.Append("<section class=\"pt-secao\" id=\"campanhas\"><h2 class=\"pt-faixa\">💝 Campanhas</h2><div class=\"pt-campanhas\">");
+                        foreach (var k in campanhasAtual) c.Append(CartaoCampanha(k, campanhasAtual.Count == 1));
+                        c.Append("</div></section>\n");
+                        break;
+                    case "eventos":
+                        if (cartazes.Count == 0) return "";
+                        c.Append($"<section class=\"pt-secao\" id=\"eventos\"><h2 class=\"pt-faixa\">🎉 Vem aí na paróquia</h2><div class=\"pt-cartazes{faixa}\">");
+                        foreach (var e in cartazes.Take(Qtd(b))) c.Append(CartazEvento(e));
+                        c.Append("</div>");
+                        if (areas.Contains("agenda")) c.Append("<p class=\"mais\"><a href=\"agenda.html\">Ver a agenda completa →</a></p>");
+                        c.Append(ScriptPassou).Append("</section>\n");
+                        break;
+                    case "pastorais":
+                        // como a fila de "colunistas"
+                        if (pastoraisAtual.Count == 0) return "";
+                        c.Append($"<section class=\"pt-secao\"><h2 class=\"pt-faixa\">🤝 Pastorais e movimentos</h2><div class=\"pt-pastorais{faixa}\">");
+                        foreach (var pg in pastoraisAtual.OrderBy(pg => pg.Eventos.Count == 0).ThenBy(pg => pg.Eventos.FirstOrDefault()?.Ini).Take(Qtd(b)))
+                        {
+                            var p = pg.P; var prox = pg.Eventos.FirstOrDefault();
+                            c.Append($"<a class=\"pt-pastoral\" href=\"{(areas.Contains("pastorais") ? PaginaPastoral(p) : "#")}\">"
+                                + (Tem(p.Logo) ? $"<img src=\"{H(p.Logo)}\" alt=\"\" loading=\"lazy\">" : $"<span class=\"pastoral-icone\" aria-hidden=\"true\">{(Tem(p.Icone) ? H(p.Icone) : "⛪")}</span>")
+                                + $"<span>{Chapeu(p.Nome)}<span class=\"pt-titulo\">{(prox != null ? H(prox.Titulo) : Tem(p.Sobre) ? H(TextoPuro(p.Sobre, 70)) : "Conheça e participe")}</span>"
+                                + (prox != null ? $"<span class=\"pt-data\">{H(QuandoEvento(ComoEvento(prox)))}</span>" : "") + "</span></a>");
+                        }
+                        c.Append("</div>");
+                        if (areas.Contains("pastorais")) c.Append("<p class=\"mais\"><a href=\"pastorais.html\">Todas as pastorais →</a></p>");
+                        c.Append("</section>\n");
+                        break;
+                    case "infantil":
+                        {
+                            // os vídeos (a tirinha tem bloco próprio)
+                            if (infantilAtual.Count == 0) return "";
+                            var vids = infantilAtual.Take(Qtd(b)).ToList();
+                            c.Append("<section class=\"pt-secao pt-infantil\"><h2 class=\"pt-faixa\">🧸 Para as crianças</h2><div class=\"inf-inicio\">");
+                            c.Append($"<div class=\"videos-inf{(vids.Count == 1 ? " um" : "")}\">" + string.Concat(vids.Select(CartaoInfantil)) + "</div></div>");
+                            if (areas.Contains("infantil")) c.Append("<p class=\"mais\"><a href=\"infantil.html\">Mais tirinhas e vídeos →</a></p>");
+                            c.Append("</section>\n");
+                            break;
+                        }
+                    case "livro":
+                        // quando o Livro Tombo estiver pronto
+                        if (!s.LivroDestaque || pub.Count == 0) return "";
+                        c.Append($"<section class=\"pt-secao pt-livro\"><h2 class=\"pt-faixa\">📜 Livro Tombo · a história da paróquia</h2><div class=\"cartoes{faixa}\">");
+                        foreach (var e in pub.OrderByDescending(e => e.Publicada).Take(Qtd(b))) c.Append(Cartao(s, e, ""));
+                        c.Append("</div><p class=\"mais\"><a href=\"livro-tombo.html\">Conheça a história da paróquia →</a></p></section>\n");
+                        break;
+                    case "noticias":
+                        {
+                            var fontes = s.FontesNoticias;
+                            var nots = noticiasAtual.Where(n => fontes.Contains(n.Fonte)).OrderByDescending(n => n.Data).Take(Qtd(b)).ToList();
+                            if (nots.Count == 0) return "";
+                            c.Append("<section class=\"pt-secao\"><h2 class=\"pt-faixa\">🌍 Notícias da Igreja</h2><ul class=\"pt-noticias\">");
+                            foreach (var n in nots) c.Append(ItemNoticia(n));
+                            c.Append("</ul><p class=\"pt-fonte\">Manchetes dos sites citados; a notícia abre no site de origem.</p></section>\n");
+                            break;
+                        }
+                    case "padroeiro": return CaixaPadroeiro(s, true);
+                    case "celebracoes": return ProximasCelebracoes(Qtd(b), 5 * Qtd(b), areas.Contains("comunidades"));
+                    case "agenda":
+                        {
+                            // os eventos com cartaz já estão em "Vem aí" (se esse bloco estiver na página)
+                            var semCartaz = agendaAtual.Where(e => !Ver("eventos") || !cartazes.Contains(e)).Take(Qtd(b)).ToList();
+                            if (semCartaz.Count == 0) return "";
+                            c.Append("<section class=\"pt-caixa\"><h2 class=\"pt-faixa\">🗓 Agenda</h2><ul class=\"pt-agenda\">");
+                            foreach (var e in semCartaz)
+                            {
+                                var d = Dia(e.Data);
+                                c.Append($"<li data-fim=\"{e.Fim}\"><span class=\"evento-dia\"><b>{d.Day}</b>{H(d.ToString("MMM", pt).TrimEnd('.'))}</span><span><b>{H(e.Titulo)}</b><small>{H(QuandoEvento(e))}{(e.Local != "" ? " · " + H(e.Local) : "")}</small></span></li>");
+                            }
+                            c.Append("</ul>");
+                            if (areas.Contains("agenda")) c.Append("<p class=\"mais\"><a href=\"agenda.html\">Agenda completa →</a></p>");
+                            if (areas.Contains("calendario")) c.Append("<p class=\"mais\"><a href=\"calendario.html\">📅 Calendário (e assinar no celular) →</a></p>");
+                            c.Append("</section>\n");
+                            break;
+                        }
+                    case "comunidades": return CaixaComunidades(areas.Contains("comunidades"));
+                    case "visita":
+                        if (comunidadesAtual.Locais.Count == 0 && Tem(s.Endereco))
+                            c.Append($"<section class=\"pt-caixa\"><h2 class=\"pt-faixa\">📍 Venha nos visitar</h2><p>{Linhas(s.Endereco)}</p><p><a href=\"{Mapa(s)}\" target=\"_blank\" rel=\"noopener\">Ver no mapa →</a></p></section>\n");
+                        break;
+                    case "horarios":
+                        if (Tem(s.Horarios) && comunidadesAtual.Semana.Count == 0)
+                            c.Append($"<section class=\"pt-caixa\"><h2 class=\"pt-faixa\">🕒 Horários</h2><p>{Linhas(s.Horarios)}</p></section>\n");
+                        break;
+                    case "dizimo":
+                        if (!Tem(s.Pix) && !Tem(s.DizimoTexto)) return "";
+                        c.Append("<section class=\"pt-caixa pt-dizimo\"><h2 class=\"pt-faixa\">🙏 Dízimo e ofertas</h2>");
+                        if (Tem(s.DizimoTexto)) c.Append($"<p>{H(TextoPuro(s.DizimoTexto, 160))}</p>");
+                        if (qr != null) c.Append($"<img class=\"pt-qr\" src=\"{qr}\" alt=\"QR code do Pix da paróquia\" loading=\"lazy\">");
+                        c.Append(CaixaPix(s));
+                        if (areas.Contains("dizimo")) c.Append("<p class=\"mais\"><a href=\"dizimo.html\">Saiba mais →</a></p>");
+                        c.Append("</section>\n");
+                        break;
+                    case "secretaria":
+                        if (Tem(s.Secretaria))
+                            c.Append($"<section class=\"pt-caixa\"><h2 class=\"pt-faixa\">🏛 Secretaria paroquial</h2><p>{Linhas(s.Secretaria)}</p>{(Tem(s.Contato) ? $"<p>{Linhas(s.Contato)}</p>" : "")}</section>\n");
+                        break;
+                }
+                return c.ToString();
             }
-            if (Tem(s.Secretaria))
-                c.Append($"<section class=\"pt-caixa\"><h2 class=\"pt-faixa\">🏛 Secretaria paroquial</h2><p>{Linhas(s.Secretaria)}</p>{(Tem(s.Contato) ? $"<p>{Linhas(s.Contato)}</p>" : "")}</section>\n");
-            c.Append("</aside></div>\n</div>\n");
-            c.Append("<script>document.querySelectorAll('.pt-agenda li[data-fim]').forEach(e=>{const h=new Date(),p=n=>String(n).padStart(2,'0');if(e.dataset.fim<h.getFullYear()+'-'+p(h.getMonth()+1)+'-'+p(h.getDate()))e.remove()})</script>");
-            return c.ToString();
+            // o bloco com os ajustes: título trocado, só num aparelho, só entre duas datas (o site é estático: o navegador confere o dia)
+            string Bloco(BlocoCfg b)
+            {
+                if (b.Ate != "" && string.CompareOrdinal(b.Ate, hoje) < 0) return "";   // já passou
+                var h = Conteudo(b); if (h == "") return "";
+                if (b.Titulo != "" && !BlocosNovos.Any(n => n.id == TipoBloco(b.Id))) h = new Regex("<h2 class=\"pt-faixa\">.*?</h2>").Replace(h, $"<h2 class=\"pt-faixa\">{H(b.Titulo)}</h2>", 1);
+                if (b.Aparelho != "") h = $"<div class=\"pt-so-{b.Aparelho}\">{h}</div>";
+                if (b.Celular == "topo") h = $"<div class=\"pt-cel-topo\">{h}</div>";
+                if (b.De != "" || b.Ate != "")
+                    h = $"<div class=\"pt-quando\"{(b.De != "" ? $" data-mostrar-de=\"{b.De}\"" : "")}{(b.Ate != "" ? $" data-mostrar-ate=\"{b.Ate}\"" : "")}{(!marcar && b.De != "" && string.CompareOrdinal(b.De, hoje) > 0 ? " hidden" : "")}>{h}</div>";
+                if (marcar) h = $"<div class=\"est-bloco\" data-bloco=\"{b.Id}\">{h}</div>";
+                return h;
+            }
+            string Coluna(List<BlocoCfg> col) => string.Concat(col.Select(Bloco));
+
+            // (F3) "subir no celular": no celular as colunas se desfazem e o bloco marcado vai para o alto
+            var pagina = new StringBuilder(naPagina.Values.Any(b => b.Celular == "topo") ? "<div class=\"portal cel-ordem\">\n" : "<div class=\"portal\">\n");
+            foreach (var l in linhas)
+            {
+                var cols = l.Colunas.Select(Coluna).ToList();
+                if (l.Molde == "1") { pagina.Append(cols[0]); continue; }
+                if (cols.All(x => x == "")) continue;
+                // o tipo de cada coluna: a larga (principal), a estreita (lateral, como a do portal de fábrica) ou meio a meio
+                var tipos = l.Molde == "2-1" ? new[] { "principal", "lado" } : l.Molde == "1-2" ? new[] { "lado", "principal" } : cols.Select(_ => "col").ToArray();
+                string Elemento(int i) => tipos[i] == "lado" ? $"<aside class=\"pt-lateral\">\n{cols[i]}</aside>" : $"<div class=\"{(tipos[i] == "principal" ? "pt-principal" : "pt-col")}\">\n{cols[i]}</div>\n";
+                var cheias = Enumerable.Range(0, cols.Count).Where(i => cols[i] != "").ToList();
+                if (cheias.Count == 1)
+                    // sem nada nas outras colunas, a que tem blocos fica com a largura toda
+                    pagina.Append(tipos[cheias[0]] == "lado" ? "<div class=\"pt-colunas sem-principal\">" : "<div class=\"pt-colunas sem-lado\">").Append(Elemento(cheias[0])).Append("</div>\n");
+                else
+                {
+                    pagina.Append(l.Molde == "2-1" ? "<div class=\"pt-colunas\">" : $"<div class=\"pt-colunas m-{l.Molde}\">");
+                    for (int i = 0; i < cols.Count; i++) pagina.Append(Elemento(i));
+                    pagina.Append("</div>\n");
+                }
+            }
+            pagina.Append("</div>\n");
+            pagina.Append("<script>document.querySelectorAll('.pt-agenda li[data-fim]').forEach(e=>{const h=new Date(),p=n=>String(n).padStart(2,'0');if(e.dataset.fim<h.getFullYear()+'-'+p(h.getMonth()+1)+'-'+p(h.getDate()))e.remove()})</script>");
+            if (naPagina.Values.Any(b => b.De != "" || b.Ate != "") && !marcar)
+                pagina.Append("<script>(()=>{const h=new Date(),p=n=>String(n).padStart(2,'0'),d=h.getFullYear()+'-'+p(h.getMonth()+1)+'-'+p(h.getDate());document.querySelectorAll('.pt-quando').forEach(e=>{const a=e.dataset.mostrarDe,b=e.dataset.mostrarAte;if(b&&d>b)e.remove();else if(!a||d>=a)e.hidden=false})})()</script>");
+            if (naPagina.Values.Any(b => TipoBloco(b.Id) == "contagem"))
+                pagina.Append("<script>document.querySelectorAll('.pt-contagem[data-alvo]').forEach(e=>{const h=new Date();h.setHours(0,0,0,0);const a=new Date(e.dataset.alvo+'T00:00:00'),n=Math.round((a-h)/864e5);if(n<0){e.remove();return}e.querySelector('.pt-conta').innerHTML=n===0?'<b>É hoje!</b>':'Faltam <b>'+n+'</b> '+(n===1?'dia':'dias')})</script>");
+            if (marcar) pagina.Append(ScriptEstudio);
+            return pagina.ToString();
         }
 
         // ---------------------------------------------------------------- área "Comunidades e horários"

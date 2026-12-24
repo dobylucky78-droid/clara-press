@@ -556,3 +556,75 @@ section.padroeiro:not(.pt-caixa) { background: var(--folha); border-radius: 10px
   .gibi-empe img { width: 100%; height: auto; border: 3px solid #1b1410; }
   .gibi-santo { font-size: 22px; }
 }
+
+/* (24/12/2026) 🧭 menu do site: "Mais ▾" com os itens que o designer mandou para lá */
+.menu-mais { position: relative; }
+.menu-mais > summary { list-style: none; cursor: pointer; color: var(--tinta-suave); padding: 6px 12px; border-radius: 4px; font-size: 16px; user-select: none; }
+.menu-mais > summary::-webkit-details-marker { display: none; }
+.menu-mais > summary:hover { background: var(--papel-escuro); color: var(--tinta); }
+.menu-mais > summary[aria-current="page"] { color: var(--rubrica); box-shadow: inset 0 -2px 0 var(--rubrica); border-radius: 0; }
+.menu-mais-lista { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 220px; display: flex; flex-direction: column; background: var(--folha, #fff); border: 1px solid var(--linha); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.18); padding: 6px; }
+.menu-mais-lista a { color: var(--tinta) !important; white-space: nowrap; }
+.menu-mais-lista a:hover { background: var(--papel-escuro) !important; }
+.portal-site .menu-mais > summary { color: #fff; font-family: var(--sans); font-size: 14px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+.portal-site .menu-mais > summary:hover { background: rgba(255,255,255,.16); color: #fff; }
+.portal-site .menu-mais > summary[aria-current="page"] { color: #fff; box-shadow: inset 0 -3px 0 #fff; }
+.portal-site .menu-mais-lista a { text-transform: none; letter-spacing: 0; font-size: 15px; }
+.portal-site .menu-mais-lista a[aria-current="page"] { box-shadow: inset 3px 0 0 var(--rubrica); }
+@media (max-width: 640px) {
+  /* no celular o menu desliza para o lado: o "Mais" abre na própria fila */
+  .menu-mais { display: flex; align-items: center; }
+  .menu-mais[open] { flex: none; }
+  .menu-mais-lista { position: static; flex-direction: row; min-width: 0; background: none; border: 0; box-shadow: none; padding: 0; }
+  .portal-site .menu-mais-lista a { color: #fff !important; font-size: 13px; text-transform: uppercase; }
+  .portal-site .menu-mais-lista a:hover { background: rgba(255,255,255,.16) !important; }
+  .portal-site .menu-mais > summary { white-space: nowrap; font-size: 13px; padding: 6px 10px; }
+}
+/* (24/12/2026) 🏠 Estúdio do site: uma coluna vazia deixa a outra com a largura toda; faixa de baixo */
+.pt-colunas.sem-lado, .pt-colunas.sem-principal { grid-template-columns: minmax(0, 1fr); }
+.pt-colunas.sem-principal .pt-lateral { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); align-items: start; }
+.pt-baixo { margin-top: 10px; }
+.pt-baixo > .pt-caixa { margin-bottom: 20px; }
+
+/* (24/12/2026, F2) 🏠 Estúdio: os moldes de linha, a faixa que desliza e o bloco só num aparelho */
+.pt-colunas.m-1-2 { grid-template-columns: 330px minmax(0, 1fr); }
+.pt-colunas.m-1-1 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pt-colunas.m-1-1-1 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pt-col { display: grid; gap: 20px; align-content: start; }
+.portal > .pt-colunas + .pt-colunas, .portal > .pt-colunas + section, .portal > .pt-colunas + div { margin-top: 10px; }
+.pt-secao .pt-deslizar { display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(220px, 31%); overflow-x: auto; scroll-snap-type: x mandatory; padding: 2px 2px 10px; -webkit-overflow-scrolling: touch; }
+.pt-deslizar > * { scroll-snap-align: start; }
+.pt-deslizar::-webkit-scrollbar { height: 8px; }
+.pt-deslizar::-webkit-scrollbar-thumb { background: var(--linha); border-radius: 999px; }
+.pt-rede.rede-todas h3 { font-size: 13px; color: var(--tinta-suave); font-weight: 600; }
+.pt-lateral .pt-tira, .pt-col .pt-tira, .pt-lateral .pt-deslizar { grid-auto-columns: 80%; }
+@media (max-width: 1000px) {
+  .pt-colunas.m-1-2, .pt-colunas.m-1-1, .pt-colunas.m-1-1-1 { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) { .pt-secao .pt-deslizar { grid-auto-columns: 72%; } }
+@media (max-width: 760px) { .pt-so-pc { display: none; } }
+@media (min-width: 761px) { .pt-so-cel { display: none; } }
+
+/* (24/12/2026, F3/F4) 🏠 Estúdio: blocos novos, "subir no celular" e páginas montadas */
+.pt-texto > p:last-child { margin-bottom: 0; }
+.pt-banner { margin: 0; }
+.pt-banner img { width: 100%; height: auto; border-radius: 8px; box-shadow: var(--sombra); }
+.pt-banner p { margin: 8px 2px 0; font-size: 15px; color: var(--tinta-suave); }
+.pt-chamada { text-align: center; margin: 4px 0; }
+.pt-chamada .botao { display: inline-block; background: var(--rubrica); color: #fff; border-radius: 999px; padding: 12px 28px; font-weight: 700; text-decoration: none; font-size: 18px; }
+.pt-chamada .botao:hover { filter: brightness(.9); color: #fff; }
+.pt-chamada.largo .botao { display: block; }
+.pt-video-moldura { position: relative; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: #000; box-shadow: var(--sombra); }
+.pt-video-moldura iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.pt-video > p { margin: 8px 2px 0; font-size: 15px; }
+.pt-contagem { text-align: center; }
+.pt-conta { margin: 4px 0; font-size: 18px; }
+.pt-conta b { font-size: 40px; color: var(--rubrica); line-height: 1.1; }
+.pg-cabeca { margin: 8px 0 22px; }
+.pg-cabeca h1 { margin: 0; color: var(--rubrica); font-family: var(--titulo); font-size: clamp(28px, 4vw, 40px); }
+.pg-cabeca p { margin: 4px 0 0; color: var(--tinta-suave); }
+@media (max-width: 760px) {
+  .portal.cel-ordem { display: flex; flex-direction: column; gap: 20px; }
+  .portal.cel-ordem .pt-colunas, .portal.cel-ordem .pt-principal, .portal.cel-ordem .pt-lateral, .portal.cel-ordem .pt-col { display: contents; }
+  .portal.cel-ordem .pt-cel-topo { order: -1; }
+}

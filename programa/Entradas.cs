@@ -93,6 +93,18 @@ namespace MiguelAngelusPress
         public string JubileuTexto { get; set; } = "";        // os preparativos (texto da Pascom)
         public string JubileuPalavras { get; set; } = "jubileu, 70 anos";   // eventos e postagens com estas palavras entram na página
         public bool FundoLiturgico { get; set; } = true; // laterais do site em degradê até a cor litúrgica do dia (cálculo do MiguelAngelus)
+        // (24/12/2026) 🏠 Estúdio do site, fase 1: onde fica cada bloco do portal (vazio = o portal de fábrica)
+        public List<BlocoLugar> PortalBlocos { get; set; } = new List<BlocoLugar>();
+        // fase 2: as linhas da página (molde de colunas + os blocos de cada coluna, com ajustes). Vazio = vem da fase 1 / de fábrica
+        public List<LinhaPortal> PortalLinhas { get; set; } = new List<LinhaPortal>();
+        // fase 3: 🎨 aparência além do tema (tokens e CSS avançado). fase 4: 📄 páginas montadas com blocos e 🗓 layouts por época
+        public AparenciaCfg Aparencia { get; set; } = new AparenciaCfg();
+        public List<PaginaLivre> Paginas { get; set; } = new List<PaginaLivre>();
+        public List<EpocaPortal> Epocas { get; set; } = new List<EpocaPortal>();
+        // 🧭 menu do site: a ordem é a de Areas; aqui os nomes trocados, o que vai para "Mais ▾" e o que fica fora do menu (a página continua existindo)
+        public Dictionary<string, string> MenuNomes { get; set; } = new Dictionary<string, string>();
+        public List<string> MenuMais { get; set; } = new List<string>();
+        public List<string> MenuFora { get; set; } = new List<string>();
         [System.Text.Json.Serialization.JsonIgnore] public bool Portal => ModeloParoquia && Layout != "blocos";
         [System.Text.Json.Serialization.JsonIgnore] public List<string> FontesNoticias => Noticias ?? global::MiguelAngelusPress.Noticias.Padrao.ToList();
         public bool PublicarSozinho { get; set; } = true; // varredura: com postagens novas das redes, o Press atualiza o site sozinho (se quem estiver logado for revisor)
@@ -103,6 +115,71 @@ namespace MiguelAngelusPress
             Paroquia = string.IsNullOrWhiteSpace(nome) ? "Nossa paróquia" : nome.Trim(), Subtitulo = "", Congregacao = "",
             Logo = "", Logo2 = "", Logo2Texto = "", Rodape = "",
         };
+    }
+
+    // (24/12/2026) um bloco da página inicial em portal: zona = topo | principal | lado | baixo
+    sealed class BlocoLugar
+    {
+        public string Id { get; set; } = "";
+        public string Zona { get; set; } = "";
+        public bool Oculto { get; set; }
+    }
+
+    // (24/12/2026, F2) uma linha da página inicial: molde "1" | "2-1" | "1-2" | "1-1" | "1-1-1" e os blocos de cada coluna
+    sealed class LinhaPortal
+    {
+        public string Molde { get; set; } = "1";
+        public List<List<BlocoCfg>> Colunas { get; set; } = new List<List<BlocoCfg>>();
+    }
+    // um bloco numa coluna, com os ajustes (vazio/0 = o de fábrica)
+    sealed class BlocoCfg
+    {
+        public string Id { get; set; } = "";
+        public string Titulo { get; set; } = "";
+        public int Qtd { get; set; }
+        public string Variante { get; set; } = "";
+        public string Aparelho { get; set; } = "";   // "" = todos | "pc" = só computador | "cel" = só celular
+        public string De { get; set; } = "";         // aaaa-mm-dd: só aparece a partir deste dia
+        public string Ate { get; set; } = "";        // aaaa-mm-dd: some depois deste dia
+        public string Celular { get; set; } = "";    // (F3) "" = na ordem das linhas | "topo" = no celular sobe para o alto da página
+        // (F3) blocos novos (texto, banner, botão, vídeo, contagem): o conteúdo fica no próprio bloco
+        public string Texto { get; set; } = "";
+        public string Link { get; set; } = "";
+        public string Imagem { get; set; } = "";     // nome guardado como os logos (layout/)
+        public string Data { get; set; } = "";       // aaaa-mm-dd (contagem regressiva)
+    }
+    // (24/12/2026, F3) 🎨 os "tokens" da aparência (vazio/0 = o do tema) e o CSS avançado do designer
+    // uma marca do histórico do Estúdio: o que estava salvo antes de alguém salvar
+    sealed class MarcaEstudio { public string Quando { get; set; } = ""; public string Quem { get; set; } = ""; public string Resumo { get; set; } = ""; public SiteCfg Antes { get; set; } }
+    sealed class AparenciaCfg
+    {
+        public string CorApoio { get; set; } = "";   // #rrggbb (detalhes dourados)
+        public string CorFundo { get; set; } = "";
+        public string CorTexto { get; set; } = "";
+        public string FonteTexto { get; set; } = ""; // "" = a do tema | classica | moderna
+        public int Cantos { get; set; } = -1;        // px; -1 = o do tema
+        public string Sombra { get; set; } = "";     // "" | nenhuma | leve | forte
+        public int Largura { get; set; }             // largura do centro do site, px (0 = a do tema)
+        public string Css { get; set; } = "";
+    }
+    // (24/12/2026, F4) 📄 página nova montada com blocos (vai para o menu como "pg-<id>")
+    sealed class PaginaLivre
+    {
+        public string Id { get; set; } = "";         // a-z0-9- : o arquivo é pagina-<id>.html
+        public string Titulo { get; set; } = "";
+        public string Resumo { get; set; } = "";     // uma frase embaixo do título
+        public List<LinhaPortal> Linhas { get; set; } = new List<LinhaPortal>();
+    }
+    // (24/12/2026, F4) 🗓 layout da página inicial para uma época: pelo tempo litúrgico ou entre duas datas que se repetem todo ano
+    sealed class EpocaPortal
+    {
+        public string Id { get; set; } = "";
+        public string Nome { get; set; } = "";
+        public string Tempo { get; set; } = "";      // "" | advento | natal | quaresma | pascoa
+        public string De { get; set; } = "";         // mm-dd (quando não usa o tempo litúrgico)
+        public string Ate { get; set; } = "";        // mm-dd (pode virar o ano: 12-20 até 01-06)
+        public bool Ligada { get; set; } = true;
+        public List<LinhaPortal> Linhas { get; set; } = new List<LinhaPortal>();
     }
 
     static class Secoes
@@ -363,15 +440,15 @@ namespace MiguelAngelusPress
 
         // logos: reduz (lado maior 600, mantém o fundo transparente), guarda na redação em layout/ e no cache local
         public static string PastaLayout => Path.Combine(PastaFotos, "_layout");
-        public static async Task<string> NovoLogo(string origem)
+        public static async Task<string> NovoLogo(string origem, int lado = 600)
         {
-            if (Equipe.Logado?.Admin != true) throw new ErroUsuario("só o administrador muda a aparência do site");
+            if (Equipe.Logado?.Designer != true) throw new ErroUsuario("só o administrador ou o designer muda a aparência do site");
             var ext = Path.GetExtension(origem).ToLowerInvariant();
             if (!new[] { ".png", ".jpg", ".jpeg", ".bmp", ".gif" }.Contains(ext)) throw new ErroUsuario("use uma imagem PNG (de preferência com fundo transparente) ou JPG");
             byte[] png;
             using (var img = System.Drawing.Image.FromFile(origem))
             {
-                double k = Math.Min(1.0, 600.0 / Math.Max(img.Width, img.Height));
+                double k = Math.Min(1.0, (double)lado / Math.Max(img.Width, img.Height));
                 int w = Math.Max(1, (int)(img.Width * k)), h = Math.Max(1, (int)(img.Height * k));
                 using var bmp = new System.Drawing.Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
                 using (var g = System.Drawing.Graphics.FromImage(bmp)) { g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic; g.Clear(System.Drawing.Color.Transparent); g.DrawImage(img, 0, 0, w, h); }
@@ -396,15 +473,43 @@ namespace MiguelAngelusPress
         public static async Task SalvarSite(SiteCfg s)
         {
             if (Equipe.Logado?.Admin != true) throw new ErroUsuario("só o administrador muda os dados do site");
+            await Gravar(s, "Dados do site");
+        }
+
+        // (24/12/2026, F4) o designer salva só o que é do 🏠 Estúdio (layout, páginas, épocas, menu e aparência). Antes de gravar,
+        // o estado anterior vai para o histórico (estudio-historico.json, os últimos 30), para poder desfazer.
+        public static readonly string[] CamposEstudio = { "PortalBlocos", "PortalLinhas", "Paginas", "Epocas", "Areas", "MenuNomes", "MenuMais", "MenuFora", "Aparencia", "Tema", "CorDestaque", "FonteTitulos" };
+        public static async Task SalvarEstudio(SiteCfg novo, string resumo)
+        {
+            if (Equipe.Logado?.Designer != true) throw new ErroUsuario("só o administrador ou o designer muda o layout do site");
+            var s = await LerSite();
+            var antes = Estudio(s);
+            foreach (var c in CamposEstudio) { var p = typeof(SiteCfg).GetProperty(c); p.SetValue(s, p.GetValue(novo)); }
+            // o designer não liga nem desliga áreas (isso é do 🪄 Montar o site): só a ordem e as páginas novas
+            if (Equipe.Logado?.Admin != true) { var eram = antes.Areas ?? new List<string>(); s.Areas = (s.Areas ?? new List<string>()).Where(a => eram.Contains(a) || a.StartsWith("pg-")).Concat(eram.Where(a => !a.StartsWith("pg-") && !(s.Areas ?? new List<string>()).Contains(a))).ToList(); }
+            var hist = await HistoricoEstudio();
+            hist.Insert(0, new MarcaEstudio { Quando = DateTime.Now.ToString("yyyy-MM-dd HH:mm"), Quem = Quem, Resumo = string.IsNullOrWhiteSpace(resumo) ? "layout" : resumo.Trim(), Antes = antes });
+            await Gravar(s, "Estúdio do site: " + (string.IsNullOrWhiteSpace(resumo) ? "layout" : resumo.Trim()), new Dictionary<string, byte[]> { ["estudio-historico.json"] = JsonSerializer.SerializeToUtf8Bytes(hist.Take(30).ToList(), js) });
+        }
+        static SiteCfg Estudio(SiteCfg s) { var e = new SiteCfg(); foreach (var c in CamposEstudio) { var p = typeof(SiteCfg).GetProperty(c); p.SetValue(e, p.GetValue(s)); } return e; }
+        public static async Task<List<MarcaEstudio>> HistoricoEstudio()
+        {
+            var b = await Repos.Redacao.Ler("estudio-historico.json");
+            try { return b == null ? new List<MarcaEstudio>() : JsonSerializer.Deserialize<List<MarcaEstudio>>(b) ?? new List<MarcaEstudio>(); } catch { return new List<MarcaEstudio>(); }
+        }
+
+        static async Task Gravar(SiteCfg s, string mensagem, Dictionary<string, byte[]> junto = null)
+        {
             s.Dominio = (s.Dominio ?? "").Trim().ToLowerInvariant().Replace("https://", "").Replace("http://", "").TrimEnd('/');
-            if (!new[] { "livro", "azul", "verde", "vinho", "moderno" }.Contains(s.Tema)) s.Tema = "livro";
+            if (!Gerador.Temas.Any(x => x.id == s.Tema)) s.Tema = "livro";
             if (!Regex.IsMatch(s.CorDestaque ?? "", "^#[0-9a-fA-F]{6}$")) s.CorDestaque = "";
             if (s.FonteTitulos != "moderna") s.FonteTitulos = "classica";
             if (s.Modelo != "paroquia") s.Modelo = "livro";
             if (!DateTime.TryParseExact(s.JubileuData ?? "", "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out _)) s.JubileuData = "";
             s.JubileuTitulo = (s.JubileuTitulo ?? "").Trim(); s.JubileuSubtitulo = (s.JubileuSubtitulo ?? "").Trim(); s.NomePadroeiro = (s.NomePadroeiro ?? "").Trim();
             s.ImagemPadroeiro ??= ""; s.JubileuLogo ??= ""; s.JubileuTexto ??= ""; s.JubileuPalavras ??= "";
-            s.Areas = (s.Areas ?? new List<string>()).Where(a => Gerador.AreasCatalogo.Any(c => c.id == a && c.pronta)).Distinct().ToList();
+            Gerador.ArrumarEstudio(s);   // páginas, épocas, linhas e aparência (antes das áreas: as páginas novas entram no menu como "pg-<id>")
+            s.Areas = (s.Areas ?? new List<string>()).Where(a => Gerador.AreasCatalogo.Any(c => c.id == a && c.pronta) || (a.StartsWith("pg-") && s.Paginas.Any(p => "pg-" + p.Id == a))).Distinct().ToList();
             s.Inicio = (s.Inicio ?? new List<string>()).Where(a => Gerador.BlocosCatalogo.Any(c => c.id == a && c.pronto)).Distinct().ToList();
             s.Pix = (s.Pix ?? "").Trim(); s.PixNome = (s.PixNome ?? "").Trim();
             // seções: vêm como foram carregadas (a edição de verdade é a 📚 Seções, que confere os registros)
@@ -415,7 +520,8 @@ namespace MiguelAngelusPress
                 var p = s.Secoes.FirstOrDefault(x => x.Id == Secoes.PadraoId);
                 if (p == null) s.Secoes.Add(new SecaoSite { Id = Secoes.PadraoId, Nome = Secoes.Nome(Secoes.PadraoId), Desc = "Festas, visitas, celebrações e marcos" }); else p.Oculta = false;
             }
-            await Repos.Redacao.Gravar(new Dictionary<string, byte[]> { ["site.json"] = JsonSerializer.SerializeToUtf8Bytes(s, js) }, "Dados do site", Quem);
+            var arq = new Dictionary<string, byte[]>(junto ?? new Dictionary<string, byte[]>()) { ["site.json"] = JsonSerializer.SerializeToUtf8Bytes(s, js) };
+            await Repos.Redacao.Gravar(arq, mensagem, Quem);
         }
     }
 

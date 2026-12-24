@@ -41,9 +41,11 @@ async function trabalhar(texto, f) {
 }
 function podePublicar() { return EST?.logado && (EST.logado.papel === 'revisor' || EST.logado.papel === 'admin'); }
 function admin() { return EST?.logado?.papel === 'admin'; }
+function designer() { return EST?.logado?.papel === 'designer' || admin(); }   // (24/12/2026) 🏠 Estúdio do site
 function papeis() {
   $$('[data-papel="revisor"]').forEach(b => b.hidden = !podePublicar());
   $$('[data-papel="admin"]').forEach(b => b.hidden = !admin());
+  $$('[data-papel="designer"]').forEach(b => b.hidden = !designer());
 }
 
 // ------------------------------------------------------------ início
@@ -68,11 +70,12 @@ async function comecar() {
     return;
   }
   $('#telaPrincipal').hidden = false;
-  $('#quem').textContent = EST.logado.nome + ' · ' + { editor: 'editor', revisor: 'revisor', admin: 'administrador' }[EST.logado.papel];
+  $('#quem').textContent = EST.logado.nome + ' · ' + { editor: 'redator', designer: 'designer', revisor: 'revisor', admin: 'administrador' }[EST.logado.papel];
   papeis();
   if (!SECOES.length) await encherSecoes();
   if (EST.logado.trocarSenha) abrirSenha(true);
   await carregarLista();
+  if (typeof esDepoisDeEntrar === 'function') await esDepoisDeEntrar();   // (24/12/2026) 🏠 Estúdio do site (estudio.js)
 }
 
 // as seções deste site (📚 Seções muda; a escondida continua na lista para o registro que já está nela)
@@ -394,7 +397,7 @@ $('#fSite').addEventListener('submit', async ev => {
   catch (e) { $('#siteErro').textContent = e.message; }
 });
 
-const NOMES_PAPEL = { editor: 'Editor', revisor: 'Revisor', admin: 'Administrador' };
+const NOMES_PAPEL = { editor: 'Redator', designer: 'Designer', revisor: 'Revisor', admin: 'Administrador' };
 async function desenharEquipe() {
   const l = await pedir('equipe');
   $('#tEquipe').innerHTML = l.map(p => `<tr class="${p.ativo ? '' : 'inativo'}"><td>${esc(p.nome)}</td><td>${esc(p.usuario)}</td><td>${NOMES_PAPEL[p.papel] || p.papel}${p.ativo ? '' : ' (desativado)'}${p.trocarSenha ? ' · senha provisória' : ''}</td><td><button type="button" data-u="${esc(p.usuario)}">Editar</button></td></tr>`).join('');

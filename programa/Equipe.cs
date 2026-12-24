@@ -13,13 +13,14 @@ namespace MiguelAngelusPress
     {
         public string Usuario { get; set; } = "";
         public string Nome { get; set; } = "";
-        public string Papel { get; set; } = "editor";   // editor | revisor | admin
+        public string Papel { get; set; } = "editor";   // editor (redator) | designer (layout, menu e aparência) | revisor | admin
         public string Sal { get; set; } = "";
         public string Resumo { get; set; } = "";
         public bool Ativo { get; set; } = true;
         public bool TrocarSenha { get; set; }
         public bool PodePublicar => Papel == "revisor" || Papel == "admin";
         public bool Admin => Papel == "admin";
+        public bool Designer => Papel == "designer" || Papel == "admin";   // (24/12/2026) 🏠 Estúdio do site
     }
 
     static class Equipe
@@ -99,7 +100,7 @@ namespace MiguelAngelusPress
             if (Logado?.Admin != true) return "só o administrador mexe na equipe";
             usuario = Normal(usuario);
             if (usuario == "" || string.IsNullOrWhiteSpace(nome)) return "preencha usuário e nome";
-            if (!new[] { "editor", "revisor", "admin" }.Contains(papel)) papel = "editor";
+            if (!new[] { "editor", "designer", "revisor", "admin" }.Contains(papel)) papel = "editor";
             var l = await Ler(); var p = l.FirstOrDefault(x => x.Usuario == usuario);
             bool novo = p == null;
             if (novo)

@@ -410,12 +410,35 @@ namespace MiguelAngelusPress
                         blocos = Gerador.BlocosCatalogo.Select(b => new { b.id, b.nome, b.desc, b.pronto }).ToList(),
                         areasPadrao = Gerador.AreasPadrao, blocosPadrao = Gerador.BlocosPadrao,
                         noticias = Noticias.Fontes.Select(f => new { f.id, f.nome }).ToList(), noticiasPadrao = Noticias.Padrao,
+                        // (24/12/2026) 🏠 Estúdio do site
+                        blocosPortal = Gerador.BlocosPortal.Select(b => new { b.id, b.nome, b.zona, b.desc }).ToList(),
+                        zonasPortal = Gerador.ZonasPortal.Select(z => new { z.id, z.nome }).ToList(),
+                        moldesPortal = Gerador.MoldesPortal.Select(z => new { z.id, z.nome }).ToList(),
+                        opcoesBloco = Gerador.OpcoesBloco.ToDictionary(kv => kv.Key, kv => new { titulo = kv.Value.titulo, qtd = kv.Value.qtd, max = kv.Value.max, conta = kv.Value.conta,
+                            variantes = kv.Value.variantes.Select(v => new { id = v.Split('=')[0], nome = v.Split('=')[1] }).ToList() }),
+                        nomesMenu = Gerador.AreasCatalogo.Select(a => a.id).Append("inicio").ToDictionary(id => id, Gerador.NomeMenuPadrao),
+                        // (F3/F4) blocos novos, temas prontos, tempos litúrgicos (e o de hoje) para os layouts por época
+                        blocosNovos = Gerador.BlocosNovos.Select(b => new { b.id, b.nome, b.desc }).ToList(),
+                        temas = Gerador.Temas.Select(x => new { x.id, x.nome }).ToList(),
+                        tempos = Gerador.TemposLiturgicos.Select(x => new { x.id, x.nome }).ToList(),
+                        tempoHoje = Gerador.TempoLiturgico(DateTime.Today),
                     };
-                case "previaSite":
+case "previaSite":
                     {
                         PrecisaLogin();
                         var s = De<SiteCfg>(m, "site");
-                        return "https://previa.local/" + await Gerador.Previa(null, s);
+                        Gerador.ArrumarEstudio(s);
+                        return "https://previa.local/" + await Gerador.Previa(null, s, S(m, "pagina"), m["epoca"] is JsonNode ep ? ep.GetValue<string>() : null);
+                    }
+                // (24/12/2026, F4) o 🏠 Estúdio salva só o que é dele (o designer também pode); o histórico guarda o estado anterior
+                case "salvarEstudio": PrecisaLogin(); await Entradas.SalvarEstudio(De<SiteCfg>(m, "site"), S(m, "resumo")); return null;
+                case "historicoEstudio": PrecisaLogin(); return (await Entradas.HistoricoEstudio()).Select(h => new { h.Quando, h.Quem, h.Resumo, h.Antes }).ToList();
+                case "escolherImagem":
+                    {
+                        PrecisaLogin();
+                        using var d = new OpenFileDialog { Title = "Escolha a imagem do banner", Filter = "Imagens|*.png;*.jpg;*.jpeg;*.bmp;*.gif" };
+                        if (d.ShowDialog(this) != DialogResult.OK) return null;
+                        return await Entradas.NovoLogo(d.FileName, 1600);
                     }
                 case "escolherLogo":
                     {

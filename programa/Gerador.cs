@@ -62,6 +62,9 @@ namespace MiguelAngelusPress
             ("semana", "Próximos dias", "Eventos e encontros das pastorais das próximas duas semanas, tudo junto (Secretaria)", true),
         };
         public static string NomeArea(string id) => AreasCatalogo.FirstOrDefault(a => a.id == id).nome ?? id;
+        // o nome no menu: o que o designer escreveu no 🧭 Menu do site, senão o de fábrica
+        public static string NomeMenuPadrao(string id) => id == "inicio" ? "Início" : id == "jubileu" ? "🎉 Jubileu" : NomeArea(id);
+        static string NomeMenu(SiteCfg s, string id) => s.MenuNomes != null && s.MenuNomes.TryGetValue(id, out var n) && Tem(n) ? n.Trim() : PaginaDoMenu(s, id)?.Titulo ?? NomeMenuPadrao(id);
         static readonly Dictionary<string, string> PaginaArea = new Dictionary<string, string>
         {
             ["jubileu"] = "jubileu.html", ["comunidades"] = "comunidades.html", ["horarios"] = "horarios.html", ["livro"] = "livro-tombo.html", ["sacramentos"] = "sacramentos.html",
@@ -86,12 +89,15 @@ namespace MiguelAngelusPress
             "calendario" => agendaAtual.Count > 0 || pastoraisAtual.Any(pg => pg.Eventos.Count > 0),
             _ => false,
         };
-        static List<string> AreasDo(SiteCfg s) => (s.Areas ?? new List<string>()).Where(a => PaginaArea.ContainsKey(a) && AreaViva(s, a)).ToList();
+        static List<string> AreasDo(SiteCfg s) => (s.Areas ?? new List<string>()).Where(a => PaginaArea.ContainsKey(a) ? AreaViva(s, a) : PaginaDoMenu(s, a) != null).ToList();
+        // (F4) 📄 as páginas montadas no Estúdio entram no menu como "pg-<id>"
+        static PaginaLivre PaginaDoMenu(SiteCfg s, string a) => a.StartsWith("pg-") ? (s.Paginas ?? new List<PaginaLivre>()).FirstOrDefault(p => "pg-" + p.Id == a) : null;
+        static string ArquivoArea(SiteCfg s, string a) => PaginaArea.TryGetValue(a, out var f) ? f : "pagina-" + a.Substring(3) + ".html";
         static string Linhas(string t) => string.Join("<br>", (t ?? "").Replace("\r", "").Split('\n').Where(l => l.Trim() != "").Select(l => H(l.Trim())));
         static string Mapa(SiteCfg s) => $"https://www.google.com/maps/search/?api=1&query={Uri.EscapeDataString((s.Endereco ?? "").Replace("\n", " ") + " " + s.Paroquia)}";
 
         // ---------------------------------------------------------------- temas (editor de layout simplificado)
-        public static readonly (string id, string nome)[] Temas = { ("livro", "Livro antigo (sépia)"), ("azul", "Azul"), ("verde", "Verde"), ("vinho", "Vinho"), ("moderno", "Claro e moderno") };
+        public static readonly (string id, string nome)[] Temas = { ("livro", "Livro antigo (sépia)"), ("azul", "Azul"), ("verde", "Verde"), ("vinho", "Vinho"), ("moderno", "Claro e moderno"), ("jubileu", "Jubileu (vinho e ouro)") };
         static string TemaCss(SiteCfg s)
         {
             var v = s.Tema switch
@@ -100,11 +106,28 @@ namespace MiguelAngelusPress
                 "verde" => "--papel:#f3f6ef;--papel-escuro:#e2eada;--folha:#ffffff;--tinta:#1e2a1b;--tinta-suave:#4c5b47;--rubrica:#2f6b3a;--ouro:#b0903c;--linha:#cfdcc4;",
                 "vinho" => "--papel:#f8f1f1;--papel-escuro:#eedfe0;--folha:#fffafa;--tinta:#2b1a1d;--tinta-suave:#5e4448;--rubrica:#7a1f3d;--ouro:#b08a3e;--linha:#e0c8cc;",
                 "moderno" => "--papel:#f5f5f3;--papel-escuro:#e9e9e5;--folha:#ffffff;--tinta:#222222;--tinta-suave:#555555;--rubrica:#b3261e;--ouro:#9a9a9a;--linha:#dddddd;--serifa:\"Segoe UI\",system-ui,-apple-system,Roboto,Arial,sans-serif;",
+                "jubileu" => "--papel:#f6efe3;--papel-escuro:#ecdcc0;--folha:#fffaf1;--tinta:#2a1a17;--tinta-suave:#5e4741;--rubrica:#7a1f2b;--ouro:#b8862b;--linha:#e3cfa9;",
                 _ => "",
             };
             if (!string.IsNullOrEmpty(s.CorDestaque)) v += "--rubrica:" + s.CorDestaque + ";";
-            if (s.FonteTitulos == "moderna" || s.Tema == "moderno") v += "--titulo:\"Segoe UI\",system-ui,-apple-system,Roboto,Arial,sans-serif;";
-            return "/* tema escolhido no Clara Press (Dados do site → Aparência) */\n" + (v == "" ? "" : ":root{" + v + "}\n");
+            const string sans = "\"Segoe UI\",system-ui,-apple-system,Roboto,Arial,sans-serif";
+            if (s.FonteTitulos == "moderna" || s.Tema == "moderno") v += "--titulo:" + sans + ";";
+            // (24/12/2026, F3) 🎨 os tokens do Estúdio, por cima do tema
+            var ap = s.Aparencia ?? new AparenciaCfg();
+            if (Tem(ap.CorApoio)) v += "--ouro:" + ap.CorApoio + ";";
+            if (Tem(ap.CorFundo)) v += "--papel:" + ap.CorFundo + ";";
+            if (Tem(ap.CorTexto)) v += "--tinta:" + ap.CorTexto + ";";
+            if (ap.FonteTexto == "moderna") v += "--serifa:" + sans + ";";
+            else if (ap.FonteTexto == "classica") v += "--serifa:\"Iowan Old Style\",\"Palatino Linotype\",Palatino,\"Book Antiqua\",Georgia,\"Times New Roman\",serif;";
+            if (ap.Sombra == "nenhuma") v += "--sombra:none;";
+            else if (ap.Sombra == "leve") v += "--sombra:0 1px 3px rgba(0,0,0,.08);";
+            else if (ap.Sombra == "forte") v += "--sombra:0 2px 6px rgba(0,0,0,.14),0 12px 28px rgba(0,0,0,.14);";
+            var css = new StringBuilder("/* tema escolhido no Clara Press (Dados do site → Aparência) */\n" + (v == "" ? "" : ":root{" + v + "}\n"));
+            if (ap.Sombra != "") css.Append(".pt-card,.pt-caixa,.pt-cartaz,.pt-campanha,.pt-comunidade{box-shadow:var(--sombra)}\n");
+            if (ap.Cantos >= 0) css.Append($".pt-card,.pt-caixa,.pt-cartaz,.pt-campanha,.pt-comunidade,.pt-destaque,.pt-livro,.pt-banner img,.cartao,.video-inf,.pastoral-cartao,.folha{{border-radius:{ap.Cantos}px}}\n");
+            if (ap.Largura > 0) css.Append($".topo,main,.portal-site main,.portal-site .topo{{max-width:{ap.Largura}px}}\n");
+            if (Tem(ap.Css)) css.Append("\n/* ---- CSS avançado do Estúdio (vem por último: pode desfazer o que está acima) ---- */\n").Append(ap.Css.Trim()).Append('\n');
+            return css.ToString();
         }
 
         // ---------------------------------------------------------------- datas: "19 de março de 1957", "março de 1957", "1957"
@@ -170,8 +193,18 @@ namespace MiguelAngelusPress
             if (s.ModeloParoquia)
             {
                 // site da paróquia: Início + as áreas, na ordem do wizard; as páginas do Livro Tombo ganham um submenu
-                Item("index.html", "Início", "inicio", ativo);
-                foreach (var a in AreasDo(s)) Item(PaginaArea[a], a == "jubileu" ? "🎉 Jubileu" : NomeArea(a), a, doLivro ? "livro" : ativo);
+                // (24/12/2026) 🧭 Menu do site no Estúdio: nome trocado, "Mais ▾" e fora do menu (a página continua existindo)
+                var atual = doLivro ? "livro" : ativo;
+                Item("index.html", NomeMenu(s, "inicio"), "inicio", ativo);
+                var noMenu = AreasDo(s).Where(a => !(s.MenuFora?.Contains(a) ?? false)).ToList();
+                var mais = noMenu.Where(a => s.MenuMais?.Contains(a) ?? false).ToList();
+                foreach (var a in noMenu.Except(mais)) Item(ArquivoArea(s, a), NomeMenu(s, a), a, atual);
+                if (mais.Count > 0)
+                {
+                    nav.Append($"<details class=\"menu-mais\"><summary{(mais.Contains(atual) ? " aria-current=\"page\"" : "")}>Mais ▾</summary><div class=\"menu-mais-lista\">");
+                    foreach (var a in mais) Item(ArquivoArea(s, a), NomeMenu(s, a), a, atual);
+                    nav.Append("</div></details><script>document.addEventListener('click',e=>document.querySelectorAll('.menu-mais[open]').forEach(d=>{if(!d.contains(e.target))d.open=false}))</script>");
+                }
                 if (doLivro)
                 {
                     var sub = new StringBuilder("<nav class=\"subnav\" aria-label=\"Livro Tombo\">");
@@ -330,8 +363,13 @@ namespace MiguelAngelusPress
             if (par)
             {
                 var qr = Tem(s.PixQr) ? await PorLogo(s.PixQr) : null;
+                imagensBloco = new Dictionary<string, string>();
+                foreach (var n in ImagensDosBlocos(s)) imagensBloco[n] = await PorLogo(n);
                 Txt("index.html", Pagina(s, null, "", "inicio", s.Portal ? InicioPortal(s, pub, qr) : InicioParoquia(s, pub, qr)));
-                foreach (var a in AreasDo(s).Where(a => a != "livro"))
+                // (F4) 📄 páginas montadas no Estúdio (existem mesmo fora do menu, para link)
+                foreach (var p in s.Paginas ?? new List<PaginaLivre>())
+                    Txt("pagina-" + p.Id + ".html", Pagina(s, p.Titulo, "", "pg-" + p.Id, PaginaLivreHtml(s, pub, qr, p), Tem(p.Resumo) ? p.Resumo : null));
+                foreach (var a in AreasDo(s).Where(a => a != "livro" && PaginaArea.ContainsKey(a)))
                     Txt(PaginaArea[a], Pagina(s, a == "jubileu" && Tem(s.JubileuTitulo) ? s.JubileuTitulo : NomeArea(a), "", a, a == "jubileu" ? PaginaJubileu(s, pub) : PaginaDaArea(s, a, qr)));
                 if (AreasDo(s).Contains("pastorais"))
                     foreach (var pg in pastoraisAtual)
@@ -1015,8 +1053,10 @@ namespace MiguelAngelusPress
         // ---------------------------------------------------------------- prévia (pasta local) e publicação (repositório do site)
         // a prévia mostra o site como ficaria com esta entrada (rascunho) publicada
         // site != null: prévia do wizard, com os dados ainda não salvos
-        public static async Task<string> Previa(Entrada rascunho, SiteCfg site = null)
+        public static async Task<string> Previa(Entrada rascunho, SiteCfg site = null, string pagina = null, string epoca = null)
         {
+            // (F4) a prévia de um layout de época ("" = o normal, mesmo que alguma época esteja valendo hoje)
+            if (epoca != null) epocaForcada.Value = epoca;
             var s = site ?? await Entradas.LerSite();
             var (pub, _) = await Entradas.Todas();
             if (rascunho != null)
@@ -1024,6 +1064,8 @@ namespace MiguelAngelusPress
                 if (string.IsNullOrEmpty(rascunho.Id)) rascunho.Id = "previa-" + (Entradas.Slug(rascunho.Titulo) is string sl && sl != "" ? sl : "registro");
                 pub = pub.Where(e => e.Id != rascunho.Id).Append(rascunho).ToList();
             }
+            // (24/12/2026) prévia do 🏠 Estúdio: blocos marcados para clicar (só nesta chamada: AsyncLocal não vaza para o site publicado)
+            if (site != null && rascunho == null) marcarBlocos.Value = true;
             var arq = await Gerar(s, pub, MidiaPadrao, rascunho?.Id);
             if (Directory.Exists(PastaPrevia)) Directory.Delete(PastaPrevia, true);
             foreach (var a in arq)
@@ -1031,6 +1073,7 @@ namespace MiguelAngelusPress
                 var c = Path.Combine(PastaPrevia, a.Key.Replace('/', Path.DirectorySeparatorChar));
                 Directory.CreateDirectory(Path.GetDirectoryName(c)); File.WriteAllBytes(c, a.Value);
             }
+            if (rascunho == null && !string.IsNullOrEmpty(pagina) && arq.ContainsKey("pagina-" + pagina + ".html")) return "pagina-" + pagina + ".html";
             return rascunho == null ? "index.html" : $"registro/{rascunho.Id}.html";
         }
 
