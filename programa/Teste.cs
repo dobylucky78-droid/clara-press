@@ -231,8 +231,12 @@ namespace MiguelAngelusPress
                 Ok(ini.Contains("class=\"faixa-aovivo\"") && T(a, "livro-tombo.html").Contains("class=\"faixa-aovivo\"") && ini.Contains("data-ate=") && ini.Contains("e.remove()"), "faixa \"Ao vivo agora\" em todas as páginas, que some sozinha no navegador");
                 Ok(ini.Contains("Ao vivo</h2>") && ini.Contains("Próxima transmissão") && ini.IndexOf("Ao vivo</h2>") < ini.IndexOf("Do Livro Tombo"), "início com o bloco Ao vivo, na ordem");
                 Ok(pgv.Contains("youtube-nocookie.com/embed/abcDEF12345") && pgv.Contains("Próximas transmissões") && pgv.Contains("Missa do Dia de Natal") && pgv.Contains("Transmissões anteriores"), "página Ao vivo: vídeo no ar, próximas e as anteriores (do Clara Mídias)");
+                Ok(pgv.Contains("<a class=\"live-capa\" href=\"https://www.youtube.com/watch?v=xyz98765432\"") && pgv.Contains("i.ytimg.com/vi/xyz98765432/hqdefault.jpg"), "próxima transmissão com a capa do vídeo (clicável)");
                 Lista(amanha);
-                Ok(await AoVivo.Varrer(null) && !T(await Gerador.Gerar(await Entradas.LerSite(), (await Entradas.Todas()).pub, Gerador.MidiaPadrao), "index.html").Contains("class=\"faixa-aovivo\""), "a live acabou: a faixa sai do site");
+                var varreu = await AoVivo.Varrer(null);
+                var aAm = await Gerador.Gerar(await Entradas.LerSite(), (await Entradas.Todas()).pub, Gerador.MidiaPadrao);
+                Ok(varreu && !T(aAm, "index.html").Contains("class=\"faixa-aovivo\""), "a live acabou: a faixa sai do site");
+                Ok(T(aAm, "index.html").Contains("live-capa") && T(aAm, "index.html").Contains("xyz98765432/hqdefault.jpg"), "bloco Ao vivo do início: a próxima transmissão com a capa");
                 Lista(noAr); await AoVivo.Varrer(null);
                 s = await Entradas.LerSite(); s.Areas = new List<string> { "livro" }; s.Inicio = new List<string> { "livro" }; await Entradas.SalvarSite(s);
                 Ok(!T(await Gerador.Gerar(await Entradas.LerSite(), (await Entradas.Todas()).pub, Gerador.MidiaPadrao), "index.html").Contains("faixa-aovivo"), "site sem a área Ao vivo: sem faixa");
@@ -627,6 +631,37 @@ namespace MiguelAngelusPress
                 Ok(sd2.Paroquia == nome0 && sd2.Epocas.Count == 0 && sd2.Areas.Last() == "pg-catequese" && sd2.Areas.Contains("sacramentos") == areasAntes.Contains("sacramentos"), "designer salva só o Estúdio (o nome da paróquia e as áreas ligadas não mudam)");
                 Ok(hist.Count >= 1 && hist[0].Resumo == "tirou as épocas" && hist[0].Quem.StartsWith("Dani") && hist[0].Antes.Epocas.Count == 3, "histórico: o estado anterior fica guardado para desfazer");
                 Ok(await Equipe.Entrar("marcio", "senha-de-teste-1") == null, "admin volta");
+                // (24/12/2026) 📰 matéria da paróquia: manchete por alguns dias (na frente das redes), página própria e Livro Tombo
+                var hoje6 = DateTime.Today.ToString("yyyy-MM-dd"); var antes10 = DateTime.Today.AddDays(-10).ToString("yyyy-MM-dd");
+                var linM = new List<LinhaPortal> { new LinhaPortal { Molde = "2-1", Colunas = {
+                    new List<BlocoCfg> { new BlocoCfg { Id = "manchetes" }, new BlocoCfg { Id = "materia-m1", Titulo = "Natal na Matriz", Texto = "A Missa **foi linda**.\n\nObrigado a todos.", Data = hoje6, Manchete = true, Dias = 3, Imagem = "embutido:brasao-paroquia.png", Livro = true } },
+                    new List<BlocoCfg> { new BlocoCfg { Id = "materia-m2", Titulo = "Festa antiga", Texto = "Já passou", Data = antes10, Manchete = true, Dias = 3 }, new BlocoCfg { Id = "materia-m3", Titulo = "Bazar da paróquia", Texto = "Sábado no salão", Data = hoje6, Dias = 99 } } } } };
+                var sm = await Entradas.LerSite(); sm.PortalLinhas = linM; sm.Epocas = new List<EpocaPortal>();
+                var nLivro = await Entradas.SalvarEstudio(sm, "matérias");
+                var smS = await Entradas.LerSite(); var m1 = smS.PortalLinhas[0].Colunas[0][1]; var m3 = smS.PortalLinhas[0].Colunas[1][1];
+                var rasM = (await Entradas.Todas()).ras.Where(e => e.Titulo == "Natal na Matriz").ToList();
+                Ok(nLivro == 1 && m1.Registro != "" && rasM.Count == 1 && rasM[0].Id == m1.Registro && rasM[0].Estado == "revisao" && rasM[0].Fotos.Count == 1 && rasM[0].Data == hoje6 && rasM[0].Texto.Contains("foi linda"), "matéria: \"Gravar no Livro Tombo\" vira um registro com a imagem, na revisão");
+                Ok(m3.Dias == 60 && m1.Dias == 3 && !m3.Manchete, "matéria: dias limitados (1 a 60)");
+                Ok(await Entradas.SalvarEstudio(await Entradas.LerSite(), "de novo") == 0 && (await Entradas.Todas()).ras.Count(e => e.Titulo == "Natal na Matriz") == 1, "matéria: salvar de novo não grava outra vez no Livro Tombo");
+                var aM = await Gerador.Gerar(await Entradas.LerSite(), (await Entradas.Todas()).pub, Gerador.MidiaPadrao); var iM = T(aM, "index.html");
+                var secM = iM.Substring(iM.IndexOf("<section class=\"pt-manchetes\">")); secM = secM.Substring(0, secM.IndexOf("</section>"));
+                // (os dados de teste têm uma Missa no ar: ela fica na frente de tudo e a matéria vem logo depois, antes das redes)
+                var noArM = secM.Contains("pt-noar"); var depoisM = noArM ? secM.Substring(secM.IndexOf("<div class=\"pt-lado\">") + 21) : secM.Substring(30);
+                Ok(depoisM.StartsWith($"<a class=\"pt-card {(noArM ? "pt-medio" : "pt-grande")} pt-materia\" href=\"materia-m1.html\">") && secM.Contains("img/brasao-paroquia.png") && !secM.Contains("materia-m2") && !secM.Contains("materia-m3"), "matéria: manchete no lugar da postagem mais nova das redes (a vencida não entra; a Missa no ar continua na frente)");
+                Ok(!iM.Contains("pt-materia-caixa\"><a class=\"pt-materia-img\" href=\"materia-m1.html\"") && iM.Contains("href=\"materia-m2.html\">Festa antiga</a>") && iM.Contains("href=\"materia-m3.html\">Bazar da paróquia</a>") && iM.Contains("Ler a matéria →"), "matéria: na manchete sai do lugar dela; as outras ficam como cartão");
+                Ok(aM.ContainsKey("materia-m1.html") && T(aM, "materia-m1.html").Contains("<h1>Natal na Matriz</h1>") && T(aM, "materia-m1.html").Contains("<strong>foi linda</strong>") && T(aM, "materia-m1.html").Contains("class=\"materia-img\"") && aM.ContainsKey("materia-m3.html"), "matéria: página própria com a imagem e o texto");
+                Ok(Gerador.ChaveManchetes(await Entradas.LerSite()) == "materia-m1", "matéria: a chave das manchetes de hoje (para atualizar sozinho quando muda)");
+                await Gerador.Previa(null, await Entradas.LerSite()); var pvM = File.ReadAllText(Path.Combine(Gerador.PastaPrevia, "index.html"));
+                Ok(pvM.Contains("<span class=\"est-bloco\" data-bloco=\"materia-m1\"><a class=\"pt-card pt-") && pvM.Contains("pt-materia\" href=\"materia-m1.html\""), "matéria: na prévia, clicar na manchete escolhe a matéria");
+                // duas matérias: a mais nova grande, a outra ao lado, e só uma postagem das redes sobra ao lado
+                var sm2 = await Entradas.LerSite(); sm2.PortalLinhas[0].Colunas[1][0].Data = DateTime.Today.AddDays(-1).ToString("yyyy-MM-dd"); await Entradas.SalvarEstudio(sm2, "duas");
+                var iM2 = T(await Gerador.Gerar(await Entradas.LerSite(), (await Entradas.Todas()).pub, Gerador.MidiaPadrao), "index.html");
+                var sec2 = iM2.Substring(iM2.IndexOf("<section class=\"pt-manchetes\">")); sec2 = sec2.Substring(0, sec2.IndexOf("</section>"));
+                var lado2 = sec2.Substring(sec2.IndexOf("<div class=\"pt-lado\">"));
+                var i1 = sec2.IndexOf("href=\"materia-m1.html\""); var i2m = sec2.IndexOf("href=\"materia-m2.html\""); var iRede = sec2.IndexOf("rede-");
+                Ok(i1 > 0 && i2m > i1 && (iRede < 0 || iRede > i2m) && System.Text.RegularExpressions.Regex.Matches(lado2, "class=\"pt-card pt-medio").Count <= 3, "matéria: as manuais vão primeiro (a mais nova antes), as redes ficam para trás");
+                File.WriteAllText(Path.Combine(saida, "estudio-materia.html"), iM2); File.WriteAllText(Path.Combine(saida, "materia-m1.html"), T(aM, "materia-m1.html"));
+                await Entradas.ExcluirRascunho(m1.Registro);
                 // tudo de volta: sem nada do Estúdio, o portal de fábrica de novo
                 Ok(T(await GerarCom(x => { x.PortalLinhas = new List<LinhaPortal>(); x.Paginas = new List<PaginaLivre>(); x.Epocas = new List<EpocaPortal>(); x.Aparencia = new AparenciaCfg(); x.Areas = areasAntes; }), "index.html") == fabrica, "estúdio F3/F4: sem nada guardado, o portal de fábrica continua igual");
                 s = await Entradas.LerSite(); s.Layout = "blocos"; await Entradas.SalvarSite(s);

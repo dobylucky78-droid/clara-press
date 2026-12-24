@@ -369,6 +369,9 @@ namespace MiguelAngelusPress
                 // (F4) 📄 páginas montadas no Estúdio (existem mesmo fora do menu, para link)
                 foreach (var p in s.Paginas ?? new List<PaginaLivre>())
                     Txt("pagina-" + p.Id + ".html", Pagina(s, p.Titulo, "", "pg-" + p.Id, PaginaLivreHtml(s, pub, qr, p), Tem(p.Resumo) ? p.Resumo : null));
+                // (24/12/2026) 📰 cada matéria da paróquia tem a sua página (o cartão das Manchetes abre nela)
+                foreach (var m in Materias(s))
+                    Txt(ArquivoMateria(m), Pagina(s, m.Titulo, "", "inicio", PaginaMateria(m), Tem(m.Texto) ? TextoPuro(m.Texto, 160) : null));
                 foreach (var a in AreasDo(s).Where(a => a != "livro" && PaginaArea.ContainsKey(a)))
                     Txt(PaginaArea[a], Pagina(s, a == "jubileu" && Tem(s.JubileuTitulo) ? s.JubileuTitulo : NomeArea(a), "", a, a == "jubileu" ? PaginaJubileu(s, pub) : PaginaDaArea(s, a, qr)));
                 if (AreasDo(s).Contains("pastorais"))
@@ -887,7 +890,7 @@ namespace MiguelAngelusPress
                             if (noAr == null && prox == null && ult == null) break;
                             c.Append("<section><h2 class=\"faixa\">Ao vivo</h2><div class=\"aovivo folha\">");
                             if (noAr != null) c.Append($"<div class=\"aovivo-agora\" data-ate=\"{Ate(noAr, 4)}\"><span class=\"aovivo-selo\">● Ao vivo agora</span><h3>{H(noAr.Titulo)}</h3><a class=\"botao\" href=\"{H(noAr.Link)}\" target=\"_blank\" rel=\"noopener\">Assistir agora</a></div>");
-                            if (prox != null) c.Append($"<div class=\"aovivo-prox\" data-ate=\"{Ate(prox, 3)}\"><span class=\"aovivo-rotulo\">Próxima transmissão</span><h3>{H(prox.Titulo)}</h3><p>{H(QuandoLive(prox))}</p><a href=\"{H(prox.Link)}\" target=\"_blank\" rel=\"noopener\">Lembrar no YouTube →</a></div>");
+                            if (prox != null) c.Append($"<div class=\"aovivo-prox\" data-ate=\"{Ate(prox, 3)}\">{CapaLive(prox)}<span class=\"aovivo-rotulo\">Próxima transmissão</span><h3>{H(prox.Titulo)}</h3><p>{H(QuandoLive(prox))}</p><a href=\"{H(prox.Link)}\" target=\"_blank\" rel=\"noopener\">Lembrar no YouTube →</a></div>");
                             if (noAr == null && prox == null && ult != null) c.Append("<div class=\"aovivo-ult\"><span class=\"aovivo-rotulo\">Última transmissão</span><div class=\"posts-rede\">" + CartaoRede(ult) + "</div></div>");
                             c.Append("</div>");
                             if (areas.Contains("aovivo")) c.Append("<p class=\"mais\"><a href=\"ao-vivo.html\">Todas as transmissões →</a></p>");
@@ -983,7 +986,7 @@ namespace MiguelAngelusPress
                         if (ag.Count > 0)
                         {
                             c.Append("<section><h2 class=\"faixa\">Próximas transmissões</h2><div class=\"aovivo folha\">");
-                            foreach (var l in ag) c.Append($"<div class=\"aovivo-prox\" data-ate=\"{Ate(l, 3)}\"><h3>{H(l.Titulo)}</h3><p>{H(QuandoLive(l))}</p><a href=\"{H(l.Link)}\" target=\"_blank\" rel=\"noopener\">Lembrar no YouTube →</a></div>");
+                            foreach (var l in ag) c.Append($"<div class=\"aovivo-prox\" data-ate=\"{Ate(l, 3)}\">{CapaLive(l)}<h3>{H(l.Titulo)}</h3><p>{H(QuandoLive(l))}</p><a href=\"{H(l.Link)}\" target=\"_blank\" rel=\"noopener\">Lembrar no YouTube →</a></div>");
                             c.Append("</div></section>");
                         }
                         var grav = Gravadas().Take(12).ToList();
@@ -1077,6 +1080,12 @@ namespace MiguelAngelusPress
             return rascunho == null ? "index.html" : $"registro/{rascunho.Id}.html";
         }
 
+        // (24/12/2026) a capa da transmissão agendada (a miniatura que o YouTube já mostra na página da live), clicável, com o ▶;
+        // se a imagem não carregar, ela some sozinha e fica só o texto
+        static string CapaLive(LiveSite l) => System.Text.RegularExpressions.Regex.IsMatch(l.Id ?? "", "^[A-Za-z0-9_-]{11}$")
+            ? $"<a class=\"live-capa\" href=\"{H(l.Link)}\" target=\"_blank\" rel=\"noopener\" aria-hidden=\"true\" tabindex=\"-1\"><img src=\"https://i.ytimg.com/vi/{l.Id}/hqdefault.jpg\" alt=\"\" loading=\"lazy\" onerror=\"this.parentNode.remove()\"><span class=\"pt-play\">▶</span></a>"
+            : "";
+        public static string ArqManchetes => Path.Combine(Program.PastaSite, "manchetes-no-ar.txt");
         public static async Task PublicarSite(Action<string> andamento, string mensagem)
         {
             andamento?.Invoke("montando as páginas…");
@@ -1088,6 +1097,8 @@ namespace MiguelAngelusPress
             foreach (var k in (await Repos.Site.Listar()).Keys)
                 if (!arq.ContainsKey(k) && k != "LEIA-ME.md" && k != "README.md") mud[k] = null;   // o que saiu do site
             var mudou = await Repos.Site.Gravar(mud, mensagem, Equipe.Logado?.Nome ?? "Clara Press");
+            // (24/12/2026) as matérias que estão nas Manchetes neste site no ar: quando o dia muda e uma entra ou sai, a varredura atualiza
+            try { File.WriteAllText(ArqManchetes, ChaveManchetes(s)); } catch { }
             andamento?.Invoke(mudou ? "site atualizado — em cerca de 1 minuto aparece no endereço" : "o site já estava igual");
         }
     }

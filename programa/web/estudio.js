@@ -24,7 +24,16 @@ function esRand() { return Math.random().toString(36).slice(2, 8).replace(/[^a-z
 function esCopia(x) { return JSON.parse(JSON.stringify(x)); }
 function esCfg(b) {
   return { id: b.id, titulo: b.titulo || '', qtd: +b.qtd || 0, variante: b.variante || '', aparelho: b.aparelho || '', de: b.de || '', ate: b.ate || '',
-    celular: b.celular || '', texto: b.texto || '', link: b.link || '', imagem: b.imagem || '', data: b.data || '' };
+    celular: b.celular || '', texto: b.texto || '', link: b.link || '', imagem: b.imagem || '', data: b.data || '',
+    manchete: !!b.manchete, dias: +b.dias || 0, livro: !!b.livro, registro: b.registro || '' };
+}
+function esHoje() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function esDataBr(iso) { return /^\d{4}-\d\d-\d\d$/.test(iso || '') ? iso.slice(8) + '/' + iso.slice(5, 7) : ''; }
+// (24/12/2026) 📰 o último dia da matéria nas Manchetes (o dia dela + dias − 1)
+function esFimManchete(b) {
+  if (!b.data) return '';
+  const d = new Date(b.data + 'T12:00:00'); d.setDate(d.getDate() + Math.max(1, b.dias || 7) - 1);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
 function esNCol(molde) { return molde.split('-').length; }
 function esArrumar(linhas) {
@@ -122,7 +131,9 @@ function esRotulo(b) {
 }
 function esItemHtml(b, li, ci) {
   const c = esNomeBloco(b.id), apertado = esEstreita(li, ci) && ES_LARGOS.includes(esTipo(b.id));
-  const marcas = (b.aparelho === 'pc' ? '🖥 só computador ' : b.aparelho === 'cel' ? '📱 só celular ' : '') + (b.celular === 'topo' ? '⤒ sobe no celular ' : '')
+  const mat = esTipo(b.id) === 'materia', fim = mat && b.manchete ? esFimManchete(b) : '';
+  const marcas = (fim ? (fim < esHoje() ? '📰 saiu das manchetes ' : '📰 manchete até ' + esDataBr(fim) + ' ') : '') + (mat && (b.registro || b.livro) ? '📜 Livro Tombo ' : '')
+    + (b.aparelho === 'pc' ? '🖥 só computador ' : b.aparelho === 'cel' ? '📱 só celular ' : '') + (b.celular === 'topo' ? '⤒ sobe no celular ' : '')
     + (b.de || b.ate ? '📅 com datas ' : '') + (!esNovo(b.id) && (b.titulo || b.qtd || b.variante) ? '⚙' : '');
   return `<li class="est-item${ES.sel === b.id ? ' sel' : ''}" data-id="${b.id}" title="${esc(c.desc)}"><span class="est-alca"></span>
     <span class="est-txt"><span class="est-nome">${esc(esRotulo(b))}</span>${marcas ? `<span class="est-marcas">${marcas.trim()}</span>` : ''}${apertado ? '<span class="est-largo">⚠ apertado aqui</span>' : ''}</span></li>`;
@@ -140,10 +151,21 @@ function esAjusteHtml() {
     botao: esCampo('Texto do botão', `<input data-a="texto" maxlength="60" value="${esc(b.texto)}" placeholder="Inscreva-se">`) + esCampo('Para onde vai', `<input data-a="link" maxlength="500" value="${esc(b.link)}">${linkDica}`),
     video: esCampo('Endereço do vídeo no YouTube', `<input data-a="link" maxlength="500" value="${esc(b.link)}" placeholder="https://www.youtube.com/watch?v=…">`) + esCampo('Legenda (opcional)', `<input data-a="texto" maxlength="200" value="${esc(b.texto)}">`),
     contagem: esCampo('A data', `<input type="date" data-a="data" value="${b.data}">`) + esCampo('Frase (opcional)', `<input data-a="texto" maxlength="200" value="${esc(b.texto)}" placeholder="para a Festa de São José">`),
+    // (24/12/2026) 📰 matéria da paróquia: imagem de destaque, texto, página própria; manchete por alguns dias; Livro Tombo
+    materia: `<div class="est-imagem"><img class="est-mini" alt="" ${b.imagem ? '' : 'hidden'}><button type="button" data-imagem>${b.imagem ? 'Trocar a imagem de destaque…' : 'Escolher a imagem de destaque…'}</button></div>`
+      + esCampo('Dia da matéria', `<input type="date" data-a="data" value="${b.data}">`)
+      + esCampo('Texto', `<textarea data-a="texto" rows="7" maxlength="4000" placeholder="Parágrafos separados por uma linha em branco; **negrito**">${esc(b.texto)}</textarea><span class="dica">O começo aparece no cartão; o texto todo, na página da matéria.</span>`)
+      + esCampo('Link "Saiba mais" (opcional)', `<input data-a="link" maxlength="500" value="${esc(b.link)}">${linkDica}`)
+      + `<div class="est-materia-op"><label class="est-check"><input type="checkbox" data-a="manchete"${b.manchete ? ' checked' : ''}> 📰 Pôr nas Manchetes</label>
+        ${b.manchete ? `<label class="est-dias">por <input type="number" data-a="dias" min="1" max="60" value="${b.dias || 7}"> dias</label>
+        <p class="dica">${b.data ? `Fica na frente das postagens das redes de ${esDataBr(b.data)} até ${esDataBr(esFimManchete(b))}; depois volta para o lugar dela na página. A Missa ao vivo continua na frente de tudo.` : 'Escolha o dia da matéria: a contagem dos dias começa nele.'}</p>` : ''}</div>`
+      + `<div class="est-materia-op">${b.registro
+        ? `<p class="dica">📜 Já está no Livro Tombo (registro <b>${esc(b.registro)}</b>). Mudanças feitas aqui não passam para lá: edite o registro no 📜 Livro Tombo.</p>`
+        : `<label class="est-check"><input type="checkbox" data-a="livro"${b.livro ? ' checked' : ''}> 📜 Gravar também no Livro Tombo</label><p class="dica">Ao 💾 Salvar, vira um registro do Livro Tombo (com a imagem) e vai para a revisão, como os outros.</p>`}</div>`,
   }[tipo] || '';
   return `<div class="est-ajuste" data-id="${b.id}"><h4>${esc(c.nome)}</h4><p class="dica">${esc(c.desc)}</p>
     ${apertado ? '<p class="est-largo">⚠ Este bloco foi feito para coluna larga: numa coluna estreita ele fica apertado.</p>' : ''}
-    ${o.titulo ? esCampo(esNovo(b.id) ? 'Título (opcional)' : 'Título', `<input data-a="titulo" maxlength="80" value="${esc(b.titulo)}" placeholder="${esNovo(b.id) ? '' : esc(c.nome)}">`) : ''}
+    ${o.titulo ? esCampo(tipo === 'materia' ? 'Título da matéria' : esNovo(b.id) ? 'Título (opcional)' : 'Título', `<input data-a="titulo" maxlength="${tipo === 'materia' ? 140 : 80}" value="${esc(b.titulo)}" placeholder="${esNovo(b.id) ? '' : esc(c.nome)}">`) : ''}
     ${conteudo}
     ${o.max ? esCampo(`Quantos ${esc(o.conta)}`, `<input type="number" data-a="qtd" min="1" max="${o.max}" value="${b.qtd || ''}" placeholder="${o.qtd} (de fábrica)">`) : ''}
     ${o.variantes && o.variantes.length ? esCampo('Jeito', `<select data-a="variante">${o.variantes.map(v => `<option value="${v.id}"${v.id === b.variante ? ' selected' : ''}>${esc(v.nome)}</option>`).join('')}</select>`) : ''}
@@ -205,8 +227,10 @@ function esDesenharBlocos() {
 
   const aj = z.querySelector('.est-ajuste'); if (!aj) return;
   const b = esAchar(ES.sel).b;
-  aj.querySelectorAll('[data-a]').forEach(c => c.addEventListener(c.tagName === 'SELECT' || c.type === 'date' ? 'change' : 'input', () => {
-    const a = c.dataset.a; b[a] = a === 'qtd' ? Math.max(0, parseInt(c.value, 10) || 0) : c.value;
+  aj.querySelectorAll('[data-a]').forEach(c => c.addEventListener(c.tagName === 'SELECT' || c.type === 'date' || c.type === 'checkbox' || c.type === 'number' ? 'change' : 'input', () => {
+    const a = c.dataset.a;
+    b[a] = c.type === 'checkbox' ? c.checked : a === 'qtd' ? Math.max(0, parseInt(c.value, 10) || 0) : a === 'dias' ? Math.min(60, Math.max(1, parseInt(c.value, 10) || 7)) : c.value;
+    if (a === 'manchete' && b.manchete && !b.dias) b.dias = 7;
     esMudou();
     if (a === 'titulo' || a === 'texto') { const n = z.querySelector(`.est-col .est-item[data-id="${b.id}"] .est-nome`); if (n) n.textContent = esRotulo(b); }
     else if (a !== 'qtd' && a !== 'link') esDesenharBlocos();
@@ -227,6 +251,7 @@ function esBlocoDe(id) {
     const tipo = id.slice(5), b = esCfg({ id: tipo + '-' + esRand() });
     if (tipo === 'texto') b.texto = 'Escreva aqui o seu texto.';
     if (tipo === 'botao') b.texto = 'Saiba mais';
+    if (tipo === 'materia') Object.assign(b, { titulo: 'Título da matéria', texto: 'Escreva aqui o texto da matéria.', data: esHoje(), dias: 7 });
     return b;
   }
   return esCfg({ id });
@@ -236,7 +261,7 @@ function esMexer(mv) {
   const p = esAchar(ES.sel); if (!p) return;
   const col = ES.linhas[p.li].colunas[p.ci];
   if (mv === 'fechar') { ES.sel = null; esDesenharBlocos(); esMarcar(false); return; }
-  if (mv === 'limpar') { const g = esCfg({ id: p.b.id }); for (const k of ['texto', 'link', 'imagem', 'data']) g[k] = p.b[k]; Object.assign(p.b, g); }
+  if (mv === 'limpar') { const g = esCfg({ id: p.b.id }); for (const k of ['texto', 'link', 'imagem', 'data'].concat(esTipo(p.b.id) === 'materia' ? ['titulo', 'manchete', 'dias', 'livro', 'registro'] : [])) g[k] = p.b[k]; Object.assign(p.b, g); }
   else if (mv === 'fora') { col.splice(p.bi, 1); ES.sel = null; }
   else if (mv === 'cima' || mv === 'baixo') {
     const d = mv === 'cima' ? -1 : 1, j = p.bi + d;
@@ -516,9 +541,11 @@ $('#estSalvar').addEventListener('click', async () => {
     const base = await pedir('site'), s = esColetar(base);
     const ep = ES.alvo && esEpocaAtual(), pg = esPaginaAtual();
     const resumo = { inicio: ep ? 'layout ' + ep.nome : 'página inicial', paginas: pg ? 'página ' + pg.titulo : 'páginas', menu: 'menu', aparencia: 'aparência' }[ES.vista] || 'layout';
-    await trabalhar('Salvando…', () => pedir('salvarEstudio', { site: s, resumo }));
-    ES.site = await pedir('site'); ES.sujo = false; $('#estEstado').textContent = 'salvo ✓';
-    aviso(podePublicar() ? 'Salvo. Use ⟳ Atualizar o site para mandar para o ar.' : 'Salvo. Peça a um revisor ou ao administrador para ⟳ Atualizar o site.');
+    const r = await trabalhar('Salvando…', () => pedir('salvarEstudio', { site: s, resumo }));
+    // recarrega do que foi salvo: as matérias que foram para o Livro Tombo voltam com o número do registro (não grava duas vezes)
+    const sel = ES.sel; esCarregarDe(await pedir('site')); ES.sel = sel; esDesenharBlocos(); ES.sujo = false; $('#estEstado').textContent = 'salvo ✓';
+    const nl = r && r.noLivro ? ` ${r.noLivro === 1 ? 'A matéria foi' : r.noLivro + ' matérias foram'} para a revisão no 📜 Livro Tombo.` : '';
+    aviso((podePublicar() ? 'Salvo. Use ⟳ Atualizar o site para mandar para o ar.' : 'Salvo. Peça a um revisor ou ao administrador para ⟳ Atualizar o site.') + nl);
   } catch (e) { $('#estErro').textContent = e.message; }
 });
 // 🕘 histórico: o que estava salvo antes de cada vez que alguém salvou no Estúdio

@@ -193,6 +193,7 @@ namespace MiguelAngelusPress
             ["secretaria"] = (true, 0, 0, "", new string[0]),
             // (F3) blocos novos: podem entrar quantos quiser (o id é tipo-xxxx); o título é opcional
             ["texto"] = (true, 0, 0, "", new[] { "=Numa caixa", "solto=Solto, sem caixa" }),
+            ["materia"] = (true, 0, 0, "", new string[0]),
             ["banner"] = (true, 0, 0, "", new string[0]),
             ["botao"] = (true, 0, 0, "", new[] { "=Centralizado", "largo=Largura toda" }),
             ["video"] = (true, 0, 0, "", new string[0]),
@@ -202,6 +203,7 @@ namespace MiguelAngelusPress
         public static readonly (string id, string nome, string desc)[] BlocosNovos =
         {
             ("texto", "✍ Texto livre", "Um aviso ou um texto curto, com **negrito** e parágrafos"),
+            ("materia", "📰 Matéria da paróquia", "Texto com imagem de destaque e página própria; pode ir para as Manchetes por alguns dias e ficar no Livro Tombo"),
             ("banner", "🖼 Imagem / banner", "Uma imagem larga, com link se quiser"),
             ("botao", "🔘 Botão de chamada", "Um botão grande para uma página ou um formulário"),
             ("video", "▶ Vídeo do YouTube", "Um vídeo do YouTube na página (cole o endereço)"),
@@ -278,9 +280,10 @@ namespace MiguelAngelusPress
             var o = OpcoesBloco[TipoBloco(b.Id)];
             static string Data(string d) => DateTime.TryParseExact(d ?? "", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _) ? d : "";
             var t = (b.Titulo ?? "").Trim();
+            var mat = TipoBloco(b.Id) == "materia";
             return new BlocoCfg
             {
-                Id = b.Id, Titulo = o.titulo ? (t.Length > 80 ? t.Substring(0, 80) : t) : "",
+                Id = b.Id, Titulo = o.titulo ? Corte(t, mat ? 140 : 80) : "",
                 Qtd = o.max > 0 ? Math.Clamp(b.Qtd, 0, o.max) : 0,
                 Variante = o.variantes.Any(v => v.Split('=')[0] == (b.Variante ?? "")) ? b.Variante ?? "" : "",
                 Aparelho = b.Aparelho == "pc" || b.Aparelho == "cel" ? b.Aparelho : "",
@@ -289,6 +292,8 @@ namespace MiguelAngelusPress
                 Texto = Corte(b.Texto, 4000), Link = LinkSeguro(b.Link),
                 Imagem = Regex.IsMatch(b.Imagem ?? "", "^(embutido:)?[a-zA-Z0-9._-]{1,80}$") ? b.Imagem : "",
                 Data = Data(b.Data),
+                Manchete = mat && b.Manchete, Dias = mat ? Math.Clamp(b.Dias <= 0 ? 7 : b.Dias, 1, 60) : 0,
+                Livro = mat && b.Livro, Registro = mat && Regex.IsMatch(b.Registro ?? "", "^[a-z0-9-]{1,80}$") ? b.Registro : "",
             };
         }
         static string Corte(string t, int max) { t = (t ?? "").Trim(); return t.Length > max ? t.Substring(0, max) : t; }
@@ -369,8 +374,40 @@ namespace MiguelAngelusPress
         }
         // as imagens dos blocos 🖼 (carregadas no Gerar antes de montar as páginas): nome guardado → caminho no site
         static Dictionary<string, string> imagensBloco = new Dictionary<string, string>();
-        static IEnumerable<string> ImagensDosBlocos(SiteCfg s) => LinhasPortal(s).Concat((s.Paginas ?? new List<PaginaLivre>()).SelectMany(p => ArrumarLinhas(p.Linhas)))
-            .SelectMany(l => l.Colunas).SelectMany(c => c).Where(b => TipoBloco(b.Id) == "banner" && b.Imagem != "").Select(b => b.Imagem).Distinct();
+        static IEnumerable<string> ImagensDosBlocos(SiteCfg s) => TodosBlocos(s).Where(b => (TipoBloco(b.Id) == "banner" || TipoBloco(b.Id) == "materia") && b.Imagem != "").Select(b => b.Imagem).Distinct();
+        // todos os blocos do site: o layout em uso, o normal, os das épocas e os das páginas (o layout em uso primeiro)
+        static IEnumerable<BlocoCfg> TodosBlocos(SiteCfg s) => LinhasPortal(s).Concat(ArrumarLinhas(s.PortalLinhas))
+            .Concat((s.Epocas ?? new List<EpocaPortal>()).SelectMany(e => ArrumarLinhas(e.Linhas))).Concat((s.Paginas ?? new List<PaginaLivre>()).SelectMany(p => ArrumarLinhas(p.Linhas)))
+            .SelectMany(l => l.Colunas).SelectMany(c => c);
+
+        // ---------------------------------------------------------------- (24/12/2026) 📰 matérias da paróquia
+        // cada matéria tem a sua página (materia-xxxx.html); marcada como manchete, fica nas Manchetes do dia dela até "Dias" depois,
+        // à frente das postagens das redes (a Missa no ar continua na frente de tudo)
+        public static List<BlocoCfg> Materias(SiteCfg s) => TodosBlocos(s).Where(b => TipoBloco(b.Id) == "materia" && Tem(b.Titulo)).GroupBy(b => b.Id).Select(g => g.First()).ToList();
+        static string ArquivoMateria(BlocoCfg b) => b.Id + ".html";
+        public static string FimManchete(BlocoCfg b) => b.Data == "" ? "" : Dia(b.Data).AddDays(Math.Max(1, b.Dias) - 1).ToString("yyyy-MM-dd");
+        static bool NaManchete(BlocoCfg b, string hoje, bool previa)
+            => b.Manchete && b.Data != "" && string.CompareOrdinal(hoje, FimManchete(b)) <= 0 && (previa || string.CompareOrdinal(b.Data, hoje) <= 0);
+        // as matérias que estão nas Manchetes hoje (no layout em uso): quando muda, o Press atualiza o site sozinho
+        public static string ChaveManchetes(SiteCfg s) => string.Join(",", ArrumarLinhas(LinhasPortal(s)).SelectMany(l => l.Colunas).SelectMany(c => c)
+            .Where(b => TipoBloco(b.Id) == "materia" && Tem(b.Titulo) && NaManchete(b, AgendaSite.Hoje, false)).Select(b => b.Id).OrderBy(x => x, StringComparer.Ordinal));
+        static string DataMateria(BlocoCfg b) => b.Data == "" ? "" : Dia(b.Data).ToString("d 'de' MMMM 'de' yyyy", pt);
+        static string MancheteMateria(BlocoCfg b, bool grande)
+        {
+            imagensBloco.TryGetValue(b.Imagem ?? "", out var src);
+            return $"<a class=\"pt-card {(grande ? "pt-grande" : "pt-medio")} pt-materia\" href=\"{H(ArquivoMateria(b))}\">"
+                + (src != null ? $"<span class=\"pt-img\"><img src=\"{H(src)}\" alt=\"\" loading=\"{(grande ? "eager" : "lazy")}\"></span>" : "<span class=\"pt-img sem\" aria-hidden=\"true\">📰</span>")
+                + $"<span class=\"pt-txt\">{Chapeu("📰 Da paróquia", "materia")}<span class=\"pt-titulo\">{H(b.Titulo)}</span><span class=\"pt-data\">{H(DataMateria(b))}</span></span></a>";
+        }
+        static string PaginaMateria(BlocoCfg b)
+        {
+            imagensBloco.TryGetValue(b.Imagem ?? "", out var src);
+            return $"<article class=\"materia folha\">{Chapeu("📰 Da paróquia", "materia")}<h1>{H(b.Titulo)}</h1>{(b.Data != "" ? $"<p class=\"materia-data\">{H(DataMateria(b))}</p>" : "")}"
+                + (src != null ? $"<img class=\"materia-img\" src=\"{H(src)}\" alt=\"\">" : "")
+                + $"<div class=\"materia-texto\">{Marcacao(b.Texto)}</div>"
+                + (b.Link != "" ? $"<p class=\"materia-link\"><a class=\"botao\" href=\"{H(b.Link)}\"{(b.Link.StartsWith("http") ? " target=\"_blank\" rel=\"noopener\"" : "")}>Saiba mais</a></p>" : "")
+                + "<p class=\"materia-volta\"><a href=\"index.html\">← Voltar para o início</a></p></article>\n";
+        }
 
         // na prévia do estúdio: cada bloco marcado (clicar escolhe no painel) e a rolagem guardada (AsyncLocal: não vaza para o site publicado)
         static readonly System.Threading.AsyncLocal<bool> marcarBlocos = new System.Threading.AsyncLocal<bool>();
@@ -400,20 +437,28 @@ namespace MiguelAngelusPress
             // ---- manchete (montada antes de tudo: as postagens dela não se repetem nas faixas das redes)
             var usados = new HashSet<PostRede>();
             var manchetes = new StringBuilder();
+            // (24/12/2026) 📰 as matérias marcadas como manchete passam à frente das redes (a mais nova primeiro) e saem do lugar delas
+            var naManchete = new HashSet<string>();
+            string Marca(BlocoCfg b, string h) => marcar ? $"<span class=\"est-bloco\" data-bloco=\"{b.Id}\">{h}</span>" : h;
             if (Ver("manchetes"))
             {
+                var mats = naPagina.Values.Where(b => TipoBloco(b.Id) == "materia" && Tem(b.Titulo) && NaManchete(b, hoje, marcar)).OrderByDescending(b => b.Data, StringComparer.Ordinal).ToList();
+                var vagas = noAr == null ? 2 : 3;
                 var man = new StringBuilder();
+                var matLado = new List<BlocoCfg>();
+                if (noAr == null && mats.Count > 0) { man.Append(Marca(mats[0], MancheteMateria(mats[0], true))); naManchete.Add(mats[0].Id); }
+                foreach (var m in mats.Where(m => !naManchete.Contains(m.Id)).Take(vagas)) { matLado.Add(m); naManchete.Add(m.Id); }
                 if (noAr != null)
                     man.Append($"<a class=\"pt-card pt-grande pt-noar\" href=\"{H(noAr.Link)}\" target=\"_blank\" rel=\"noopener\" data-ate=\"{Ate(noAr, 4)}\"><span class=\"pt-img\"><img src=\"https://i.ytimg.com/vi/{H(noAr.Id)}/hqdefault.jpg\" alt=\"\" loading=\"eager\"><span class=\"pt-play\" aria-hidden=\"true\">▶</span></span>"
                         + $"<span class=\"pt-txt\">{Chapeu("● Ao vivo agora", "aovivo")}<span class=\"pt-titulo\">{H(noAr.Titulo)}</span><span class=\"pt-data\">Assistir agora no YouTube →</span></span></a>");
                 var comCapa = posts.Where(p => p.Capa != "").ToList();
                 var primeira = comCapa.FirstOrDefault() ?? posts.FirstOrDefault();
-                if (noAr == null && primeira != null) { man.Append(MancheteRede(primeira, true)); usados.Add(primeira); }
-                var lado = posts.Where(p => !usados.Contains(p)).OrderByDescending(p => p.Capa != "").ThenByDescending(p => p.Data).Take(noAr == null ? 2 : 3).OrderByDescending(p => p.Data).ToList();
+                if (noAr == null && primeira != null && man.Length == 0) { man.Append(MancheteRede(primeira, true)); usados.Add(primeira); }
+                var lado = posts.Where(p => !usados.Contains(p)).OrderByDescending(p => p.Capa != "").ThenByDescending(p => p.Data).Take(vagas - matLado.Count).OrderByDescending(p => p.Data).ToList();
                 foreach (var p in lado) usados.Add(p);
                 string destaque = "";
                 if (noAr == null && proxLive != null)
-                    destaque = $"<div class=\"pt-destaque\" data-ate=\"{Ate(proxLive, 3)}\">{Chapeu("📡 Próxima transmissão")}<h3>{H(proxLive.Titulo)}</h3><p>{H(QuandoLive(proxLive))}</p><a class=\"botao\" href=\"{H(proxLive.Link)}\" target=\"_blank\" rel=\"noopener\">Lembrar no YouTube</a></div>";
+                    destaque = $"<div class=\"pt-destaque pt-live\" data-ate=\"{Ate(proxLive, 3)}\">{CapaLive(proxLive)}{Chapeu("📡 Próxima transmissão")}<h3>{H(proxLive.Titulo)}</h3><p>{H(QuandoLive(proxLive))}</p><a class=\"botao\" href=\"{H(proxLive.Link)}\" target=\"_blank\" rel=\"noopener\">Lembrar no YouTube</a></div>";
                 else if (abertas.Count > 0)
                 {
                     var k = abertas[0];
@@ -421,11 +466,17 @@ namespace MiguelAngelusPress
                 }
                 else if (cartazes.FirstOrDefault() is EventoSite ev)
                     destaque = $"<a class=\"pt-destaque camp\" href=\"#eventos\"><img src=\"agenda/{H(ev.Cartaz)}\" alt=\"\">{Chapeu("🎉 " + QuandoEvento(ev))}<h3>{H(ev.Titulo)}</h3></a>";
-                if (man.Length > 0 || lado.Count > 0)
+                if (man.Length > 0 || lado.Count > 0 || matLado.Count > 0)
                 {
                     manchetes.Append("<section class=\"pt-manchetes\">");
                     manchetes.Append(man);
-                    if (lado.Count > 0) { manchetes.Append("<div class=\"pt-lado\">"); foreach (var p in lado) manchetes.Append(MancheteRede(p, false)); manchetes.Append("</div>"); }
+                    if (lado.Count > 0 || matLado.Count > 0)
+                    {
+                        manchetes.Append("<div class=\"pt-lado\">");
+                        foreach (var m in matLado) manchetes.Append(Marca(m, MancheteMateria(m, false)));
+                        foreach (var p in lado) manchetes.Append(MancheteRede(p, false));
+                        manchetes.Append("</div>");
+                    }
                     if (destaque != "") manchetes.Append(destaque);
                     manchetes.Append("</section>\n");
                 }
@@ -441,6 +492,16 @@ namespace MiguelAngelusPress
                     case "texto":
                         if (!Tem(b.Texto)) return "";
                         return $"<section class=\"{(b.Variante == "solto" ? "pt-secao" : "pt-caixa")} pt-texto\">{(Tem(b.Titulo) ? $"<h2 class=\"pt-faixa\">{H(b.Titulo)}</h2>" : "")}{Marcacao(b.Texto)}</section>\n";
+                    case "materia":
+                        {
+                            // nas Manchetes ela sai do lugar dela (não aparece duas vezes); fora delas, um cartão com o começo do texto
+                            if (!Tem(b.Titulo) || naManchete.Contains(b.Id)) return "";
+                            imagensBloco.TryGetValue(b.Imagem ?? "", out var src);
+                            var url = H(ArquivoMateria(b));
+                            return $"<section class=\"pt-caixa pt-materia-caixa\">{(src != null ? $"<a class=\"pt-materia-img\" href=\"{url}\"><img src=\"{H(src)}\" alt=\"\" loading=\"lazy\"></a>" : "")}"
+                                + $"<div class=\"pt-materia-txt\">{Chapeu("📰 Da paróquia", "materia")}<h2 class=\"pt-materia-tit\"><a href=\"{url}\">{H(b.Titulo)}</a></h2>{(b.Data != "" ? $"<p class=\"pt-data\">{H(DataMateria(b))}</p>" : "")}"
+                                + $"{(Tem(b.Texto) ? $"<p>{H(TextoPuro(b.Texto, 240))}</p>" : "")}<a class=\"pt-mais\" href=\"{url}\">Ler a matéria →</a></div></section>\n";
+                        }
                     case "banner":
                         {
                             if (!imagensBloco.TryGetValue(b.Imagem ?? "", out var src) || src == null) return "";

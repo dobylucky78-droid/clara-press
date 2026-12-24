@@ -82,6 +82,9 @@ namespace MiguelAngelusPress
             if (!soAoVivo && (s.Portal || manual) && await CampanhasSite.Varrer(manual ? Andamento : null, manual) && s.Portal) oQue.Add("Campanhas");
             if (!soAoVivo && (s.Portal || manual) && s.FontesNoticias.Count > 0 && await Noticias.Varrer(s.FontesNoticias, manual ? Andamento : null) && s.Portal) oQue.Add("Notícias da Igreja");
             if ((Usa("aovivo") || manual) && await AoVivo.Varrer(manual ? Andamento : null, manual) && Usa("aovivo")) oQue.Add("Ao vivo");
+            // (24/12/2026) 📰 com a virada do dia, uma matéria entrou ou saiu das Manchetes
+            if (!soAoVivo && s.Portal)
+                try { var ch = Gerador.ChaveManchetes(s); var antes = File.Exists(Gerador.ArqManchetes) ? File.ReadAllText(Gerador.ArqManchetes) : null; if (antes != null && antes != ch) oQue.Add("Manchetes"); } catch { }
             if (oQue.Count > 0)
                 try
                 {
@@ -431,7 +434,7 @@ case "previaSite":
                         return "https://previa.local/" + await Gerador.Previa(null, s, S(m, "pagina"), m["epoca"] is JsonNode ep ? ep.GetValue<string>() : null);
                     }
                 // (24/12/2026, F4) o 🏠 Estúdio salva só o que é dele (o designer também pode); o histórico guarda o estado anterior
-                case "salvarEstudio": PrecisaLogin(); await Entradas.SalvarEstudio(De<SiteCfg>(m, "site"), S(m, "resumo")); return null;
+                case "salvarEstudio": PrecisaLogin(); return new { noLivro = await Entradas.SalvarEstudio(De<SiteCfg>(m, "site"), S(m, "resumo")) };
                 case "historicoEstudio": PrecisaLogin(); return (await Entradas.HistoricoEstudio()).Select(h => new { h.Quando, h.Quem, h.Resumo, h.Antes }).ToList();
                 case "escolherImagem":
                     {

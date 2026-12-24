@@ -366,3 +366,11 @@ body.redimensionando iframe { pointer-events: none; }
 .hist-est { width: min(640px, 92vw); }
 #histEstLista { display: grid; gap: 6px; max-height: 55vh; overflow: auto; margin: 8px 0; }
 .hist-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 1px solid var(--borda); border-radius: 6px; padding: 7px 10px; background: var(--painel2); font-size: 13.5px; }
+
+/* (24/12/2026) 📰 matéria da paróquia: manchete por alguns dias e Livro Tombo */
+.est-materia-op { border-top: 1px dashed var(--borda); padding-top: 7px; display: grid; gap: 5px; }
+.est-materia-op label.est-check { display: flex; flex-direction: row; justify-content: flex-start; align-items: center; gap: 7px; font-size: 13.5px; color: var(--texto, inherit); }
+.est-materia-op label.est-check input { width: auto; }
+.est-dias { display: flex !important; flex-direction: row !important; justify-content: flex-start; align-items: center; gap: 6px; font-size: 13px; }
+.est-dias input { width: 70px !important; }
+.est-materia-op .dica { margin: 0; font-size: 12px; }

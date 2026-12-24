@@ -146,7 +146,12 @@ namespace MiguelAngelusPress
         public string Texto { get; set; } = "";
         public string Link { get; set; } = "";
         public string Imagem { get; set; } = "";     // nome guardado como os logos (layout/)
-        public string Data { get; set; } = "";       // aaaa-mm-dd (contagem regressiva)
+        public string Data { get; set; } = "";       // aaaa-mm-dd (contagem regressiva; na matéria, o dia dela)
+        // (24/12/2026) 📰 matéria da paróquia: fica nas Manchetes por alguns dias (passando à frente das redes) e pode ir para o Livro Tombo
+        public bool Manchete { get; set; }
+        public int Dias { get; set; }                // quantos dias fica nas Manchetes, contando da Data
+        public bool Livro { get; set; }              // gravar também no 📜 Livro Tombo (vai para a revisão)
+        public string Registro { get; set; } = "";   // o registro do Livro Tombo criado a partir dela
     }
     // (24/12/2026, F3) 🎨 os "tokens" da aparência (vazio/0 = o do tema) e o CSS avançado do designer
     // uma marca do histórico do Estúdio: o que estava salvo antes de alguém salvar
@@ -479,17 +484,51 @@ namespace MiguelAngelusPress
         // (24/12/2026, F4) o designer salva só o que é do 🏠 Estúdio (layout, páginas, épocas, menu e aparência). Antes de gravar,
         // o estado anterior vai para o histórico (estudio-historico.json, os últimos 30), para poder desfazer.
         public static readonly string[] CamposEstudio = { "PortalBlocos", "PortalLinhas", "Paginas", "Epocas", "Areas", "MenuNomes", "MenuMais", "MenuFora", "Aparencia", "Tema", "CorDestaque", "FonteTitulos" };
-        public static async Task SalvarEstudio(SiteCfg novo, string resumo)
+        public static async Task<int> SalvarEstudio(SiteCfg novo, string resumo)
         {
             if (Equipe.Logado?.Designer != true) throw new ErroUsuario("só o administrador ou o designer muda o layout do site");
             var s = await LerSite();
             var antes = Estudio(s);
             foreach (var c in CamposEstudio) { var p = typeof(SiteCfg).GetProperty(c); p.SetValue(s, p.GetValue(novo)); }
+            var noLivro = await MateriasNoLivro(s);
             // o designer não liga nem desliga áreas (isso é do 🪄 Montar o site): só a ordem e as páginas novas
             if (Equipe.Logado?.Admin != true) { var eram = antes.Areas ?? new List<string>(); s.Areas = (s.Areas ?? new List<string>()).Where(a => eram.Contains(a) || a.StartsWith("pg-")).Concat(eram.Where(a => !a.StartsWith("pg-") && !(s.Areas ?? new List<string>()).Contains(a))).ToList(); }
             var hist = await HistoricoEstudio();
             hist.Insert(0, new MarcaEstudio { Quando = DateTime.Now.ToString("yyyy-MM-dd HH:mm"), Quem = Quem, Resumo = string.IsNullOrWhiteSpace(resumo) ? "layout" : resumo.Trim(), Antes = antes });
             await Gravar(s, "Estúdio do site: " + (string.IsNullOrWhiteSpace(resumo) ? "layout" : resumo.Trim()), new Dictionary<string, byte[]> { ["estudio-historico.json"] = JsonSerializer.SerializeToUtf8Bytes(hist.Take(30).ToList(), js) });
+            return noLivro;
+        }
+        // (24/12/2026) 📰 matéria com "📜 Gravar no Livro Tombo": na 1ª vez que é salva vira um registro do Livro Tombo, que vai para a
+        // revisão como qualquer outro (o revisor aprova). Depois disso o registro se edita no 📜 Livro Tombo; a matéria guarda o id dele.
+        static async Task<int> MateriasNoLivro(SiteCfg s)
+        {
+            var blocos = (s.PortalLinhas ?? new List<LinhaPortal>()).Concat((s.Epocas ?? new List<EpocaPortal>()).SelectMany(e => e.Linhas ?? new List<LinhaPortal>()))
+                .Concat((s.Paginas ?? new List<PaginaLivre>()).SelectMany(p => p.Linhas ?? new List<LinhaPortal>()))
+                .SelectMany(l => l.Colunas ?? new List<List<BlocoCfg>>()).SelectMany(c => c ?? new List<BlocoCfg>()).Where(b => b != null && Gerador.TipoBloco(b.Id) == "materia").ToList();
+            int feitos = 0;
+            foreach (var g in blocos.GroupBy(b => b.Id))
+            {
+                var b = g.First();
+                var ja = g.Select(x => x.Registro).FirstOrDefault(r => !string.IsNullOrEmpty(r));
+                if (ja != null) { foreach (var x in g) x.Registro = ja; continue; }
+                if (!b.Livro || string.IsNullOrWhiteSpace(b.Titulo)) continue;
+                var e = new Entrada
+                {
+                    Titulo = b.Titulo.Trim(), Data = DateTime.TryParseExact(b.Data ?? "", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _) ? b.Data : DateTime.Today.ToString("yyyy-MM-dd"),
+                    Secao = Secoes.PadraoId, Texto = (b.Texto ?? "").Trim(),
+                };
+                var img = await LerLogo(b.Imagem);
+                if (img != null)
+                {
+                    var tmp = Path.Combine(Path.GetTempPath(), "clara-press-materia-" + Guid.NewGuid().ToString("N") + (img.Length > 3 && img[0] == 0x89 ? ".png" : ".jpg"));
+                    File.WriteAllBytes(tmp, img);
+                    try { var (tipo, nome) = Fotos.Preparar(tmp, ""); e.Fotos.Add(new Foto { Tipo = tipo, Arquivo = nome }); } finally { try { File.Delete(tmp); } catch { } }
+                }
+                await Salvar(e, paraRevisao: true);
+                foreach (var x in g) x.Registro = e.Id;
+                feitos++;
+            }
+            return feitos;
         }
         static SiteCfg Estudio(SiteCfg s) { var e = new SiteCfg(); foreach (var c in CamposEstudio) { var p = typeof(SiteCfg).GetProperty(c); p.SetValue(e, p.GetValue(s)); } return e; }
         public static async Task<List<MarcaEstudio>> HistoricoEstudio()
