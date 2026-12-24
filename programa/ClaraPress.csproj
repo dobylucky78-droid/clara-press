@@ -18,7 +18,7 @@
     <ApplicationIcon>icone.ico</ApplicationIcon>
     <RootNamespace>MiguelAngelusPress</RootNamespace>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <Version>1.0.3</Version>
+    <Version>1.0.4</Version>
     <Product>Clara Press</Product>
     <Description>Clara Press — editor do site da paróquia, com o Livro Tombo digital (série MiguelAngelus)</Description>
     <Copyright>Copyright (c) 2026 Marcio Aurelio Rios Martins — licença MIT</Copyright>
@@ -34,5 +34,8 @@
   <ItemGroup>
     <Content Include="web\**\*" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="modelo-site\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <!-- (23/12/2026) o calendário litúrgico do MiguelAngelus, o mesmo do telão: pinta as laterais do site com a cor do dia -->
+    <!-- (compilando só do repositório do Press, sem a pasta do MiguelAngelus ao lado, o site sai sem a cor litúrgica) -->
+    <Content Include="$(MSBuildThisFileDirectory)..\..\lumen\js\liturgia.js" Link="modelo-site\liturgia.js" CopyToOutputDirectory="PreserveNewest" Condition="Exists('$(MSBuildThisFileDirectory)..\..\lumen\js\liturgia.js')" />
   </ItemGroup>
 </Project>

@@ -303,3 +303,157 @@ a.cal-tag:hover { background: color-mix(in srgb, var(--cal) 26%, transparent); }
   .cal-grade td { height: 46px; padding: 2px; text-align: center; }
   .cal-ev { display: inline-block; width: 8px; height: 8px; margin: 1px; padding: 0; border: 0; border-radius: 50%; background: var(--cal); font-size: 0; }
 }
+
+/* ================================================================ (23/12/2026, noite) 📰 PORTAL: página inicial em colunas,
+   como os sites de notícias (as redes sociais na manchete). body.portal-site vale em todas as páginas do site da paróquia
+   com o portal ligado: topo em faixa da cor do tema, menu que rola de lado no celular, páginas mais largas. */
+.portal-site { --sans: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; }
+.portal-site main { max-width: 1240px; }
+.portal-site .topo { max-width: none; background: var(--rubrica); color: #fff; padding: 10px max(16px, calc((100% - 1240px) / 2 + 20px)); position: sticky; top: 0; z-index: 20; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+.portal-site .marca, .portal-site .marca .paroquia { color: #fff; }
+.portal-site .marca .paroquia { opacity: .85; }
+.portal-site .marca .brasao { height: 38px; background: #fff; border-radius: 6px; padding: 2px; }
+.portal-site .menu a { color: #fff; font-family: var(--sans); font-size: 14px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+.portal-site .menu a:hover { background: rgba(255,255,255,.16); color: #fff; }
+.portal-site .menu a[aria-current="page"] { color: #fff; box-shadow: inset 0 -3px 0 #fff; }
+.portal { font-family: var(--sans); margin-top: 22px; }
+.pt-chapeu { display: block; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--rubrica); margin-bottom: 4px; }
+.pt-titulo { display: block; font-weight: 700; line-height: 1.25; color: var(--tinta); }
+.pt-data { display: block; font-size: 12px; color: var(--tinta-suave); margin-top: 6px; }
+.pt-faixa { font-family: var(--sans); font-size: 15px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--rubrica);
+  margin: 0 0 14px; padding-bottom: 6px; border-bottom: 3px solid var(--rubrica); }
+.portal .mais { text-align: right; font-size: 14px; margin: 10px 0 0; }
+/* manchete: grande + duas ao lado + destaque */
+.pt-manchetes { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 16px; margin-bottom: 30px; }
+.pt-card { display: flex; flex-direction: column; text-decoration: none; background: var(--folha); border-radius: 8px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.08); transition: transform .15s, box-shadow .15s; }
+.pt-card:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,.14); }
+.pt-img { display: block; aspect-ratio: 16 / 9; background: var(--papel-escuro); overflow: hidden; }
+.pt-img img { width: 100%; height: 100%; object-fit: cover; }
+.pt-img.sem { display: flex; align-items: center; justify-content: center; font-size: 42px; color: var(--rubrica); }
+.pt-txt { display: block; padding: 12px 14px 14px; }
+.pt-grande { grid-row: span 2; }
+.pt-grande .pt-img { aspect-ratio: auto; flex: 1; min-height: 260px; }
+.pt-grande .pt-txt { background: var(--rubrica); }
+.pt-grande .pt-txt .pt-chapeu, .pt-grande .pt-txt .pt-titulo, .pt-grande .pt-txt .pt-data { color: #fff; }
+.pt-grande .pt-titulo { font-size: clamp(22px, 2.6vw, 34px); }
+.pt-lado { display: grid; gap: 16px; grid-row: span 2; }
+.pt-medio .pt-titulo { font-size: 16px; }
+.pt-noar .pt-img { background: #b3261e; color: #fff; position: relative; }
+.pt-play { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 64px; color: #fff; text-shadow: 0 2px 12px rgba(0,0,0,.5); }
+.pt-noar .pt-txt { background: #b3261e; }
+.pt-destaque { grid-row: span 2; display: flex; flex-direction: column; gap: 6px; text-decoration: none; background: var(--rubrica); color: #fff; border-radius: 8px; padding: 16px; overflow: hidden; }
+.pt-destaque img { margin: -16px -16px 8px; width: calc(100% + 32px); max-width: none; max-height: 260px; object-fit: cover; }
+.pt-destaque .pt-chapeu, .pt-destaque h3, .pt-destaque p { color: #fff; margin: 0; }
+.pt-destaque h3 { font-size: 20px; line-height: 1.25; }
+.pt-destaque .botao { margin-top: auto; align-self: flex-start; background: #fff; color: var(--rubrica); border-radius: 999px; padding: 8px 16px; font-weight: 700; text-decoration: none; }
+/* duas colunas: principal + lateral */
+.pt-colunas { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 30px; align-items: start; }
+.pt-secao { margin-bottom: 34px; scroll-margin-top: 110px; }
+.pt-redes { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+.pt-rede { display: grid; gap: 12px; align-content: start; }
+.pt-rede h3 { margin: 0; font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: var(--tinta-suave); }
+.rede-instagram .pt-chapeu, .pt-rede.rede-instagram h3 { color: #c13584; }
+.rede-facebook .pt-chapeu, .pt-rede.rede-facebook h3 { color: #1877f2; }
+.rede-youtube .pt-chapeu, .pt-rede.rede-youtube h3 { color: #cc0000; }
+.pt-grande .pt-chapeu[class*="rede-"] { color: #fff; }
+.pt-campanhas { display: grid; gap: 16px; }
+.pt-campanha { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; background: var(--folha); border-radius: 8px; padding: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.pt-campanha.grande { grid-template-columns: minmax(0, 340px) minmax(0, 1fr); }
+.pt-campanha-arte img { width: 100%; border-radius: 6px; }
+.pt-campanha h3 { margin: 0 0 6px; font-size: 20px; }
+.pt-campanha p { margin: 0 0 8px; }
+.pt-barra { height: 12px; border-radius: 999px; background: var(--papel-escuro); overflow: hidden; margin: 6px 0; }
+.pt-barra span { display: block; height: 100%; background: linear-gradient(90deg, var(--ouro), var(--rubrica)); border-radius: 999px; }
+.pt-destaque .pt-barra { background: rgba(255,255,255,.3); }
+.pt-destaque .pt-barra span { background: #fff; }
+.pt-andamento { font-size: 14px; }
+.pt-campanha-pix { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+.pt-campanha-pix code { display: block; font-size: 14px; word-break: break-all; margin: 2px 0 4px; }
+.pt-qr { width: 120px; height: 120px; object-fit: contain; background: #fff; border-radius: 6px; padding: 4px; }
+.pt-cartazes { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
+.pt-cartaz { background: var(--folha); border-radius: 8px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.pt-cartaz img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; background: var(--papel-escuro); }
+.pt-cartaz-txt { padding: 10px 12px 12px; }
+.pt-cartaz-txt h3 { margin: 0 0 4px; font-size: 17px; }
+.pt-cartaz-txt p { margin: 0 0 6px; font-size: 14px; }
+.pt-pastorais { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px 18px; }
+.pt-pastoral { display: flex; gap: 12px; align-items: flex-start; text-decoration: none; padding: 8px 0; border-bottom: 1px solid var(--linha); }
+.pt-pastoral img, .pt-pastoral .pastoral-icone { flex: none; width: 56px; height: 56px; border-radius: 50%; object-fit: cover; background: var(--papel-escuro); display: flex; align-items: center; justify-content: center; font-size: 26px; }
+.pt-pastoral .pt-titulo { font-size: 15px; }
+.pt-infantil .tirinha img { max-height: 560px; width: auto; margin: 0 auto; object-fit: contain; }
+.pt-infantil .inf-inicio { align-items: start; }
+.pt-livro { background: var(--papel-escuro); border-radius: 10px; padding: 18px; border-left: 6px solid var(--ouro); }
+.pt-livro .pt-faixa { font-family: var(--titulo); text-transform: none; font-size: 22px; color: var(--tinta); border-color: var(--ouro); }
+.pt-noticias { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0 24px; }
+.pt-noticias li a { display: block; text-decoration: none; padding: 10px 0; border-bottom: 1px solid var(--linha); }
+.pt-noticias .pt-titulo { font-size: 15px; font-weight: 600; }
+.pt-fonte { font-size: 12px; color: var(--tinta-suave); margin-top: 8px; }
+/* lateral */
+.pt-lateral { display: grid; gap: 20px; }
+.pt-caixa { background: var(--folha); border-radius: 8px; padding: 14px 16px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.pt-caixa p { margin: 0 0 8px; font-size: 15px; }
+.pt-dia { font-size: 14px; margin: 10px 0 4px; color: var(--tinta); }
+.pt-celeb, .pt-locais, .pt-agenda { list-style: none; margin: 0; padding: 0; }
+.pt-celeb li { padding: 4px 0; font-size: 14px; border-bottom: 1px dashed var(--linha); }
+.pt-celeb li b { display: inline-block; min-width: 46px; color: var(--rubrica); }
+.pt-celeb li.cancelada span { text-decoration: line-through; color: var(--tinta-suave); }
+.pt-celeb em { font-size: 12px; color: var(--tinta-suave); text-decoration: none; display: inline-block; }
+.pt-locais li { padding: 8px 0 8px 12px; border-left: 4px solid var(--cor-local); margin-bottom: 8px; font-size: 14px; }
+.pt-locais li b, .pt-locais li span, .pt-locais li a { display: block; }
+.pt-locais li span { color: var(--tinta-suave); }
+.pt-agenda li { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--linha); font-size: 14px; }
+.pt-agenda small { display: block; color: var(--tinta-suave); }
+.pt-agenda .evento-dia { flex: none; }
+.pt-dizimo .pt-qr { margin: 6px auto; display: block; }
+/* comunidades (área) */
+.pt-comunidades { display: grid; gap: 16px; }
+.pt-comunidade { background: var(--folha); border-radius: 8px; padding: 16px; border-top: 5px solid var(--cor-local, var(--rubrica)); box-shadow: 0 1px 4px rgba(0,0,0,.08); font-family: var(--sans); }
+.pt-comunidade h2 { margin: 0 0 6px; }
+.pt-padroeiro { color: var(--tinta-suave); margin: 0 0 6px; }
+.pt-horarios { border-collapse: collapse; width: 100%; margin-top: 8px; }
+.pt-horarios th { text-align: left; vertical-align: top; padding: 6px 12px 6px 0; width: 90px; color: var(--rubrica); }
+.pt-horarios td { padding: 6px 0; border-bottom: 1px solid var(--linha); }
+/* tablet */
+@media (max-width: 1000px) {
+  .pt-manchetes { grid-template-columns: 1fr 1fr; }
+  .pt-grande { grid-column: 1 / -1; grid-row: auto; }
+  .pt-lado { grid-row: auto; }
+  .pt-destaque { grid-row: auto; }
+  .pt-colunas { grid-template-columns: 1fr; }
+  .pt-lateral { position: static; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+}
+/* celular */
+@media (max-width: 640px) {
+  .portal-site main { padding: 0 12px 30px; }
+  .portal-site .topo { flex-wrap: nowrap; flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 12px; }
+  .portal-site .menu { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; margin: 0 -12px; padding: 0 8px; }
+  .portal-site .menu::-webkit-scrollbar { display: none; }
+  .portal-site .menu a { white-space: nowrap; font-size: 13px; padding: 6px 10px; }
+  .portal { margin-top: 14px; }
+  .pt-manchetes { grid-template-columns: 1fr; gap: 12px; }
+  .pt-grande .pt-img { min-height: 200px; }
+  .pt-lado { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .pt-medio .pt-titulo { font-size: 14px; }
+  .pt-campanha, .pt-campanha.grande { grid-template-columns: 1fr; }
+  .pt-cartazes { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .pt-cartaz-txt h3 { font-size: 15px; }
+  .pt-lateral { grid-template-columns: 1fr; }
+  .pt-horarios th { width: 70px; }
+}
+@media (max-width: 380px) { .pt-lado, .pt-cartazes { grid-template-columns: 1fr; } }
+
+/* (23/12/2026) ✝ cor litúrgica do dia (tempo-liturgico.js, cálculo do MiguelAngelus): as laterais, fora da área central,
+   num degradê gradual do papel até a cor; o centro continua claro. No celular (sem laterais) fica uma faixa sob o topo. */
+html.lit { --larg-centro: 1120px; }
+html.lit body.portal-site { --larg-centro: 1280px; }
+html.lit body {
+  background-image:
+    radial-gradient(ellipse at top, rgba(255, 255, 255, .55), transparent 60%),
+    linear-gradient(90deg, var(--lit) 0, var(--papel) calc(50% - var(--larg-centro) / 2), var(--papel) calc(50% + var(--larg-centro) / 2), var(--lit) 100%);
+  background-attachment: fixed;
+}
+html.lit .topo { border-bottom: 4px solid var(--lit); }
+html.lit .rodape { border-top: 4px solid var(--lit); }
+.tempo-lit { display: inline-flex; align-items: center; gap: 6px; }
+.tempo-lit[hidden] { display: none; }
+.tempo-lit-cor { width: 12px; height: 12px; border-radius: 50%; background: var(--lit); box-shadow: 0 0 0 1px rgba(0,0,0,.2); }

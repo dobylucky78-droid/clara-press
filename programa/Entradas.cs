@@ -79,6 +79,13 @@ namespace MiguelAngelusPress
         public string PixNome { get; set; } = "";        // favorecido, como aparece no banco
         public string PixQr { get; set; } = "";          // imagem do QR (gerada pelo banco), guardada como os logos
         public List<SecaoSite> Secoes { get; set; } = new List<SecaoSite>();   // (23/12/2026) seções do Livro Tombo editadas (vazio = as de fábrica)
+        // (23/12/2026, noite) 📰 página inicial em portal (colunas, como site de notícias; as redes sociais na manchete) ou em blocos
+        public string Layout { get; set; } = "";         // "" ou "portal" = portal; "blocos" = um bloco embaixo do outro (como antes)
+        public List<string> Noticias { get; set; }       // fontes das Notícias da Igreja (null = as de fábrica; vazio = nenhuma)
+        public bool LivroDestaque { get; set; }          // o Livro Tombo pronto: entra com destaque no portal
+        public bool FundoLiturgico { get; set; } = true; // laterais do site em degradê até a cor litúrgica do dia (cálculo do MiguelAngelus)
+        [System.Text.Json.Serialization.JsonIgnore] public bool Portal => ModeloParoquia && Layout != "blocos";
+        [System.Text.Json.Serialization.JsonIgnore] public List<string> FontesNoticias => Noticias ?? global::MiguelAngelusPress.Noticias.Padrao.ToList();
         public bool PublicarSozinho { get; set; } = true; // varredura: com postagens novas das redes, o Press atualiza o site sozinho (se quem estiver logado for revisor)
         [System.Text.Json.Serialization.JsonIgnore] public bool ModeloParoquia =>Modelo == "paroquia";
 

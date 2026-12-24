@@ -104,8 +104,8 @@ namespace MiguelAngelusPress
             };
             var raiz = await Pasta("MiguelAngelus", "root");
             if (raiz == null) return null;
-            var pev = await Pasta("eventos", raiz);
-            if (pev == null) return null;
+            var pev = await Pasta("eventos", raiz);   // (23/12) sem eventos ainda: lê só a config (comunidades)
+            if (pev != null)
             foreach (var x in await Listar($"'{pev}' in parents and trashed=false", "id,name,modifiedTime"))
                 if (((string)x["name"] ?? "").EndsWith(".json")) f.Eventos.Add(((string)x["name"], (string)x["modifiedTime"] ?? "", Baixar((string)x["id"])));
             var prem = await Pasta("removidos", raiz);
@@ -195,7 +195,12 @@ namespace MiguelAngelusPress
                 if (!forcar && chave == chaveVista) { UltimoResultado = "nada novo na agenda"; return false; }
 
                 var removidos = new HashSet<string>(f.Removidos.Select(n => Regex.Replace(n, @"^config__|\.json$", "")));
-                var locais = f.LerLocais != null ? Locais(await f.LerLocais()) : new Dictionary<string, string>();
+                var cfgAgenda = f.LerLocais != null ? await f.LerLocais() : null;
+                var locais = cfgAgenda != null ? Locais(cfgAgenda) : new Dictionary<string, string>();
+                // (23/12) ⛪ Matriz, capelas e celebrações da semana, do mesmo arquivo (Comunidades.cs)
+                var comBytes = cfgAgenda != null ? Comunidades.Bytes(Comunidades.Montar(cfgAgenda, DateTime.Today)) : null;
+                var comAntes = await Repos.Redacao.Ler("comunidades.json");
+                var comMudou = comBytes != null && (comAntes == null || !comAntes.AsSpan().SequenceEqual(comBytes));
                 var trava = new System.Threading.SemaphoreSlim(6);
                 var lidos = await Task.WhenAll(f.Eventos.Where(x => !removidos.Contains(Path.GetFileNameWithoutExtension(x.nome))).Select(async x =>
                 {
@@ -224,8 +229,10 @@ namespace MiguelAngelusPress
                 var ficam = new HashSet<string>(lista.Select(e => e.Cartaz).Where(c => c != ""));
                 foreach (var a in antes.Where(a => a.Cartaz != "" && !ficam.Contains(a.Cartaz))) mud["agenda/" + a.Cartaz] = null;
                 chaveVista = chave;
-                if (JsonSerializer.Serialize(antes, js) == JsonSerializer.Serialize(lista, js)) { UltimoResultado = "nada novo na agenda"; return false; }
-                mud["agenda.json"] = JsonSerializer.SerializeToUtf8Bytes(lista, js);
+                var agendaIgual = JsonSerializer.Serialize(antes, js) == JsonSerializer.Serialize(lista, js);
+                if (agendaIgual && !comMudou) { UltimoResultado = "nada novo na agenda"; return false; }
+                if (comMudou) mud["comunidades.json"] = comBytes;
+                if (!agendaIgual) mud["agenda.json"] = JsonSerializer.SerializeToUtf8Bytes(lista, js);
                 await Repos.Redacao.Gravar(mud, $"Agenda: {lista.Count} evento(s) por vir" + (novos > 0 ? $" ({novos} novo(s))" : ""), Equipe.Logado?.Nome ?? "Clara Press");
                 UltimoResultado = novos > 0 ? $"{novos} evento(s) novo(s) na agenda" : "agenda atualizada";
                 return true;

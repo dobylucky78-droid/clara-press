@@ -4,6 +4,9 @@
 const WZ = { passo: 1, site: null, cat: null, areas: [], blocos: [], qr: '' };
 const WZ_TEXTOS = ['paroquia', 'titulo', 'subtitulo', 'apresentacao', 'horarios', 'secretaria', 'sacramentos', 'dizimoTexto', 'pix', 'pixNome', 'endereco', 'contato', 'tema', 'fonteTitulos'];
 
+function wzLayout() { const r = $('#fWizard').querySelector('input[name=layout]:checked'); return r ? r.value : 'portal'; }
+// (23/12, noite) 📰 portal: as opções dele no lugar da lista de blocos
+function wzMostrarLayout() { const p = wzLayout() === 'portal'; $('#wzPortalOpcoes').hidden = !p; $('#wzBlocosCaixa').hidden = p; }
 function wzModelo() { const r = $('#fWizard').querySelector('input[name=modelo]:checked'); return r ? r.value : 'paroquia'; }
 
 // lista com marcar + subir/descer; itens: {id, nome, desc, pronto, fonte, ligado}
@@ -55,6 +58,7 @@ function wzIr(p) {
   $$('#wzPassos li').forEach(li => { const n = +li.dataset.p; li.classList.toggle('atual', n === p); li.classList.toggle('feito', n < p); li.classList.toggle('pulado', livro && n > 1 && n < 5); });
   $('#wzVoltar').hidden = p === 1; $('#wzAvancar').hidden = p === 5; $('#wzSalvar').hidden = p !== 5;
   if (p === 3) wzMostrarConteudo();
+  if (p === 4) wzMostrarLayout();
   $('#wzErro').textContent = '';
 }
 
@@ -67,6 +71,10 @@ function wzColetar() {
   s.inicio = WZ.blocos.filter(b => b.ligado).map(b => b.id);
   s.pixQr = WZ.qr;
   s.publicarSozinho = f.publicarSozinho.checked;
+  s.layout = wzLayout() === 'blocos' ? 'blocos' : 'portal';
+  s.noticias = $$('#wzNoticias input[data-fonte]').filter(x => x.checked).map(x => x.dataset.fonte);
+  s.livroDestaque = f.livroDestaque.checked;
+  s.fundoLiturgico = f.fundoLiturgico.checked;
   s.corDestaque = $('#wzCorDoTema').checked ? '' : $('#wzCor').value;
   return s;
 }
@@ -88,6 +96,11 @@ $('#btnWizard').addEventListener('click', async () => {
     wzDesenharLista($('#wzAreas'), WZ.areas); wzDesenharLista($('#wzBlocos'), WZ.blocos);
     WZ.qr = s.pixQr || ''; await wzMostrarQr();
     f.publicarSozinho.checked = s.publicarSozinho !== false;
+    f.querySelector(`input[name=layout][value=${s.layout === 'blocos' ? 'blocos' : 'portal'}]`).checked = true;
+    const fontes = Array.isArray(s.noticias) ? s.noticias : (cat.noticiasPadrao || []);
+    $('#wzNoticias').innerHTML = (cat.noticias || []).map(n => `<label class="check"><input type="checkbox" data-fonte="${esc(n.id)}" ${fontes.includes(n.id) ? 'checked' : ''}> ${esc(n.nome)}</label>`).join('');
+    f.livroDestaque.checked = !!s.livroDestaque;
+    f.fundoLiturgico.checked = s.fundoLiturgico !== false;
     wzMostrarVarredura(await pedir('varredura'));
     $('#wzCorDoTema').checked = !s.corDestaque; $('#wzCor').value = s.corDestaque || '#8b1e1e'; $('#wzCor').disabled = !s.corDestaque;
     wzIr(1); $('#dWizard').showModal();
@@ -99,7 +112,7 @@ function wzSugerirChamada() {
   if (wzModelo() === 'paroquia' && (f.titulo.value.trim() === '' || f.titulo.value === 'Livro Tombo digital')) f.titulo.value = 'Bem-vindo!';
   else if (wzModelo() === 'livro' && f.titulo.value === 'Bem-vindo!' && antiga !== 'Bem-vindo!') f.titulo.value = antiga || 'Livro Tombo digital';
 }
-$('#fWizard').addEventListener('change', ev => { if (ev.target.name === 'modelo') { wzSugerirChamada(); wzIr(WZ.passo); } });
+$('#fWizard').addEventListener('change', ev => { if (ev.target.name === 'modelo') { wzSugerirChamada(); wzIr(WZ.passo); } if (ev.target.name === 'layout') wzMostrarLayout(); });
 $('#wzCorDoTema').addEventListener('change', () => { $('#wzCor').disabled = $('#wzCorDoTema').checked; });
 $('#wzAvancar').addEventListener('click', () => {
   if (WZ.passo === 1 && !$('#fWizard').paroquia.value.trim()) { $('#wzErro').textContent = 'Escreva o nome da paróquia.'; return; }
@@ -130,7 +143,7 @@ $('#fWizard').addEventListener('submit', async ev => {
 function wzHora(d) { return d ? new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''; }
 function wzMostrarVarredura(i) {
   if (!i) return;
-  for (const [id, r, nada] of [['#wzRedesEstado', i.redes || {}, 'ainda não lida'], ['#wzAgendaEstado', i.agenda || {}, 'ainda não lida'], ['#wzAoVivoEstado', i.aovivo || {}, 'ainda não lida'], ['#wzInfantilEstado', i.infantil || {}, 'ainda não lida'], ['#wzTirinhasEstado', i.tirinhas || {}, 'ainda não lida'], ['#wzPastoraisEstado', i.pastorais || {}, 'ainda não lida']]) {
+  for (const [id, r, nada] of [['#wzRedesEstado', i.redes || {}, 'ainda não lida'], ['#wzAgendaEstado', i.agenda || {}, 'ainda não lida'], ['#wzAoVivoEstado', i.aovivo || {}, 'ainda não lida'], ['#wzInfantilEstado', i.infantil || {}, 'ainda não lida'], ['#wzTirinhasEstado', i.tirinhas || {}, 'ainda não lida'], ['#wzPastoraisEstado', i.pastorais || {}, 'ainda não lida'], ['#wzCampanhasEstado', i.campanhas || {}, 'ainda não lida'], ['#wzNoticiasEstado', i.noticias || {}, 'ainda não lida']]) {
     const el = $(id); if (!el) continue;
     el.textContent = r.erro ? '⚠ ' + r.erro : r.lida ? `${r.resultado || 'lida'} — ${wzHora(r.lida)}` : nada + ' (a primeira leitura é 1 minuto depois de entrar)';
     el.classList.toggle('erro', !!r.erro);

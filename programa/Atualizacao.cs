@@ -141,8 +141,11 @@ namespace MiguelAngelusPress
         public static void Instalar(string instalador)
         {
             if (Teste) return;   // em teste, só baixa e confere
-            Process.Start(new ProcessStartInfo(instalador, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS") { UseShellExecute = true });
+            // (23/12) o instalador grava o que fez em <dados>\atualizacao.log: se parar no meio, dá para ver onde
+            try { if (File.Exists(ArqLog)) File.Delete(ArqLog); } catch { }
+            Process.Start(new ProcessStartInfo(instalador, $"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS \"/LOG={ArqLog}\"") { UseShellExecute = true });
         }
+        public static string ArqLog => Path.Combine(Program.PastaDados, "atualizacao.log");
 
         // ---------- assinatura digital (Authenticode) ----------
         public static bool AssinadoPor(string arquivo, string nome, out string motivo)

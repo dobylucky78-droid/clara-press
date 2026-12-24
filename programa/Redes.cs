@@ -133,7 +133,7 @@ namespace MiguelAngelusPress
             return (await r.Content.ReadAsByteArrayAsync(), mod);
         }
         internal static void EsquecerPastas() => pastasVistas.Clear();
-        // ---------------------------------------------------------------- capas: cópia pequena (lado maior 480)
+        // ---------------------------------------------------------------- capas: cópia pequena (lado maior 960: a mais nova vira a manchete do portal)
         static readonly Regex ImgOk = new Regex(@"^https://([a-z0-9-]+\.)*(ytimg\.com|fbcdn\.net|cdninstagram\.com|facebook\.com|instagram\.com)/", RegexOptions.IgnoreCase);
         static string NomeCapa(PostRede p) => p.Rede + "-" + Regex.Replace(p.Id, "[^A-Za-z0-9_-]", "_") + ".jpg";
         internal static async Task<byte[]> BaixarCapa(string url)
@@ -151,7 +151,7 @@ namespace MiguelAngelusPress
             try
             {
                 var tmp = Path.Combine(Path.GetTempPath(), "clarapress-capa-" + Guid.NewGuid().ToString("N") + ".jpg");
-                using (var ms = new MemoryStream(b)) using (var img = Image.FromStream(ms)) Fotos.Reduzir(img, 480, tmp, 78);
+                using (var ms = new MemoryStream(b)) using (var img = Image.FromStream(ms)) Fotos.Reduzir(img, 960, tmp, 78);
                 var saida = File.ReadAllBytes(tmp); try { File.Delete(tmp); } catch { }
                 return saida;
             }

@@ -4,7 +4,7 @@
 ; - O arquivo do site (.clarapress) abre com dois cliques no Clara Press.
 
 #define Nome "Clara Press"
-#define Versao "1.0.3"
+#define Versao "1.0.4"
 #define Editor "Paróquia São José Operário — PASCOM"
 #define Exe "ClaraPress.exe"
 

@@ -360,6 +360,8 @@
         <div class="linha"><span class="wz-fonte">📰 Tirinhas <small>(Studio, aprovadas)</small></span><span id="wzTirinhasEstado" class="dica">ainda não lida</span></div>
         <div class="linha"><span class="wz-fonte">🧸 Infantil <small>(Studio → Clara Mídias)</small></span><span id="wzInfantilEstado" class="dica">ainda não lida</span></div>
         <div class="linha"><span class="wz-fonte">🔴 Ao vivo <small>(Cast, a cada 2 min)</small></span><span id="wzAoVivoEstado" class="dica">ainda não lida</span></div>
+        <div class="linha"><span class="wz-fonte">💝 Campanhas <small>(Secretaria)</small></span><span id="wzCampanhasEstado" class="dica">ainda não lida</span></div>
+        <div class="linha"><span class="wz-fonte">🌍 Notícias da Igreja <small>(sites católicos)</small></span><span id="wzNoticiasEstado" class="dica">ainda não lida</span></div>
         <div class="linha"><span class="espaco"></span><button type="button" id="wzRedesLer">Ler agora</button></div>
         <label class="check"><input type="checkbox" name="publicarSozinho"> atualizar o site sozinho quando algo mudar <span class="dica">(postagem nova, evento novo ou que passou, missa que entrou ou saiu do ar; só quando quem estiver usando o Press for revisor ou administrador)</span></label>
       </div>
@@ -390,8 +392,22 @@
     </section>
 
     <section class="wz-passo" data-p="4" hidden>
+      <div class="wz-modelos">
+        <label class="wz-modelo"><input type="radio" name="layout" value="portal"> <b>📰 Portal, como site de notícias</b>
+          <span class="dica">Colunas: na manchete, as postagens mais novas das redes; depois campanhas e eventos com cartaz, pastorais, infantil e notícias da Igreja; ao lado, as próximas celebrações, a agenda, as comunidades e o dízimo. Tudo se monta sozinho com o que os outros programas mandam. No celular vira uma coluna.</span></label>
+        <label class="wz-modelo"><input type="radio" name="layout" value="blocos"> <b>▤ Blocos, um embaixo do outro</b>
+          <span class="dica">Você escolhe os blocos e a ordem.</span></label>
+      </div>
+      <div id="wzPortalOpcoes" class="cartao">
+        <b>🌍 Notícias da Igreja</b> <span class="dica">— só a manchete e o link; a notícia abre no site de origem. Lidas de hora em hora.</span>
+        <div id="wzNoticias" class="wz-noticias"></div>
+        <label class="check"><input type="checkbox" name="livroDestaque"> <b>📜 O Livro Tombo está pronto</b> <span class="dica">— entra com destaque na página inicial (os registros mais novos)</span></label>
+        <p class="dica">Os cartazes dos eventos entram na página inicial os mesmos dias antes que os 📢 avisos automáticos da Secretaria (3 semanas, se ninguém mudou) e saem quando o evento passa. As campanhas abertas ficam enquanto estiverem abertas.</p>
+      </div>
+      <div id="wzBlocosCaixa">
       <p class="dica">Os blocos da página inicial, de cima para baixo. A capa (brasão e nome) fica sempre no alto. Bloco sem conteúdo não aparece.</p>
       <ul class="wz-lista" id="wzBlocos"></ul>
+      </div>
     </section>
 
     <section class="wz-passo" data-p="5" hidden>
@@ -399,6 +415,7 @@
         <label>Tema<select name="tema" id="wzTema"></select></label>
         <label>Cor de destaque<span class="cor"><input type="color" id="wzCor"><label class="check"><input type="checkbox" id="wzCorDoTema" checked> a do tema</label></span></label>
         <label>Letra dos títulos<select name="fonteTitulos"><option value="classica">Clássica (de livro)</option><option value="moderna">Moderna</option></select></label>
+      <label class="check"><input type="checkbox" name="fundoLiturgico"> ✝ laterais do site na cor litúrgica do dia <span class="dica">(degradê dos lados até a cor do dia — verde, roxo, branco, vermelho, rosa —, pelo calendário do MiguelAngelus; o centro continua claro)</span></label>
       </div>
       <p class="dica">Logos, domínio e rodapé continuam em <b>⚙ Dados do site</b>. Veja como ficou antes de salvar:</p>
       <p><button type="button" id="wzPrevia">👁 Ver como fica</button></p>

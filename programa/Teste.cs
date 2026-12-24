@@ -115,7 +115,7 @@ namespace MiguelAngelusPress
                 var s = await Entradas.LerSite();
                 var livroAntes = await Gerador.Gerar(s, (await Entradas.Todas()).pub, Gerador.MidiaPadrao);
                 Ok(!livroAntes.ContainsKey("livro-tombo.html") && T(livroAntes, "index.html").Contains("Linha do tempo"), "sem wizard: o site continua só o Livro Tombo");
-                s.Modelo = "paroquia"; s.Titulo = "Bem-vindo!";
+                s.Modelo = "paroquia"; s.Layout = "blocos"; s.Titulo = "Bem-vindo!";   // os testes dos blocos; o portal tem o dele no fim
                 s.Areas = new List<string> { "horarios", "livro", "sacramentos", "dizimo", "contato", "inventada" };
                 s.Inicio = new List<string> { "horarios", "apresentacao", "livro", "dizimo", "visita", "inventado" };
                 s.Secretaria = "Terça a sexta: 9h às 17h"; s.Sacramentos = ""; s.Pix = " 00.000.000/0001-00 "; s.PixNome = "Paróquia de Teste"; s.DizimoTexto = "O dízimo sustenta a vida da comunidade.";
@@ -400,6 +400,102 @@ namespace MiguelAngelusPress
                 s.Secoes = new List<SecaoSite>(); await Entradas.SalvarSite(s);
             }
 
+            // (23/12/2026, noite) 📰 portal: redes na manchete, campanhas, cartazes (N dias antes), comunidades (agenda do MA),
+            // notícias da Igreja (só manchete + link), pastorais; cor litúrgica nas laterais
+            {
+                string T(Dictionary<string, byte[]> a, string k) => a.TryGetValue(k, out var b) ? System.Net.WebUtility.HtmlDecode(System.Text.Encoding.UTF8.GetString(b)) : "";
+                string Dia(int n) => DateTime.Today.AddDays(n).ToString("yyyy-MM-dd");
+                string Img(System.Drawing.Color cor, int w, int h) { using var bmp = new System.Drawing.Bitmap(w, h); using (var g = System.Drawing.Graphics.FromImage(bmp)) g.Clear(cor); using var ms = new MemoryStream(); bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Jpeg); return "data:image/jpeg;base64," + Convert.ToBase64String(ms.ToArray()); }
+                var raiz = Path.Combine(Program.PastaDados, "teste-portal"); Directory.CreateDirectory(raiz);
+                // redes
+                var dirR = Path.Combine(raiz, "redes"); Directory.CreateDirectory(dirR);
+                string Png(string nome, System.Drawing.Color cor) { var p = Path.Combine(dirR, nome); using (var bmp = new System.Drawing.Bitmap(1280, 720)) { using (var g = System.Drawing.Graphics.FromImage(bmp)) g.Clear(cor); bmp.Save(p, System.Drawing.Imaging.ImageFormat.Png); } return p; }
+                var jr = Path.Combine(dirR, "redes.json");
+                File.WriteAllText(jr, System.Text.Json.JsonSerializer.Serialize(new { gerado = DateTime.Now, lista = new object[] {
+                    new { rede = "instagram", id = "i1", tipo = "foto", data = Dia(0) + "T09:00", titulo = "Montagem do presépio da Matriz", link = "https://www.instagram.com/p/i1/", capa = Png("i1.png", System.Drawing.Color.SeaGreen) },
+                    new { rede = "youtube", id = "y1", tipo = "live", data = Dia(-1) + "T19:30", titulo = "Missa do 4º Domingo do Advento", link = "https://www.youtube.com/watch?v=y1", capa = Png("y1.png", System.Drawing.Color.IndianRed) },
+                    new { rede = "facebook", id = "f1", tipo = "foto", data = Dia(-1) + "T12:00", titulo = "Horários das Missas de Natal", link = "https://www.facebook.com/1/posts/2", capa = Png("f1.png", System.Drawing.Color.SteelBlue) },
+                    new { rede = "instagram", id = "i2", tipo = "reel", data = Dia(-2) + "T18:00", titulo = "Ensaio do coral infantil", link = "https://www.instagram.com/p/i2/", capa = Png("i2.png", System.Drawing.Color.MediumPurple) },
+                    new { rede = "facebook", id = "f2", tipo = "texto", data = Dia(-3) + "T08:00", titulo = "Campanha do quilo: obrigado!", link = "https://www.facebook.com/1/posts/3", capa = "" },
+                    new { rede = "youtube", id = "y2", tipo = "short", data = Dia(-4) + "T10:00", titulo = "O que é o Advento? (1 minuto)", link = "https://www.youtube.com/shorts/y2", capa = Png("y2.png", System.Drawing.Color.Goldenrod) },
+                } }));
+                File.SetLastWriteTimeUtc(jr, DateTime.UtcNow.AddSeconds(new Random().Next(10, 999)));
+                Environment.SetEnvironmentVariable("PRESS_REDES_TESTE", jr);
+                // agenda (eventos com cartaz) + agenda do MiguelAngelus (comunidades e horários)
+                var nuvem = Path.Combine(raiz, "agenda");
+                foreach (var d in new[] { "eventos", "removidos", "config" }) Directory.CreateDirectory(Path.Combine(nuvem, d));
+                void Ev(string id, object item) => File.WriteAllText(Path.Combine(nuvem, "eventos", id + ".json"), System.Text.Json.JsonSerializer.Serialize(new { id, item, atualizado = 1 }));
+                Ev("sece-perto", new { titulo = "Cantata de Natal", data = Dia(2), hora = "19:30", localId = "M", cartaz = Img(System.Drawing.Color.DarkRed, 1080, 1350) });
+                Ev("sece-longe", new { titulo = "Retiro de Carnaval", data = Dia(40), hora = "08:00", localId = "M", cartaz = Img(System.Drawing.Color.Teal, 1080, 1350) });
+                Ev("sece-sem", new { titulo = "Reunião do conselho", data = Dia(5), hora = "20:00", localTexto = "Salão paroquial" });
+                var dom = (int)DateTime.Today.DayOfWeek;
+                File.WriteAllText(Path.Combine(nuvem, "config", "agenda.json"), System.Text.Json.JsonSerializer.Serialize(new { id = "agenda", valor = new {
+                    paroquia = "Paróquia de Teste",
+                    locais = new object[] {
+                        new { id = "M", tipo = "Matriz", nome = "São José Operário", sigla = "SJO", endereco = "Rua Gregório de Castro Morais, 1058 - Jardim Guanabara", cor = "#8b1e1e", padroeiro = new { nome = "São José Operário", dia = "05-01", cor = "branco" } },
+                        new { id = "C1", tipo = "Capela", nome = "Santa Luzia", sigla = "SL", endereco = "Rua A, 10", cor = "#1e5b8b" } },
+                    regras = new object[] {
+                        new { id = "r1", tipo = "Missa", dia = 0, semana = "todas", hora = "08:00", localId = "M", descricao = "", ativa = true },
+                        new { id = "r2", tipo = "Missa", dia = 0, semana = "todas", hora = "18:00", localId = "M", descricao = "", ativa = true },
+                        new { id = "r3", tipo = "Missa", dia = dom, semana = "todas", hora = "19:00", localId = "C1", descricao = "intenção da família Silva", ativa = true },
+                        new { id = "r4", tipo = "Batizado", dia = 6, semana = "todas", hora = "10:00", localId = "M", descricao = "", ativa = true },
+                        new { id = "r5", tipo = "Confissões", dia = (dom + 1) % 7, semana = "todas", hora = "09:00", localId = "M", descricao = "", ativa = true } },
+                    excecoes = new Dictionary<string, object> { [Dia(0) + "|r3"] = new { cancelada = true } },
+                    avulsos = new object[] { new { id = "a1", data = Dia(1), hora = "15:00", tipo = "Terço", localId = "C1", descricao = "" } } } }));
+                Environment.SetEnvironmentVariable("PRESS_AGENDA_TESTE", nuvem);
+                // campanhas
+                var dirC = Path.Combine(raiz, "campanhas"); Directory.CreateDirectory(dirC);
+                File.WriteAllText(Path.Combine(dirC, "secc-telhado.json"), System.Text.Json.JsonSerializer.Serialize(new { id = "secc-telhado", item = new { titulo = "Reforma do telhado da Matriz", descricao = "Ajude a trocar as telhas antes das chuvas.", meta = 30000, obtido = 12450, mostrarValores = true, status = "ativa", chave = "campanha@paroquia.org.br", arte = Img(System.Drawing.Color.DarkOrange, 1200, 1200), qr = Img(System.Drawing.Color.White, 600, 600) } }));
+                File.WriteAllText(Path.Combine(dirC, "secc-pausada.json"), System.Text.Json.JsonSerializer.Serialize(new { id = "secc-pausada", item = new { titulo = "Campanha pausada", status = "pausada" } }));
+                Environment.SetEnvironmentVariable("PRESS_CAMPANHAS_TESTE", dirC);
+                // notícias (RSS de exemplo)
+                var dirN = Path.Combine(raiz, "noticias"); Directory.CreateDirectory(dirN);
+                string Rss(string site, params (string t, string l, int h)[] itens) => "<?xml version=\"1.0\"?><rss version=\"2.0\"><channel><title>x</title>" + string.Concat(itens.Select(i => $"<item><title><![CDATA[{i.t}]]></title><link>{i.l}</link><pubDate>{DateTime.UtcNow.AddHours(-i.h):R}</pubDate></item>")) + "</channel></rss>";
+                File.WriteAllText(Path.Combine(dirN, "vaticannews.xml"), Rss("vaticannews.va", ("Papa: o Natal é a festa da esperança", "https://www.vaticannews.va/pt/papa/news/2026-12/natal.html", 2), ("Link de fora não entra", "https://golpe.exemplo/x", 1)));
+                File.WriteAllText(Path.Combine(dirN, "cnbb.xml"), Rss("cnbb.org.br", ("CNBB divulga mensagem de Natal", "https://www.cnbb.org.br/mensagem-natal/", 5)));
+                Environment.SetEnvironmentVariable("PRESS_NOTICIAS_TESTE", dirN);
+                // pastorais, com a "permanência" (dias dos avisos) da Secretaria
+                var arqP = Path.Combine(raiz, "pastorais.json");
+                File.WriteAllText(arqP, System.Text.Json.JsonSerializer.Serialize(new { gerado = DateTime.Now, agendaAberta = true, diasAvisos = 21,
+                    pastorais = new object[] { new { id = "ecc", nome = "Encontro de Casais com Cristo" }, new { id = "musica", nome = "Pastoral da Música" } },
+                    eventos = new object[] { new { pastoral = "ecc", titulo = "Encontro de casais", ini = Dia(6), fim = "", hora = "19:30", local = "Salão paroquial" } }, paginas = new { } }));
+                Environment.SetEnvironmentVariable("PRESS_PASTORAIS_TESTE", arqP);
+
+                var s = await Entradas.LerSite(); s.Modelo = "paroquia"; s.Layout = ""; s.Noticias = null; s.LivroDestaque = true; s.FundoLiturgico = true;
+                s.Areas = new List<string> { "livro", "redes", "agenda", "comunidades", "pastorais", "dizimo", "calendario" }; await Entradas.SalvarSite(s);
+                s = await Entradas.LerSite();
+                Ok(s.Portal && s.FontesNoticias.SequenceEqual(Noticias.Padrao) && s.Areas.Contains("comunidades"), "portal é o padrão do site da paróquia; notícias de fábrica; área Comunidades aceita");
+                await Redes.Varrer(null, true); var agMudou = await AgendaSite.Varrer(null, true); await PastoraisSite.Varrer(null, true);
+                var camMudou = await CampanhasSite.Varrer(null, true); var notMudou = await Noticias.Varrer(s.FontesNoticias, null);
+                var com = await Comunidades.Ler();
+                Ok(agMudou && com.Locais.Count == 2 && com.Semana.Count == 4 && !com.Semana.Any(x => x.Tipo == "Batizado"), "comunidades: Matriz e capela, horários públicos (batizado fica fora)");
+                Ok(com.Proximas.Any(o => o.Data == Dia(0) && o.LocalId == "C1" && o.Cancelada) && com.Proximas.Any(o => o.Data == Dia(1) && o.Tipo == "Terço"), "próximas celebrações: exceção (cancelada) e avulso público");
+                Ok(!System.Text.Encoding.UTF8.GetString(Comunidades.Bytes(com)).Contains("Silva"), "comunidades: descrição (intenção) não vai ao site (LGPD)");
+                var camps = await CampanhasSite.Ler();
+                Ok(camMudou && camps.Count == 1 && camps[0].Valores.Contains("12.450") && camps[0].Arte != "" && camps[0].Qr != "" && await CampanhasSite.Imagem(camps[0].Arte) != null, "campanhas: só a ativa, com valores, arte e QR guardados");
+                var nots = await Noticias.Ler();
+                Ok(notMudou && nots.Count == 2 && nots.All(n => n.Link.StartsWith("https://www.vaticannews.va/") || n.Link.StartsWith("https://www.cnbb.org.br/")), "notícias: só manchetes com link do próprio site de origem");
+                var a = await Gerador.Gerar(await Entradas.LerSite(), (await Entradas.Todas()).pub, Gerador.MidiaPadrao);
+                var ini = T(a, "index.html"); var pc = T(a, "comunidades.html");
+                Ok(ini.Contains("class=\"portal\"") && ini.Contains("pt-manchetes") && ini.Contains("pt-card pt-grande") && ini.IndexOf("Montagem do presépio") < ini.IndexOf("pt-colunas"), "início em portal: a postagem mais nova na manchete");
+                Ok(ini.Contains("Nas redes da paróquia") && ini.Contains("pt-rede rede-youtube") && ini.Contains("pt-rede rede-facebook"), "portal: colunas por rede");
+                Ok(ini.Contains("Reforma do telhado da Matriz") && ini.Contains("campanha@paroquia.org.br") && !ini.Contains("Campanha pausada") && a.ContainsKey("campanhas/" + camps[0].Arte), "portal: campanha aberta com arte, Pix e QR (a pausada não)");
+                Ok(ini.Contains("Vem aí na paróquia") && ini.Contains("Cantata de Natal") && !ini.Contains("Retiro de Carnaval</h3>"), "portal: cartaz do evento que está perto; o de daqui a 40 dias ainda não (21 dias da Secretaria)");
+                Ok(ini.Contains("Próximas celebrações") && ini.Contains("(não haverá)") && ini.Contains("Nossas comunidades") && ini.Contains("Rua A, 10"), "portal: próximas celebrações (com a cancelada) e comunidades");
+                Ok(ini.Contains("Notícias da Igreja") && ini.Contains("Papa: o Natal é a festa da esperança") && ini.Contains("Vatican News") && !ini.Contains("golpe.exemplo"), "portal: notícias da Igreja com a fonte");
+                Ok(ini.Contains("Encontro de Casais com Cristo") && ini.Contains("Livro Tombo · a história da paróquia") && ini.Contains("Reunião do conselho"), "portal: pastorais, Livro Tombo em destaque e agenda na lateral");
+                Ok(ini.Contains("src=\"liturgia.js\"") && ini.Contains("tempo-liturgico.js") && a.ContainsKey("liturgia.js") && ini.Contains("class=\"portal-site\""), "cor litúrgica: o calendário do MiguelAngelus vai junto com o site");
+                Ok(pc.Contains("Comunidades e horários") && pc.Contains("Santa Luzia") && pc.Contains("Padroeiro(a): São José Operário") && pc.Contains("pt-horarios") && pc.Contains("Ver no mapa"), "página Comunidades e horários");
+                var arqP2 = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(arqP)); arqP2["diasAvisos"] = 60; File.WriteAllText(arqP, arqP2.ToJsonString()); File.SetLastWriteTimeUtc(arqP, DateTime.UtcNow.AddSeconds(new Random().Next(1000, 9999)));
+                await PastoraisSite.Varrer(null, true);
+                Ok(T(await Gerador.Gerar(await Entradas.LerSite(), (await Entradas.Todas()).pub, Gerador.MidiaPadrao), "index.html").Contains("Retiro de Carnaval</h3>"), "permanência de 60 dias na Secretaria: o cartaz do retiro entra");
+                var saida = Path.Combine(Program.PastaDados, "site-portal");
+                foreach (var kv in a) { var f = Path.Combine(saida, kv.Key.Replace('/', Path.DirectorySeparatorChar)); Directory.CreateDirectory(Path.GetDirectoryName(f)); File.WriteAllBytes(f, kv.Value); }
+                s = await Entradas.LerSite(); s.Layout = "blocos"; await Entradas.SalvarSite(s);
+                Ok(!T(await Gerador.Gerar(await Entradas.LerSite(), (await Entradas.Todas()).pub, Gerador.MidiaPadrao), "index.html").Contains("class=\"portal\""), "layout em blocos continua possível");
+                foreach (var v in new[] { "PRESS_REDES_TESTE", "PRESS_AGENDA_TESTE", "PRESS_CAMPANHAS_TESTE", "PRESS_NOTICIAS_TESTE", "PRESS_PASTORAIS_TESTE" }) Environment.SetEnvironmentVariable(v, null);
+            }
+
             Console.WriteLine(falhas == 0 ? "TUDO CERTO" : falhas + " FALHA(S)");
             return falhas == 0 ? 0 : 1;
         }
@@ -437,7 +533,7 @@ namespace MiguelAngelusPress
         public static async Task<int> LerNuvem(string saida)
         {
             if (!Repos.ModoLocal) { Console.WriteLine("só roda com PRESS_REPO_LOCAL (nunca publica no site de verdade)"); return 2; }
-            foreach (var v in new[] { "PRESS_REDES_TESTE", "PRESS_AGENDA_TESTE", "PRESS_AOVIVO_TESTE", "PRESS_INFANTIL_TESTE", "PRESS_TIRINHAS_TESTE", "PRESS_PASTORAIS_TESTE" })
+            foreach (var v in new[] { "PRESS_REDES_TESTE", "PRESS_AGENDA_TESTE", "PRESS_AOVIVO_TESTE", "PRESS_INFANTIL_TESTE", "PRESS_TIRINHAS_TESTE", "PRESS_PASTORAIS_TESTE", "PRESS_CAMPANHAS_TESTE", "PRESS_NOTICIAS_TESTE" })
                 Environment.SetEnvironmentVariable(v, null);
             if (await Equipe.Vazia()) await Equipe.CriarPrimeiroAdmin("teste", "Teste da nuvem", "ler-nuvem-" + Guid.NewGuid().ToString("N")[..12]);
             else Console.WriteLine("(usando a equipe que já está nesta pasta de teste)");
@@ -452,6 +548,8 @@ namespace MiguelAngelusPress
                 ("Ao vivo (Cast)", () => AoVivo.Varrer(Console.WriteLine, true), AoVivo.Info),
                 ("Infantil (Studio → Mídias)", () => InfantilSite.Varrer(Console.WriteLine, true), InfantilSite.Info),
                 ("Tirinhas (Studio)", () => TirinhasSite.Varrer(Console.WriteLine, true), TirinhasSite.Info),
+                ("Campanhas (Secretaria)", () => CampanhasSite.Varrer(Console.WriteLine, true), CampanhasSite.Info),
+                ("Notícias da Igreja", () => Noticias.Varrer(s.FontesNoticias, Console.WriteLine), Noticias.Info),
             };
             foreach (var (nome, ler, info) in leituras)
             {

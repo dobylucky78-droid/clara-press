@@ -54,6 +54,7 @@ namespace MiguelAngelusPress
         public List<PastoralSite> Pastorais { get; set; } = new List<PastoralSite>();   // só Id e Nome (da Secretaria)
         public List<EventoPastoral> Eventos { get; set; } = new List<EventoPastoral>();
         public bool AgendaAberta { get; set; } = true;
+        public int DiasAvisos { get; set; } = 21;   // (23/12) os 📢 avisos automáticos da Secretaria entram N dias antes: o mesmo vale para os cartazes no destaque do site
         public Dictionary<string, PropostaPastoral> Paginas { get; set; } = new Dictionary<string, PropostaPastoral>();
     }
 
@@ -195,6 +196,7 @@ namespace MiguelAngelusPress
                 if (lido.Value.b == null) { UltimoResultado = "nada novo nas pastorais"; return false; }
                 var j = JsonNode.Parse(lido.Value.b);
                 var nova = new AgendaPastorais { AgendaAberta = (bool?)j?["agendaAberta"] ?? true };
+                try { var d = j?["diasAvisos"]; if (d != null && d.GetValueKind() == JsonValueKind.Number) nova.DiasAvisos = Math.Clamp((int)(double)d, 1, 120); } catch { }
                 foreach (var x in j?["pastorais"]?.AsArray() ?? new JsonArray())
                 {
                     var id = (string)x?["id"] ?? ""; var nome = Corta((string)x?["nome"], 80);

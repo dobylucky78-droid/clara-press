@@ -13,7 +13,7 @@ using System.Threading.Tasks;
 
 namespace MiguelAngelusPress
 {
-    static class Gerador
+    static partial class Gerador
     {
         static readonly CultureInfo pt = new CultureInfo("pt-BR");
         static string H(string s) => WebUtility.HtmlEncode(s ?? "");
@@ -31,6 +31,7 @@ namespace MiguelAngelusPress
         // pronta = já dá para ligar; as outras chegam nas próximas etapas (puxando dos outros programas da série).
         public static readonly (string id, string nome, string desc, bool pronta, string fonte)[] AreasCatalogo =
         {
+            ("comunidades", "Comunidades e horários", "A Matriz e as capelas com endereço, mapa e as celebrações da semana, puxadas da agenda do MiguelAngelus", true, "MiguelAngelus"),
             ("horarios", "Horários", "Missas, confissões e atendimento da secretaria", true, ""),
             ("livro", "Livro Tombo", "A história da paróquia: linha do tempo, seções e registros", true, ""),
             ("sacramentos", "Sacramentos", "Batismo, crisma, casamento… o que é preciso e como agendar", true, ""),
@@ -60,13 +61,14 @@ namespace MiguelAngelusPress
         public static string NomeArea(string id) => AreasCatalogo.FirstOrDefault(a => a.id == id).nome ?? id;
         static readonly Dictionary<string, string> PaginaArea = new Dictionary<string, string>
         {
-            ["horarios"] = "horarios.html", ["livro"] = "livro-tombo.html", ["sacramentos"] = "sacramentos.html",
+            ["comunidades"] = "comunidades.html", ["horarios"] = "horarios.html", ["livro"] = "livro-tombo.html", ["sacramentos"] = "sacramentos.html",
             ["dizimo"] = "dizimo.html", ["contato"] = "contato.html", ["redes"] = "redes.html", ["agenda"] = "agenda.html", ["aovivo"] = "ao-vivo.html", ["infantil"] = "infantil.html", ["pastorais"] = "pastorais.html", ["calendario"] = "calendario.html",
         };
         static bool Tem(string s) => !string.IsNullOrWhiteSpace(s);
         // área com conteúdo (área ligada mas vazia não aparece: página vazia é sinal de site abandonado)
         static bool AreaViva(SiteCfg s, string id) => id switch
         {
+            "comunidades" => comunidadesAtual.Locais.Count > 0,
             "horarios" => Tem(s.Horarios) || Tem(s.Secretaria),
             "livro" => true,
             "sacramentos" => Tem(s.Sacramentos),
@@ -178,9 +180,10 @@ namespace MiguelAngelusPress
 <meta name=""description"" content=""{H(descricao ?? s.Subtitulo)}"">
 <link rel=""stylesheet"" href=""{raiz}estilo.css"">
 <link rel=""stylesheet"" href=""{raiz}tema.css"">
+{(s.ModeloParoquia && s.FundoLiturgico ? $"<script src=\"{raiz}liturgia.js\"></script><script src=\"{raiz}tempo-liturgico.js\"></script>" : "")}
 {(logo1 != null ? $"<link rel=\"icon\" href=\"{raiz}{logo1}\" type=\"image/png\">" : $"<link rel=\"icon\" href=\"{raiz}icone.svg\" type=\"image/svg+xml\">")}
 </head>
-<body>
+<body{(s.Portal ? " class=\"portal-site\"" : "")}>
 {FaixaAoVivo(s, raiz)}<header class=""topo"">
   <a class=""marca"" href=""{raiz}index.html"">
     {(logo1 != null ? $"<img class=\"brasao\" src=\"{raiz}{logo1}\" alt=\"\">" : "<span class=\"cruz\" aria-hidden=\"true\">✠</span>")}
@@ -196,6 +199,7 @@ namespace MiguelAngelusPress
   {(logo1 == null && logo2 == null ? "<p class=\"ornamento\" aria-hidden=\"true\">❦</p>" : "<p class=\"logos\">" + (logo1 != null ? $"<img src=\"{raiz}{logo1}\" alt=\"{H(s.Paroquia)}\">" : "") + (logo2 != null ? $"<img src=\"{raiz}{logo2}\" alt=\"{H(s.Logo2Texto)}\">" : "") + "</p>")}
   <p>{H(s.Paroquia)}{(string.IsNullOrWhiteSpace(s.Subtitulo) ? "" : " · " + H(s.Subtitulo))}</p>
   <p class=""miudo"">{(!s.ModeloParoquia || doLivro ? "Versão digital de divulgação histórica. O Livro Tombo oficial é guardado na secretaria paroquial." : "")}{(string.IsNullOrWhiteSpace(s.Contato) ? "" : " Contato: " + H(s.Contato))}</p>
+  {(s.ModeloParoquia && s.FundoLiturgico ? "<p class=\"miudo tempo-lit\" hidden></p>" : "")}
   <p class=""miudo"">{(string.IsNullOrWhiteSpace(s.Rodape) ? "" : H(s.Rodape.Trim()) + " · ")}feito com o Clara Press, da série MiguelAngelus.</p>
 </footer>
 </body>
@@ -281,6 +285,17 @@ namespace MiguelAngelusPress
                 Txt("agenda/" + e.Id + ".ics", Ics(s, e));
             }
             pastoraisAtual = s.ModeloParoquia ? await PastoraisSite.DoSite() : new List<PastoraisSite.Pagina>();
+            // (23/12/2026, noite) portal: comunidades (MiguelAngelus), notícias da Igreja, campanhas (Secretaria) e quantos dias antes os cartazes entram
+            comunidadesAtual = s.ModeloParoquia ? await Comunidades.Ler() : new ComunidadesSite();
+            noticiasAtual = s.Portal ? await Noticias.Ler() : new List<NoticiaSite>();
+            campanhasAtual = new List<CampanhaSite>();
+            if (s.Portal)
+                foreach (var k in await CampanhasSite.Ler())
+                {
+                    foreach (var img in new[] { k.Arte, k.Qr }.Where(x => x != "")) { var b = await CampanhasSite.Imagem(img); if (b != null) arq["campanhas/" + img] = b; else { if (img == k.Arte) k.Arte = ""; else k.Qr = ""; } }
+                    campanhasAtual.Add(k);
+                }
+            diasCartaz = s.ModeloParoquia ? (await PastoraisSite.Agenda()).DiasAvisos : 21;
             foreach (var pg in pastoraisAtual)
             {
                 if (Tem(pg.P.Logo)) { var lc = await PorLogo(pg.P.Logo); pg.P.Logo = lc ?? ""; }
@@ -302,7 +317,7 @@ namespace MiguelAngelusPress
             if (par)
             {
                 var qr = Tem(s.PixQr) ? await PorLogo(s.PixQr) : null;
-                Txt("index.html", Pagina(s, null, "", "inicio", InicioParoquia(s, pub, qr)));
+                Txt("index.html", Pagina(s, null, "", "inicio", s.Portal ? InicioPortal(s, pub, qr) : InicioParoquia(s, pub, qr)));
                 foreach (var a in AreasDo(s).Where(a => a != "livro"))
                     Txt(PaginaArea[a], Pagina(s, NomeArea(a), "", a, PaginaDaArea(s, a, qr)));
                 if (AreasDo(s).Contains("pastorais"))
@@ -846,6 +861,8 @@ namespace MiguelAngelusPress
             var c = new StringBuilder();
             switch (area)
             {
+                case "comunidades":
+                    return PaginaComunidades(s);
                 case "horarios":
                     c.Append("<section class=\"folha\"><h1>Horários</h1></section><section><div class=\"visita folha\">");
                     if (Tem(s.Horarios)) c.Append($"<div><h3>Missas e celebrações</h3><p>{Linhas(s.Horarios)}</p></div>");

@@ -61,16 +61,19 @@ namespace MiguelAngelusPress
             // só lê o que este site usa (evita trazer as redes ou a agenda de uma paróquia para o site de outra no mesmo
             // computador); o "Ler agora" do wizard lê sempre
             SiteCfg s; try { s = await Entradas.LerSite(); } catch (Exception e) { Registro.Erro("varredura: ler o site", e); return InfoVarredura(); }
-            bool Usa(string id) => s.ModeloParoquia && ((s.Areas?.Contains(id) ?? false) || (s.Inicio?.Contains(id) ?? false));
+            // (23/12, noite) no portal a página inicial usa tudo o que tiver conteúdo
+            bool Usa(string id) => s.ModeloParoquia && (s.Portal || (s.Areas?.Contains(id) ?? false) || (s.Inicio?.Contains(id) ?? false));
             var oQue = new List<string>();
             if (soAoVivo && !Usa("aovivo")) return InfoVarredura();
             if (!soAoVivo && (Usa("redes") || manual) && await Redes.Varrer(manual ? Andamento : null, manual) && Usa("redes")) oQue.Add("Nas redes");
             // (23/12/2026) o 📅 Calendário e o bloco "Próximos dias" juntam a agenda e os encontros das pastorais
-            bool cal = Usa("calendario") || Usa("semana");
+            bool cal = Usa("calendario") || Usa("semana") || Usa("comunidades");
             if (!soAoVivo && (Usa("agenda") || cal || manual) && await AgendaSite.Varrer(manual ? Andamento : null, manual) && (Usa("agenda") || cal)) oQue.Add("Agenda");
             if (!soAoVivo && (Usa("pastorais") || cal || manual) && await PastoraisSite.Varrer(manual ? Andamento : null, manual) && (Usa("pastorais") || cal)) oQue.Add("Pastorais");
             if (!soAoVivo && (Usa("infantil") || manual) && await TirinhasSite.Varrer(manual ? Andamento : null, manual) && Usa("infantil")) oQue.Add("Tirinhas");
             if (!soAoVivo && (Usa("infantil") || manual) && await InfantilSite.Varrer(manual ? Andamento : null, manual) && Usa("infantil")) oQue.Add("Infantil");
+            if (!soAoVivo && (s.Portal || manual) && await CampanhasSite.Varrer(manual ? Andamento : null, manual) && s.Portal) oQue.Add("Campanhas");
+            if (!soAoVivo && (s.Portal || manual) && s.FontesNoticias.Count > 0 && await Noticias.Varrer(s.FontesNoticias, manual ? Andamento : null) && s.Portal) oQue.Add("Notícias da Igreja");
             if ((Usa("aovivo") || manual) && await AoVivo.Varrer(manual ? Andamento : null, manual) && Usa("aovivo")) oQue.Add("Ao vivo");
             if (oQue.Count > 0)
                 try
@@ -87,10 +90,24 @@ namespace MiguelAngelusPress
             Enviar(new { tipo = "varredura", info });
             return info;
         }
-        object InfoVarredura() => new { redes = Redes.Info(), agenda = AgendaSite.Info(), aovivo = AoVivo.Info(), infantil = InfantilSite.Info(), tirinhas = TirinhasSite.Info(), pastorais = PastoraisSite.Info(), publicou = publicouSozinho, proxima = proximaVarredura == DateTime.MaxValue ? (DateTime?)null : proximaVarredura };
+        object InfoVarredura() => new { redes = Redes.Info(), agenda = AgendaSite.Info(), aovivo = AoVivo.Info(), infantil = InfantilSite.Info(), tirinhas = TirinhasSite.Info(), pastorais = PastoraisSite.Info(), campanhas = CampanhasSite.Info(), noticias = Noticias.Info(), publicou = publicouSozinho, proxima = proximaVarredura == DateTime.MaxValue ? (DateTime?)null : proximaVarredura };
 
         async Task Iniciar()
         {
+            // (23/12) instalação pela metade (a atualização sem pedir parou depois de apagar a tela antiga): avisa o que fazer,
+            // em vez do erro do WebView2
+            var falta = new[] { Path.Combine("web", "index.html"), Path.Combine("modelo-site", "estilo.css") }
+                .Where(a => !File.Exists(Path.Combine(Program.Pasta, a))).Select(a => a.Split(Path.DirectorySeparatorChar)[0]).ToList();
+            if (falta.Count > 0)
+            {
+                Registro.Erro("instalação incompleta", new FileNotFoundException("falta: " + string.Join(", ", falta)));
+                MessageBox.Show(this, "A instalação do Clara Press ficou incompleta (falta a pasta \"" + string.Join("\" e \"", falta) + "\" em " + Program.Pasta + ").\n\n" +
+                    "Os textos e as fotos do site estão a salvo. Feche esta janela e rode de novo o instalador do Clara Press (o \"Instalar Clara Press\" baixado do GitHub), " +
+                    "aceitando a permissão do Windows se ela aparecer." +
+                    (File.Exists(Atualizacao.ArqLog) ? "\n\nO registro da última atualização ficou em:\n" + Atualizacao.ArqLog : ""),
+                    "Clara Press", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
             try
             {
                 var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.PastaDados, "WebView2"));
@@ -187,7 +204,7 @@ namespace MiguelAngelusPress
                 case "trocarSite":
                     if (Repos.ModoLocal) throw new ErroUsuario("no modo de teste há um site só");
                     if (ocupado) throw new ErroUsuario("espere terminar o envio para o site");
-                    Sites.Escolher(S(m, "id")); MapearPastas(); Redes.Esquecer(); AgendaSite.Esquecer(); AoVivo.Esquecer(); InfantilSite.Esquecer(); TirinhasSite.Esquecer(); PastoraisSite.Esquecer(); return null;
+                    Sites.Escolher(S(m, "id")); MapearPastas(); Redes.Esquecer(); AgendaSite.Esquecer(); AoVivo.Esquecer(); InfantilSite.Esquecer(); TirinhasSite.Esquecer(); PastoraisSite.Esquecer(); CampanhasSite.Esquecer(); Noticias.Esquecer(); return null;
                 case "novoSite":
                     if (Repos.ModoLocal) throw new ErroUsuario("no modo de teste há um site só");
                     if (ocupado) throw new ErroUsuario("espere terminar o envio para o site");
@@ -383,6 +400,7 @@ namespace MiguelAngelusPress
                         areas = Gerador.AreasCatalogo.Select(a => new { a.id, a.nome, a.desc, a.pronta, a.fonte }).ToList(),
                         blocos = Gerador.BlocosCatalogo.Select(b => new { b.id, b.nome, b.desc, b.pronto }).ToList(),
                         areasPadrao = Gerador.AreasPadrao, blocosPadrao = Gerador.BlocosPadrao,
+                        noticias = Noticias.Fontes.Select(f => new { f.id, f.nome }).ToList(), noticiasPadrao = Noticias.Padrao,
                     };
                 case "previaSite":
                     {
