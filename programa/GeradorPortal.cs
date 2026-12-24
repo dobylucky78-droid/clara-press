@@ -40,10 +40,16 @@ namespace MiguelAngelusPress
             var tipo = p.Tipo switch { "short" => " · Short", "live" => " · transmissão", "reel" => " · Reels", _ => "" };
             return $"<a class=\"pt-card {(grande ? "pt-grande" : "pt-medio")} rede-{H(p.Rede)}\" href=\"{H(p.Link)}\" target=\"_blank\" rel=\"noopener\">"
                 + (p.Destaque ? "<span class=\"pt-selo-destaque\">⭐ Mais curtidas</span>" : "")   // (23/12, noite) marcada pelo Clara Mídias, sem números
-                + (p.Capa != "" ? $"<span class=\"pt-img\"><img src=\"redes/{H(p.Capa)}\" alt=\"\" loading=\"{(grande ? "eager" : "lazy")}\"></span>" : $"<span class=\"pt-img sem\" aria-hidden=\"true\">{icone}</span>")
+                + (p.Capa != "" ? ImgManchete("redes/" + p.Capa, grande, p.Rede != "youtube") : $"<span class=\"pt-img sem\" aria-hidden=\"true\">{icone}</span>")
                 + $"<span class=\"pt-txt\">{Chapeu(icone + " " + nome + tipo, "rede-" + p.Rede)}<span class=\"pt-titulo\">{(Tem(p.Titulo) ? H(p.Titulo) : "Ver a postagem")}</span><span class=\"pt-data\">{DataRede(p.Data)}</span>{Tambem(p, "pt-tambem")}</span></a>";
         }
 
+        // (24/12/2026) na manchete grande a imagem aparece inteira (posts do Instagram/Facebook são em pé ou quadrados e eram
+        // cortados em cima e embaixo): a própria imagem, desfocada, preenche as sobras. YouTube (16:9) continua preenchendo.
+        static string ImgManchete(string src, bool grande, bool inteira) =>
+            grande && inteira
+                ? $"<span class=\"pt-img inteira\"><img class=\"pt-fundo\" src=\"{H(src)}\" alt=\"\" aria-hidden=\"true\" loading=\"eager\"><img src=\"{H(src)}\" alt=\"\" loading=\"eager\"></span>"
+                : $"<span class=\"pt-img\"><img src=\"{H(src)}\" alt=\"\" loading=\"{(grande ? "eager" : "lazy")}\"></span>";
         // (24/12/2026) tirinha deitada, estilo gibi: recorta os quadros da imagem em pé que o Studio manda
         // (largura 1080; cabeçalho 176; quadros de 1044×810 com margem 18) e põe lado a lado, com cortes tortos
         const double TirW = 1080, TirCab = 176, TirQW = 1044, TirQH = 810, TirM = 18, TirRod = 60;
@@ -396,7 +402,7 @@ namespace MiguelAngelusPress
         {
             imagensBloco.TryGetValue(b.Imagem ?? "", out var src);
             return $"<a class=\"pt-card {(grande ? "pt-grande" : "pt-medio")} pt-materia\" href=\"{H(ArquivoMateria(b))}\">"
-                + (src != null ? $"<span class=\"pt-img\"><img src=\"{H(src)}\" alt=\"\" loading=\"{(grande ? "eager" : "lazy")}\"></span>" : "<span class=\"pt-img sem\" aria-hidden=\"true\">📰</span>")
+                + (src != null ? ImgManchete(src, grande, true) : "<span class=\"pt-img sem\" aria-hidden=\"true\">📰</span>")
                 + $"<span class=\"pt-txt\">{Chapeu("📰 Da paróquia", "materia")}<span class=\"pt-titulo\">{H(b.Titulo)}</span><span class=\"pt-data\">{H(DataMateria(b))}</span></span></a>";
         }
         static string PaginaMateria(BlocoCfg b)

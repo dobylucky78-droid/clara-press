@@ -520,6 +520,13 @@ section.padroeiro:not(.pt-caixa) { background: var(--folha); border-radius: 10px
 .pt-lado { align-content: start; }
 .pt-destaque { align-self: stretch; }
 .pt-destaque img { max-height: 340px; object-position: top; }
+/* (24/12/2026) manchete grande com a imagem inteira (sem cortar em cima e embaixo): mais alta (4:3) e a própria
+   imagem desfocada preenchendo as sobras dos lados */
+.pt-grande .pt-img.inteira { position: relative; aspect-ratio: 4 / 3; background: #2b211b; }
+.pt-grande .pt-img.inteira img { position: relative; object-fit: contain; object-position: center; }
+.pt-grande .pt-img.inteira .pt-fundo { position: absolute; inset: 0; object-fit: cover; filter: blur(22px) brightness(.8) saturate(1.1); transform: scale(1.2); }
+@media (max-width: 1000px) { .pt-grande .pt-img.inteira { aspect-ratio: 16 / 10; } }   /* largura toda: não fica alta demais */
+@media (max-width: 640px) { .pt-grande .pt-img.inteira { aspect-ratio: 1 / 1; } }
 
 /* (23/12/2026, noite) selo das postagens de mais engajamento (o Clara Mídias marca; o site não mostra números) */
 .pt-card { position: relative; }
