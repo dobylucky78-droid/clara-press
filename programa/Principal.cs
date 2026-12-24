@@ -56,7 +56,14 @@ namespace MiguelAngelusPress
 
         // lê o que os outros programas mandaram (as redes, do Clara Mídias; a agenda, da Secretaria) e, se mudou e o site usa,
         // atualiza o site sozinho — só se estiver ligado no wizard e quem estiver logado puder publicar
+        bool varrendo;
         async Task<object> Varrer(bool manual, bool soAoVivo = false)
+        {
+            if (soAoVivo) return await VarrerUmaVez(manual, true);
+            varrendo = true;
+            try { return await VarrerUmaVez(manual, false); } finally { varrendo = false; }
+        }
+        async Task<object> VarrerUmaVez(bool manual, bool soAoVivo)
         {
             // só lê o que este site usa (evita trazer as redes ou a agenda de uma paróquia para o site de outra no mesmo
             // computador); o "Ler agora" do wizard lê sempre
@@ -369,6 +376,8 @@ namespace MiguelAngelusPress
                 case "publicarSite":
                     PrecisaLogin();
                     if (!Equipe.Logado.PodePublicar) throw new ErroUsuario("só revisores publicam");
+                    // (23/12, noite) se a leitura automática estiver no meio (redes, agenda…), espera terminar: senão o site sai sem o que ela traz
+                    for (var i = 0; varrendo && i < 600; i++) { if (i == 0) Andamento("esperando terminar a leitura da nuvem (redes, agenda…)"); await Task.Delay(1000); }
                     ocupado = true;
                     try { await Gerador.PublicarSite(Andamento, "Site atualizado"); } finally { ocupado = false; }
                     return null;

@@ -31,6 +31,7 @@ namespace MiguelAngelusPress
         // pronta = já dá para ligar; as outras chegam nas próximas etapas (puxando dos outros programas da série).
         public static readonly (string id, string nome, string desc, bool pronta, string fonte)[] AreasCatalogo =
         {
+            ("jubileu", "Jubileu de 70 anos", "Página especial dos preparativos: selo, contagem regressiva, texto da Pascom, a programação (eventos da Secretaria) e as postagens sobre o jubileu", true, "Secretaria · Clara Mídias"),
             ("comunidades", "Comunidades e horários", "A Matriz e as capelas com endereço, mapa e as celebrações da semana, puxadas da agenda do MiguelAngelus", true, "MiguelAngelus"),
             ("horarios", "Horários", "Missas, confissões e atendimento da secretaria", true, ""),
             ("livro", "Livro Tombo", "A história da paróquia: linha do tempo, seções e registros", true, ""),
@@ -46,6 +47,8 @@ namespace MiguelAngelusPress
         };
         public static readonly (string id, string nome, string desc, bool pronto)[] BlocosCatalogo =
         {
+            ("jubileu", "Jubileu", "Faixa do jubileu com o selo, a contagem regressiva e o próximo evento", true),
+            ("padroeiro", "Padroeiro", "A imagem e o nome do padroeiro, com a data da festa", true),
             ("apresentacao", "Apresentação", "O texto de boas-vindas", true),
             ("horarios", "Horários", "Missas e secretaria", true),
             ("livro", "Do Livro Tombo", "Os registros mais novos da história da paróquia", true),
@@ -61,13 +64,14 @@ namespace MiguelAngelusPress
         public static string NomeArea(string id) => AreasCatalogo.FirstOrDefault(a => a.id == id).nome ?? id;
         static readonly Dictionary<string, string> PaginaArea = new Dictionary<string, string>
         {
-            ["comunidades"] = "comunidades.html", ["horarios"] = "horarios.html", ["livro"] = "livro-tombo.html", ["sacramentos"] = "sacramentos.html",
+            ["jubileu"] = "jubileu.html", ["comunidades"] = "comunidades.html", ["horarios"] = "horarios.html", ["livro"] = "livro-tombo.html", ["sacramentos"] = "sacramentos.html",
             ["dizimo"] = "dizimo.html", ["contato"] = "contato.html", ["redes"] = "redes.html", ["agenda"] = "agenda.html", ["aovivo"] = "ao-vivo.html", ["infantil"] = "infantil.html", ["pastorais"] = "pastorais.html", ["calendario"] = "calendario.html",
         };
         static bool Tem(string s) => !string.IsNullOrWhiteSpace(s);
         // área com conteúdo (área ligada mas vazia não aparece: página vazia é sinal de site abandonado)
         static bool AreaViva(SiteCfg s, string id) => id switch
         {
+            "jubileu" => jubileuImg != null || Tem(s.JubileuTexto),
             "comunidades" => comunidadesAtual.Locais.Count > 0,
             "horarios" => Tem(s.Horarios) || Tem(s.Secretaria),
             "livro" => true,
@@ -124,7 +128,14 @@ namespace MiguelAngelusPress
             {
                 var b = bloco.Trim('\n'); if (b.Trim() == "") continue;
                 var linhas = b.Split('\n');
-                if (b.StartsWith("## ")) { sb.Append("<h2>").Append(Inline(b.Substring(3).Trim())).Append("</h2>\n"); continue; }
+                if (b.StartsWith("## "))
+                {
+                    // subtítulo na 1ª linha; se o texto continuar logo embaixo (sem linha em branco), vira parágrafo
+                    sb.Append("<h2>").Append(Inline(linhas[0].Substring(3).Trim())).Append("</h2>\n");
+                    var resto = linhas.Skip(1).Where(l => l.Trim() != "").ToList();
+                    if (resto.Count > 0) sb.Append("<p>").Append(string.Join("<br>", resto.Select(l => Inline(l.Trim())))).Append("</p>\n");
+                    continue;
+                }
                 if (linhas.All(l => l.StartsWith(">")))
                 {
                     sb.Append("<blockquote><p>").Append(string.Join("<br>", linhas.Select(l => Inline(l.TrimStart('>').Trim())))).Append("</p></blockquote>\n");
@@ -160,7 +171,7 @@ namespace MiguelAngelusPress
             {
                 // site da paróquia: Início + as áreas, na ordem do wizard; as páginas do Livro Tombo ganham um submenu
                 Item("index.html", "Início", "inicio", ativo);
-                foreach (var a in AreasDo(s)) Item(PaginaArea[a], NomeArea(a), a, doLivro ? "livro" : ativo);
+                foreach (var a in AreasDo(s)) Item(PaginaArea[a], a == "jubileu" ? "🎉 Jubileu" : NomeArea(a), a, doLivro ? "livro" : ativo);
                 if (doLivro)
                 {
                     var sub = new StringBuilder("<nav class=\"subnav\" aria-label=\"Livro Tombo\">");
@@ -295,6 +306,8 @@ namespace MiguelAngelusPress
                     foreach (var img in new[] { k.Arte, k.Qr }.Where(x => x != "")) { var b = await CampanhasSite.Imagem(img); if (b != null) arq["campanhas/" + img] = b; else { if (img == k.Arte) k.Arte = ""; else k.Qr = ""; } }
                     campanhasAtual.Add(k);
                 }
+            jubileuImg = s.ModeloParoquia && Tem(s.JubileuLogo) ? await PorLogo(s.JubileuLogo) : null;
+            padroeiroImg = s.ModeloParoquia && Tem(s.ImagemPadroeiro) ? await PorLogo(s.ImagemPadroeiro) : null;
             diasCartaz = s.ModeloParoquia ? (await PastoraisSite.Agenda()).DiasAvisos : 21;
             foreach (var pg in pastoraisAtual)
             {
@@ -319,7 +332,7 @@ namespace MiguelAngelusPress
                 var qr = Tem(s.PixQr) ? await PorLogo(s.PixQr) : null;
                 Txt("index.html", Pagina(s, null, "", "inicio", s.Portal ? InicioPortal(s, pub, qr) : InicioParoquia(s, pub, qr)));
                 foreach (var a in AreasDo(s).Where(a => a != "livro"))
-                    Txt(PaginaArea[a], Pagina(s, NomeArea(a), "", a, PaginaDaArea(s, a, qr)));
+                    Txt(PaginaArea[a], Pagina(s, a == "jubileu" && Tem(s.JubileuTitulo) ? s.JubileuTitulo : NomeArea(a), "", a, a == "jubileu" ? PaginaJubileu(s, pub) : PaginaDaArea(s, a, qr)));
                 if (AreasDo(s).Contains("pastorais"))
                     foreach (var pg in pastoraisAtual)
                         Txt(PaginaPastoral(pg.P), Pagina(s, pg.P.Nome, "", "pastorais", PaginaDaPastoral(s, pg, pub), TextoPuro(pg.P.Sobre, 160)));
@@ -754,6 +767,12 @@ namespace MiguelAngelusPress
             foreach (var b in blocos)
                 switch (b)
                 {
+                    case "jubileu":
+                        c.Append(FaixaJubileu(s, AreasDo(s)));
+                        break;
+                    case "padroeiro":
+                        c.Append(CaixaPadroeiro(s, false));
+                        break;
                     case "apresentacao":
                         if (Tem(s.Apresentacao)) c.Append($"<section class=\"apresentacao folha\">{Marcacao(s.Apresentacao)}</section>\n");
                         break;

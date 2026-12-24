@@ -38,6 +38,7 @@ namespace MiguelAngelusPress
             var (nome, icone) = NomesRede.TryGetValue(p.Rede, out var n) ? n : (p.Rede, "•");
             var tipo = p.Tipo switch { "short" => " · Short", "live" => " · transmissão", "reel" => " · Reels", _ => "" };
             return $"<a class=\"pt-card {(grande ? "pt-grande" : "pt-medio")} rede-{H(p.Rede)}\" href=\"{H(p.Link)}\" target=\"_blank\" rel=\"noopener\">"
+                + (p.Destaque ? "<span class=\"pt-selo-destaque\">⭐ Mais curtidas</span>" : "")   // (23/12, noite) marcada pelo Clara Mídias, sem números
                 + (p.Capa != "" ? $"<span class=\"pt-img\"><img src=\"redes/{H(p.Capa)}\" alt=\"\" loading=\"{(grande ? "eager" : "lazy")}\"></span>" : $"<span class=\"pt-img sem\" aria-hidden=\"true\">{icone}</span>")
                 + $"<span class=\"pt-txt\">{Chapeu(icone + " " + nome + tipo, "rede-" + p.Rede)}<span class=\"pt-titulo\">{(Tem(p.Titulo) ? H(p.Titulo) : "Ver a postagem")}</span><span class=\"pt-data\">{DataRede(p.Data)}</span></span></a>";
         }
@@ -156,20 +157,22 @@ namespace MiguelAngelusPress
                 c.Append("</section>\n");
             }
             else if (Tem(s.Apresentacao)) c.Append($"<section class=\"apresentacao folha\">{Marcacao(s.Apresentacao)}</section>\n");
+            c.Append(FaixaJubileu(s, areas));
 
             c.Append("<div class=\"pt-colunas\"><div class=\"pt-principal\">\n");
             // ---- redes: uma coluna por rede (as mais novas de cada), como as "editorias"
             var resto = posts.Where(p => !usados.Contains(p)).ToList();
-            var porRede = new[] { "instagram", "facebook", "youtube" }.Select(r => (r, l: resto.Where(p => p.Rede == r).Take(3).ToList())).Where(x => x.l.Count > 0).ToList();
+            var porRede = new[] { "instagram", "facebook", "youtube" }.Select(r => (r, l: resto.Where(p => p.Rede == r).OrderBy(p => p.Destaque).ThenByDescending(p => p.Data).Take(Redes.PorRede).ToList())).Where(x => x.l.Count > 0).ToList();
             if (porRede.Count > 0)
             {
                 c.Append("<section class=\"pt-secao\"><h2 class=\"pt-faixa\">📱 Nas redes da paróquia</h2><div class=\"pt-redes\">");
                 foreach (var (r, l) in porRede)
                 {
                     var (nome, icone) = NomesRede.TryGetValue(r, out var n) ? n : (r, "•");
-                    c.Append($"<div class=\"pt-rede rede-{r}\"><h3>{icone} {H(nome)}</h3>");
+                    // (23/12, noite) uma faixa por rede, com até 10 postagens, que desliza para o lado
+                    c.Append($"<div class=\"pt-rede rede-{r}\"><h3>{icone} {H(nome)} <small>{l.Count} {(l.Count == 1 ? "postagem" : "postagens")} · deslize →</small></h3><div class=\"pt-tira\">");
                     foreach (var p in l) c.Append(MancheteRede(p, false));
-                    c.Append("</div>");
+                    c.Append("</div></div>");
                 }
                 c.Append("</div>");
                 if (areas.Contains("redes")) c.Append("<p class=\"mais\"><a href=\"redes.html\">Ver todas as postagens →</a></p>");
@@ -235,6 +238,7 @@ namespace MiguelAngelusPress
                 c.Append("</ul><p class=\"pt-fonte\">Manchetes dos sites citados; a notícia abre no site de origem.</p></section>\n");
             }
             c.Append("</div>\n<aside class=\"pt-lateral\">\n");
+            c.Append(CaixaPadroeiro(s, true));
             c.Append(ProximasCelebracoes(2, 10, areas.Contains("comunidades")));
             var semCartaz = agendaAtual.Where(e => !cartazes.Contains(e)).Take(5).ToList();
             if (semCartaz.Count > 0)
@@ -279,7 +283,9 @@ namespace MiguelAngelusPress
             foreach (var l in comunidadesAtual.Locais)
             {
                 var cel = comunidadesAtual.Semana.Where(x => x.LocalId == l.Id).ToList();
-                c.Append($"<article class=\"pt-comunidade\" style=\"--cor-local:{(l.Cor != "" ? l.Cor : "var(--rubrica)")}\">{Chapeu(l.Tipo == "Outro" ? "Comunidade" : l.Tipo)}<h2>{H(l.Nome)}</h2>");
+                c.Append($"<article class=\"pt-comunidade\" style=\"--cor-local:{(l.Cor != "" ? l.Cor : "var(--rubrica)")}\">");
+                if (padroeiroImg != null && l == Matriz()) c.Append($"<img class=\"pt-comunidade-img\" src=\"{padroeiroImg}\" alt=\"{H(l.Padroeiro)}\" loading=\"lazy\">");
+                c.Append($"{Chapeu(l.Tipo == "Outro" ? "Comunidade" : l.Tipo)}<h2>{H(l.Nome)}</h2>");
                 if (l.Padroeiro != "") c.Append($"<p class=\"pt-padroeiro\">Padroeiro(a): {H(l.Padroeiro)}{(l.PadroeiroDia != "" ? " · festa em " + DiaMes(l.PadroeiroDia) : "")}</p>");
                 if (l.Endereco != "") c.Append($"<p>📍 {H(l.Endereco)} · <a href=\"{MapaDe(l)}\" target=\"_blank\" rel=\"noopener\">Ver no mapa →</a></p>");
                 if (cel.Count > 0)

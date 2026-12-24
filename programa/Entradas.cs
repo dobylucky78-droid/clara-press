@@ -83,6 +83,15 @@ namespace MiguelAngelusPress
         public string Layout { get; set; } = "";         // "" ou "portal" = portal; "blocos" = um bloco embaixo do outro (como antes)
         public List<string> Noticias { get; set; }       // fontes das Notícias da Igreja (null = as de fábrica; vazio = nenhuma)
         public bool LivroDestaque { get; set; }          // o Livro Tombo pronto: entra com destaque no portal
+        // (23/12/2026, noite) ✠ padroeiro e 🎉 Jubileu (70 anos da paróquia, 1957–2027): imagens guardadas como os logos
+        public string ImagemPadroeiro { get; set; } = "embutido:sao-jose-operario.png";
+        public string NomePadroeiro { get; set; } = "";       // vazio = o padroeiro da Matriz na agenda do MiguelAngelus
+        public string JubileuLogo { get; set; } = "embutido:jubileu-70-anos.png";
+        public string JubileuTitulo { get; set; } = "Jubileu de 70 anos";
+        public string JubileuSubtitulo { get; set; } = "1957 – 2027";
+        public string JubileuData { get; set; } = "";         // aaaa-mm-dd da grande celebração (contagem regressiva)
+        public string JubileuTexto { get; set; } = "";        // os preparativos (texto da Pascom)
+        public string JubileuPalavras { get; set; } = "jubileu, 70 anos";   // eventos e postagens com estas palavras entram na página
         public bool FundoLiturgico { get; set; } = true; // laterais do site em degradê até a cor litúrgica do dia (cálculo do MiguelAngelus)
         [System.Text.Json.Serialization.JsonIgnore] public bool Portal => ModeloParoquia && Layout != "blocos";
         [System.Text.Json.Serialization.JsonIgnore] public List<string> FontesNoticias => Noticias ?? global::MiguelAngelusPress.Noticias.Padrao.ToList();
@@ -392,6 +401,9 @@ namespace MiguelAngelusPress
             if (!Regex.IsMatch(s.CorDestaque ?? "", "^#[0-9a-fA-F]{6}$")) s.CorDestaque = "";
             if (s.FonteTitulos != "moderna") s.FonteTitulos = "classica";
             if (s.Modelo != "paroquia") s.Modelo = "livro";
+            if (!DateTime.TryParseExact(s.JubileuData ?? "", "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out _)) s.JubileuData = "";
+            s.JubileuTitulo = (s.JubileuTitulo ?? "").Trim(); s.JubileuSubtitulo = (s.JubileuSubtitulo ?? "").Trim(); s.NomePadroeiro = (s.NomePadroeiro ?? "").Trim();
+            s.ImagemPadroeiro ??= ""; s.JubileuLogo ??= ""; s.JubileuTexto ??= ""; s.JubileuPalavras ??= "";
             s.Areas = (s.Areas ?? new List<string>()).Where(a => Gerador.AreasCatalogo.Any(c => c.id == a && c.pronta)).Distinct().ToList();
             s.Inicio = (s.Inicio ?? new List<string>()).Where(a => Gerador.BlocosCatalogo.Any(c => c.id == a && c.pronto)).Distinct().ToList();
             s.Pix = (s.Pix ?? "").Trim(); s.PixNome = (s.PixNome ?? "").Trim();

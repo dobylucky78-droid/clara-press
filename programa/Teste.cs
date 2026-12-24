@@ -154,6 +154,16 @@ namespace MiguelAngelusPress
                 Environment.SetEnvironmentVariable("PRESS_REDES_TESTE", json);
                 var s = await Entradas.LerSite(); s.Modelo = "paroquia"; s.Areas = new List<string> { "livro", "redes" }; s.Inicio = new List<string> { "redes", "livro" }; await Entradas.SalvarSite(s);
                 Ok(await Redes.Varrer(null) && (await Redes.Ler()).Count == 3, "varredura: 3 postagens válidas (a sem https fica fora)");
+                // (23/12, noite) até 10 por rede (as marcadas como destaque primeiro) e a lista só conta como vista depois de guardada
+                {
+                    var muitas = Enumerable.Range(1, 14).Select(i => (object)new { rede = "youtube", id = "v" + i, tipo = "video", data = $"2026-11-{i:00}T10:00", titulo = "Vídeo " + i, link = "https://www.youtube.com/watch?v=v" + i, capa = "", destaque = i == 2 }).ToArray();
+                    Lista(muitas); File.SetLastWriteTimeUtc(json, DateTime.UtcNow.AddSeconds(3));
+                    var l10 = (await Redes.Varrer(null)) ? await Redes.Ler() : new List<PostRede>();
+                    Ok(l10.Count == 10 && l10.Any(p => p.Id == "v2") && l10.Any(p => p.Id == "v14") && !l10.Any(p => p.Id == "v3"), "redes: até 10 por rede — a de destaque (engajamento) e as mais novas");
+                    Lista(yt, ig, fb, ruim); File.SetLastWriteTimeUtc(json, DateTime.UtcNow.AddSeconds(4));
+                    Ok(l10.First(p => p.Id == "v2").Destaque && !l10.First(p => p.Id == "v14").Destaque, "redes: a marca de destaque chega ao Press");
+                    Ok(await Redes.Varrer(null) && (await Redes.Ler()).Count == 3, "redes: a lista volta ao normal");
+                }
                 var lidas = await Redes.Ler();
                 Ok(lidas.First(p => p.Rede == "youtube").Capa != "" && await Redes.Capa(lidas.First(p => p.Rede == "instagram").Capa) != null && lidas.First(p => p.Rede == "facebook").Capa == "", "capas guardadas na redação (cópia pequena)");
                 Ok(!await Redes.Varrer(null), "sem mudança na lista: não grava nada");
@@ -417,6 +427,7 @@ namespace MiguelAngelusPress
                     new { rede = "facebook", id = "f1", tipo = "foto", data = Dia(-1) + "T12:00", titulo = "Horários das Missas de Natal", link = "https://www.facebook.com/1/posts/2", capa = Png("f1.png", System.Drawing.Color.SteelBlue) },
                     new { rede = "instagram", id = "i2", tipo = "reel", data = Dia(-2) + "T18:00", titulo = "Ensaio do coral infantil", link = "https://www.instagram.com/p/i2/", capa = Png("i2.png", System.Drawing.Color.MediumPurple) },
                     new { rede = "facebook", id = "f2", tipo = "texto", data = Dia(-3) + "T08:00", titulo = "Campanha do quilo: obrigado!", link = "https://www.facebook.com/1/posts/3", capa = "" },
+                    new { rede = "instagram", id = "i3", tipo = "foto", data = Dia(-5) + "T09:00", titulo = "Rumo aos 70 anos: começa a novena do jubileu", link = "https://www.instagram.com/p/i3/", capa = Png("i3.png", System.Drawing.Color.Maroon) },
                     new { rede = "youtube", id = "y2", tipo = "short", data = Dia(-4) + "T10:00", titulo = "O que é o Advento? (1 minuto)", link = "https://www.youtube.com/shorts/y2", capa = Png("y2.png", System.Drawing.Color.Goldenrod) },
                 } }));
                 File.SetLastWriteTimeUtc(jr, DateTime.UtcNow.AddSeconds(new Random().Next(10, 999)));
@@ -427,6 +438,7 @@ namespace MiguelAngelusPress
                 void Ev(string id, object item) => File.WriteAllText(Path.Combine(nuvem, "eventos", id + ".json"), System.Text.Json.JsonSerializer.Serialize(new { id, item, atualizado = 1 }));
                 Ev("sece-perto", new { titulo = "Cantata de Natal", data = Dia(2), hora = "19:30", localId = "M", cartaz = Img(System.Drawing.Color.DarkRed, 1080, 1350) });
                 Ev("sece-longe", new { titulo = "Retiro de Carnaval", data = Dia(40), hora = "08:00", localId = "M", cartaz = Img(System.Drawing.Color.Teal, 1080, 1350) });
+                Ev("sece-jub", new { titulo = "Missa em ação de graças pelo Jubileu", data = Dia(12), hora = "10:00", localId = "M" });
                 Ev("sece-sem", new { titulo = "Reunião do conselho", data = Dia(5), hora = "20:00", localTexto = "Salão paroquial" });
                 var dom = (int)DateTime.Today.DayOfWeek;
                 File.WriteAllText(Path.Combine(nuvem, "config", "agenda.json"), System.Text.Json.JsonSerializer.Serialize(new { id = "agenda", valor = new {
@@ -462,7 +474,8 @@ namespace MiguelAngelusPress
                 Environment.SetEnvironmentVariable("PRESS_PASTORAIS_TESTE", arqP);
 
                 var s = await Entradas.LerSite(); s.Modelo = "paroquia"; s.Layout = ""; s.Noticias = null; s.LivroDestaque = true; s.FundoLiturgico = true;
-                s.Areas = new List<string> { "livro", "redes", "agenda", "comunidades", "pastorais", "dizimo", "calendario" }; await Entradas.SalvarSite(s);
+                s.Areas = new List<string> { "jubileu", "livro", "redes", "agenda", "comunidades", "pastorais", "dizimo", "calendario" };
+                s.JubileuData = Dia(130); s.JubileuTexto = "## Como participar\nA paróquia prepara uma **novena** e a Missa solene."; await Entradas.SalvarSite(s);
                 s = await Entradas.LerSite();
                 Ok(s.Portal && s.FontesNoticias.SequenceEqual(Noticias.Padrao) && s.Areas.Contains("comunidades"), "portal é o padrão do site da paróquia; notícias de fábrica; área Comunidades aceita");
                 await Redes.Varrer(null, true); var agMudou = await AgendaSite.Varrer(null, true); await PastoraisSite.Varrer(null, true);
@@ -489,6 +502,10 @@ namespace MiguelAngelusPress
                 var arqP2 = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(arqP)); arqP2["diasAvisos"] = 60; File.WriteAllText(arqP, arqP2.ToJsonString()); File.SetLastWriteTimeUtc(arqP, DateTime.UtcNow.AddSeconds(new Random().Next(1000, 9999)));
                 await PastoraisSite.Varrer(null, true);
                 Ok(T(await Gerador.Gerar(await Entradas.LerSite(), (await Entradas.Todas()).pub, Gerador.MidiaPadrao), "index.html").Contains("Retiro de Carnaval</h3>"), "permanência de 60 dias na Secretaria: o cartaz do retiro entra");
+                var pj = T(a, "jubileu.html");
+                Ok(ini.Contains("class=\"jub-faixa\"") && ini.Contains("img/jubileu-70-anos.png") && ini.Contains("Faltam <b>130</b> dias") && ini.Contains("Próximo: <b>Missa em ação de graças pelo Jubileu") && a.ContainsKey("img/jubileu-70-anos.png"), "portal: faixa do jubileu com o selo, a contagem e o próximo evento");
+                Ok(ini.Contains("img/sao-jose-operario.png") && ini.Contains("São José Operário, rogai por nós!") && ini.Contains("Festa em 1º de maio") && pc.Contains("pt-comunidade-img"), "padroeiro: imagem, nome e festa (da Matriz na agenda do MA), também na página das comunidades");
+                Ok(pj.Contains("Os preparativos") && pj.Contains("<strong>novena</strong>") && pj.Contains("Missa em ação de graças pelo Jubileu") && !pj.Contains("Reunião do conselho</h3>") && pj.Contains("Rumo aos 70 anos") && pj.Contains("70 anos de história") && ini.Contains("href=\"jubileu.html\""), "página do Jubileu: texto, programação e postagens (só as do jubileu), história e menu");
                 var saida = Path.Combine(Program.PastaDados, "site-portal");
                 foreach (var kv in a) { var f = Path.Combine(saida, kv.Key.Replace('/', Path.DirectorySeparatorChar)); Directory.CreateDirectory(Path.GetDirectoryName(f)); File.WriteAllBytes(f, kv.Value); }
                 s = await Entradas.LerSite(); s.Layout = "blocos"; await Entradas.SalvarSite(s);

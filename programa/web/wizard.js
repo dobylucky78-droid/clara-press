@@ -1,8 +1,15 @@
 // Clara Press — wizard "Montar o site" (23/12/2026): modelo → áreas → conteúdo → página inicial → aparência e prévia.
 // Usa os ajudantes de app.js ($, $$, pedir, trabalhar, esc, aviso). Só salva no fim; a prévia não salva nada.
 'use strict';
-const WZ = { passo: 1, site: null, cat: null, areas: [], blocos: [], qr: '' };
-const WZ_TEXTOS = ['paroquia', 'titulo', 'subtitulo', 'apresentacao', 'horarios', 'secretaria', 'sacramentos', 'dizimoTexto', 'pix', 'pixNome', 'endereco', 'contato', 'tema', 'fonteTitulos'];
+const WZ = { passo: 1, site: null, cat: null, areas: [], blocos: [], qr: '', img: { padroeiro: '', jubileu: '' } };
+const WZ_TEXTOS = ['paroquia', 'titulo', 'subtitulo', 'apresentacao', 'horarios', 'secretaria', 'sacramentos', 'dizimoTexto', 'pix', 'pixNome', 'endereco', 'contato', 'tema', 'fonteTitulos', 'nomePadroeiro', 'jubileuTitulo', 'jubileuSubtitulo', 'jubileuData', 'jubileuTexto', 'jubileuPalavras'];
+// (23/12, noite) imagens do padroeiro e do selo do jubileu (guardadas como os logos)
+const WZ_IMG = { padroeiro: ['imagemPadroeiro', '#wzPadroeiroImg', '#wzPadroeiroVazio'], jubileu: ['jubileuLogo', '#wzJubileuImg', '#wzJubileuVazio'] };
+async function wzMostrarImg(k) {
+  const [, img, vazio] = WZ_IMG[k], n = WZ.img[k];
+  const url = n ? await pedir('urlLogo', { nome: n }) : null;
+  $(img).hidden = !url; $(vazio).hidden = !!url; if (url) $(img).src = url;
+}
 
 function wzLayout() { const r = $('#fWizard').querySelector('input[name=layout]:checked'); return r ? r.value : 'portal'; }
 // (23/12, noite) 📰 portal: as opções dele no lugar da lista de blocos
@@ -70,6 +77,7 @@ function wzColetar() {
   s.areas = WZ.areas.filter(a => a.ligado).map(a => a.id);
   s.inicio = WZ.blocos.filter(b => b.ligado).map(b => b.id);
   s.pixQr = WZ.qr;
+  for (const k in WZ_IMG) s[WZ_IMG[k][0]] = WZ.img[k];
   s.publicarSozinho = f.publicarSozinho.checked;
   s.layout = wzLayout() === 'blocos' ? 'blocos' : 'portal';
   s.noticias = $$('#wzNoticias input[data-fonte]').filter(x => x.checked).map(x => x.dataset.fonte);
@@ -95,6 +103,7 @@ $('#btnWizard').addEventListener('click', async () => {
     wzSugerirChamada();
     wzDesenharLista($('#wzAreas'), WZ.areas); wzDesenharLista($('#wzBlocos'), WZ.blocos);
     WZ.qr = s.pixQr || ''; await wzMostrarQr();
+    for (const k in WZ_IMG) { WZ.img[k] = s[WZ_IMG[k][0]] || ''; await wzMostrarImg(k); }
     f.publicarSozinho.checked = s.publicarSozinho !== false;
     f.querySelector(`input[name=layout][value=${s.layout === 'blocos' ? 'blocos' : 'portal'}]`).checked = true;
     const fontes = Array.isArray(s.noticias) ? s.noticias : (cat.noticiasPadrao || []);
@@ -125,6 +134,11 @@ $('#wzQrTrocar').addEventListener('click', async () => {
   catch (e) { $('#wzErro').textContent = e.message; }
 });
 $('#wzQrTirar').addEventListener('click', () => { WZ.qr = ''; wzMostrarQr(); });
+$$('#fWizard [data-escolher]').forEach(b => b.addEventListener('click', async () => {
+  try { const n = await trabalhar('Enviando a imagem…', () => pedir('escolherLogo')); if (n) { WZ.img[b.dataset.escolher] = n; await wzMostrarImg(b.dataset.escolher); } }
+  catch (e) { $('#wzErro').textContent = e.message; }
+}));
+$$('#fWizard [data-tirar]').forEach(b => b.addEventListener('click', () => { WZ.img[b.dataset.tirar] = ''; wzMostrarImg(b.dataset.tirar); }));
 $('#wzPrevia').addEventListener('click', async () => {
   try {
     const url = await trabalhar('Montando a prévia…', () => pedir('previaSite', { site: wzColetar() }));

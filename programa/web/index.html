@@ -370,6 +370,23 @@
     <section class="wz-passo" data-p="3" hidden>
       <p class="dica">O que vai em cada área escolhida. Use linha em branco para separar parágrafos; <b>**negrito**</b> e <i>## subtítulo</i> funcionam como nos registros.</p>
       <div data-area="inicio"><label>Apresentação <span class="dica">(boas-vindas na página inicial)</span><textarea name="apresentacao" rows="4"></textarea></label></div>
+      <div data-area="inicio" class="logo-edit wz-qr"><b>✠ Imagem do padroeiro</b><span class="dica">aparece na página inicial e na Matriz (o nome e a festa vêm da agenda do MiguelAngelus)</span>
+        <div class="logo-caixa"><img id="wzPadroeiroImg" alt=""><span id="wzPadroeiroVazio" class="dica">sem imagem</span></div>
+        <span><button type="button" data-escolher="padroeiro">Escolher imagem…</button> <button type="button" data-tirar="padroeiro">Tirar</button></span></div>
+      <div data-area="inicio"><label>Nome do padroeiro <span class="dica">(deixe vazio para usar o da Matriz na agenda do MiguelAngelus)</span><input name="nomePadroeiro"></label></div>
+      <div data-area="jubileu" class="cartao">
+        <b>🎉 Jubileu</b>
+        <div class="logo-edit wz-qr"><b>Selo do jubileu</b><span class="dica">o logo comemorativo</span>
+          <div class="logo-caixa"><img id="wzJubileuImg" alt=""><span id="wzJubileuVazio" class="dica">sem selo</span></div>
+          <span><button type="button" data-escolher="jubileu">Escolher imagem…</button> <button type="button" data-tirar="jubileu">Tirar</button></span></div>
+        <div class="linha">
+          <label>Título<input name="jubileuTitulo" placeholder="Jubileu de 70 anos"></label>
+          <label>Subtítulo<input name="jubileuSubtitulo" placeholder="1957 – 2027"></label>
+          <label>Data da grande celebração <span class="dica">(contagem regressiva)</span><input type="date" name="jubileuData"></label>
+        </div>
+        <label>Os preparativos <span class="dica">(o que está sendo preparado, como participar; ## subtítulo e **negrito** funcionam)</span><textarea name="jubileuTexto" rows="6"></textarea></label>
+        <label>Palavras do jubileu <span class="dica">(eventos da Secretaria e postagens com estas palavras no título entram na página, separadas por vírgula)</span><input name="jubileuPalavras" placeholder="jubileu, 70 anos"></label>
+      </div>
       <div data-area="horarios" class="linha">
         <label>Missas e celebrações <span class="dica">(uma linha por horário)</span><textarea name="horarios" rows="5" placeholder="Domingo: 8h, 10h e 18h&#10;Terça a sexta: 7h&#10;Confissões: sábado, 9h às 11h"></textarea></label>
         <label>Secretaria <span class="dica">(atendimento, telefone)</span><textarea name="secretaria" rows="5" placeholder="Terça a sexta: 9h às 17h&#10;Sábado: 9h às 12h&#10;Telefone: (21) …"></textarea></label>

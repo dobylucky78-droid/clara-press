@@ -30,10 +30,12 @@ namespace MiguelAngelusPress
         public string Titulo { get; set; } = "";
         public string Link { get; set; } = "";
         public string Capa { get; set; } = "";       // nome do arquivo em redes/ (cópia guardada) ou "" (sem capa)
+        public bool Destaque { get; set; }           // (23/12, noite) entre as de mais engajamento da rede (o Mídias marca; sem números)
     }
 
     static class Redes
     {
+        public const int PorRede = 10;
         static readonly JsonSerializerOptions js = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true };
         internal static readonly HttpClient http = new HttpClient { Timeout = TimeSpan.FromSeconds(40) };
         internal const string Api = "https://www.googleapis.com/drive/v3/";
@@ -169,15 +171,19 @@ namespace MiguelAngelusPress
                 var lido = await LerDaNuvem(forcar ? "" : modVisto);
                 UltimaLeitura = DateTime.Now; UltimoErro = "";
                 if (lido == null) { UltimoResultado = "o Clara Mídias ainda não mandou a lista das redes"; return false; }
-                modVisto = lido.Value.mod;
                 if (lido.Value.b == null) { UltimoResultado = "nada novo nas redes"; return false; }
+                // (23/12, noite) a lista só conta como vista DEPOIS de guardada: se a gravação falhar, a próxima leitura tenta de novo
+                var modLido = lido.Value.mod;
                 var lista = (JsonNode.Parse(lido.Value.b)?["lista"]?.AsArray() ?? new JsonArray())
                     .Select(x => new PostRede
                     {
                         Rede = (string)x["rede"] ?? "", Id = (string)x["id"] ?? "", Tipo = (string)x["tipo"] ?? "", Data = (string)x["data"] ?? "",
                         Titulo = (string)x["titulo"] ?? "", Link = (string)x["link"] ?? "", Capa = (string)x["capa"] ?? "",
+                        Destaque = x["destaque"]?.GetValueKind() == System.Text.Json.JsonValueKind.True,
                     })
                     .Where(p => (p.Rede == "youtube" || p.Rede == "facebook" || p.Rede == "instagram") && p.Id != "" && p.Link.StartsWith("https://"))
+                    // (23/12, noite) até 10 por rede: as de mais engajamento (se o Mídias marcar) e o resto com as mais novas
+                    .GroupBy(p => p.Rede).SelectMany(g => g.OrderByDescending(p => p.Destaque).ThenByDescending(p => p.Data).Take(PorRede))
                     .OrderByDescending(p => p.Data).ToList();
 
                 var antes = await Ler(); var porChave = antes.ToDictionary(p => p.Rede + "|" + p.Id);
@@ -195,9 +201,10 @@ namespace MiguelAngelusPress
                 var ficam = new HashSet<string>(lista.Select(p => p.Capa).Where(c => c != ""));
                 foreach (var a in antes.Where(a => a.Capa != "" && !ficam.Contains(a.Capa))) mud["redes/" + a.Capa] = null;
                 var novo = JsonSerializer.SerializeToUtf8Bytes(lista, js);
-                if (antes.Count == lista.Count && JsonSerializer.Serialize(antes, js) == JsonSerializer.Serialize(lista, js)) { UltimoResultado = "nada novo nas redes"; return false; }
+                if (antes.Count == lista.Count && JsonSerializer.Serialize(antes, js) == JsonSerializer.Serialize(lista, js)) { modVisto = modLido; UltimoResultado = "nada novo nas redes"; return false; }
                 mud["redes.json"] = novo;
                 await Repos.Redacao.Gravar(mud, $"Nas redes: {lista.Count} postagens" + (novas > 0 ? $" ({novas} nova(s))" : ""), Equipe.Logado?.Nome ?? "Clara Press");
+                modVisto = modLido;
                 UltimoResultado = novas > 0 ? $"{novas} postagem(ns) nova(s) das redes" : "lista das redes atualizada";
                 return true;
             }
