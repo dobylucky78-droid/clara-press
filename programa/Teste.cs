@@ -164,6 +164,32 @@ namespace MiguelAngelusPress
                     Ok(l10.First(p => p.Id == "v2").Destaque && !l10.First(p => p.Id == "v14").Destaque, "redes: a marca de destaque chega ao Press");
                     Ok(await Redes.Varrer(null) && (await Redes.Ler()).Count == 3, "redes: a lista volta ao normal");
                 }
+                // (24/12/2026) a mesma postagem em duas redes aparece uma vez só (o Instagram e o YouTube ganham do Facebook)
+                {
+                    PostRede P(string r, string id, string d, string tit, bool dest = false) => new PostRede { Rede = r, Id = id, Data = d, Titulo = tit, Link = $"https://{r}.com/{id}", Destaque = dest };
+                    var base1 = new List<PostRede> {
+                        P("instagram", "ig1", "2026-12-20T10:00", "Natal na paróquia! Venha celebrar conosco 🎄 #natal #sjo"),
+                        P("facebook", "fb1", "2026-12-20T10:03", "Natal na Paróquia! Venha celebrar conosco 🎄", true),
+                        P("youtube", "yt1", "2026-12-21T19:00", "Missa do 4º Domingo do Advento"),
+                        P("facebook", "fb2", "2026-12-21T19:05", "Missa do 4º Domingo do Advento - ao vivo da Matriz"),
+                        P("instagram", "ig2", "2026-12-18T08:00", ""), P("facebook", "fb3", "2026-12-18T08:06", ""), P("facebook", "fb4", "2026-12-18T09:30", ""),
+                        P("instagram", "ig3", "2026-12-19T10:00", "Ensaio do coral para o Natal"), P("facebook", "fb5", "2026-12-19T10:00", "Horários das missas de Natal"),
+                    };
+                    base1.AddRange(Enumerable.Range(1, 12).Select(i => P("facebook", "fx" + i, $"2026-11-{i:00}T12:00", "Aviso exclusivo do Facebook número " + i)));
+                    var r1 = Redes.Escolher(base1);
+                    var ig1 = r1.First(p => p.Id == "ig1");
+                    Ok(!r1.Any(p => p.Id == "fb1") && ig1.Tambem.Count == 1 && ig1.Tambem[0].Rede == "facebook" && ig1.Tambem[0].Link == "https://facebook.com/fb1" && ig1.Destaque, "redes: mesma postagem no Instagram e no Facebook — fica a do Instagram, com 'também no Facebook' e o destaque da cópia");
+                    Ok(!r1.Any(p => p.Id == "fb2") && r1.First(p => p.Id == "yt1").Tambem.Any(o => o.Rede == "facebook"), "redes: mesmo vídeo no YouTube e no Facebook — fica o do YouTube");
+                    Ok(!r1.Any(p => p.Id == "fb3") && r1.Any(p => p.Id == "fb4") && r1.First(p => p.Id == "ig2").Tambem.Count == 1, "redes: sem texto, só conta como a mesma até 10 minutos de diferença");
+                    Ok(r1.Any(p => p.Id == "fb5") && r1.First(p => p.Id == "ig3").Tambem.Count == 0, "redes: textos diferentes na mesma hora continuam as duas");
+                    var fbs = r1.Where(p => p.Rede == "facebook").ToList();
+                    Ok(fbs.Count == 10 && fbs.Any(p => p.Id == "fb4") && fbs.Any(p => p.Id == "fb5"), "redes: o Facebook fica com 10, todas exclusivas (as repetidas não ocupam vaga)");
+                    var base2 = base1.Select(p => P(p.Rede, p.Id, p.Data, p.Titulo, p.Id == "fb1")).ToList();   // sem o destaque herdado
+                    base2.AddRange(Enumerable.Range(1, 10).Select(i => P("instagram", "ign" + i, $"2026-12-{i + 21:00}T09:00", "Postagem nova do Instagram " + i)));
+                    var r2 = Redes.Escolher(base2);
+                    Ok(!r2.Any(p => p.Id == "ig1") && r2.Any(p => p.Id == "fb1") && r2.First(p => p.Id == "fb1").Tambem.Count == 0, "redes: a do Instagram saiu das 10 dela — a do Facebook volta a aparecer");
+                    Ok(Redes.Parecido(Redes.Normal("Missa às 19h! Venha 🙏 https://x.com/a #fé"), Redes.Normal("missa as 19h venha")) && !Redes.Parecido(Redes.Normal("Missa às 19h"), Redes.Normal("Terço às 19h")), "redes: comparação de texto sem acentos, emojis, links e hashtags");
+                }
                 var lidas = await Redes.Ler();
                 Ok(lidas.First(p => p.Rede == "youtube").Capa != "" && await Redes.Capa(lidas.First(p => p.Rede == "instagram").Capa) != null && lidas.First(p => p.Rede == "facebook").Capa == "", "capas guardadas na redação (cópia pequena)");
                 Ok(!await Redes.Varrer(null), "sem mudança na lista: não grava nada");
@@ -175,6 +201,14 @@ namespace MiguelAngelusPress
                 Lista(yt, fb);
                 File.SetLastWriteTimeUtc(json, DateTime.UtcNow.AddSeconds(5));
                 Ok(await Redes.Varrer(null) && (await Redes.Ler()).Count == 2 && await Redes.Capa(lidas.First(p => p.Rede == "instagram").Capa) == null, "postagem que saiu da lista: sai do site e a capa é apagada");
+                // (24/12) a cópia do Facebook não vira cartão: o do Instagram ganha "também no Facebook" (e o filtro por rede acha)
+                Lista(ig, new { rede = "facebook", id = "77_88", tipo = "foto", data = "2026-12-21T10:04", titulo = "Ensaio do coral", link = "https://www.facebook.com/77/posts/88", capa = "" });
+                File.SetLastWriteTimeUtc(json, DateTime.UtcNow.AddSeconds(6));
+                await Redes.Varrer(null);
+                var pgt = T(await Gerador.Gerar(await Entradas.LerSite(), (await Entradas.Todas()).pub, Gerador.MidiaPadrao), "redes.html");
+                Ok(System.Text.RegularExpressions.Regex.Matches(pgt, "class=\"post-rede ").Count == 1 && pgt.Contains("data-tambem=\"facebook\"") && pgt.Contains("data-href=\"https://www.facebook.com/77/posts/88\"") && pgt.Contains("também no") && pgt.Contains("data-filtro=\"facebook\""), "página Nas redes: um cartão só, com 'também no Facebook' e o filtro do Facebook");
+                File.WriteAllText(Path.Combine(Program.PastaDados, "redes-tambem.html"), pgt);
+                Lista(yt, fb); File.SetLastWriteTimeUtc(json, DateTime.UtcNow.AddSeconds(7)); await Redes.Varrer(null);   // volta como estava (o Ao vivo usa)
                 Environment.SetEnvironmentVariable("PRESS_REDES_TESTE", null);
             }
 
@@ -508,7 +542,7 @@ namespace MiguelAngelusPress
                 Ok(T(await Gerador.Gerar(await Entradas.LerSite(), (await Entradas.Todas()).pub, Gerador.MidiaPadrao), "index.html").Contains("Retiro de Carnaval</h3>"), "permanência de 60 dias na Secretaria: o cartaz do retiro entra");
                 var pj = T(a, "jubileu.html");
                 Ok(ini.Contains("class=\"jub-faixa\"") && ini.Contains("img/jubileu-70-anos.png") && ini.Contains("Faltam <b>130</b> dias") && ini.Contains("Próximo: <b>Missa em ação de graças pelo Jubileu") && a.ContainsKey("img/jubileu-70-anos.png"), "portal: faixa do jubileu com o selo, a contagem e o próximo evento");
-                Ok(ini.Contains("img/sao-jose-operario.png") && ini.Contains("São José Operário, rogai por nós!") && ini.Contains("Festa em 1º de maio") && pc.Contains("pt-comunidade-img"), "padroeiro: imagem, nome e festa (da Matriz na agenda do MA), também na página das comunidades");
+                Ok(ini.Contains("img/sao-jose-operario.png") && ini.Contains("São José Operário, rogai por nós!") && ini.Contains("Festa em 1º de maio") && !pc.Contains("pt-comunidade-img") && !pc.Contains("img/sao-jose-operario.png"), "padroeiro: imagem, nome e festa (da Matriz na agenda do MA) só no início; a página das comunidades fica sem a imagem");
                 Ok(pj.Contains("Os preparativos") && pj.Contains("<strong>novena</strong>") && pj.Contains("Missa em ação de graças pelo Jubileu") && !pj.Contains("Reunião do conselho</h3>") && pj.Contains("Rumo aos 70 anos") && pj.Contains("70 anos de história") && ini.Contains("href=\"jubileu.html\""), "página do Jubileu: texto, programação e postagens (só as do jubileu), história e menu");
                 var saida = Path.Combine(Program.PastaDados, "site-portal");
                 foreach (var kv in a) { var f = Path.Combine(saida, kv.Key.Replace('/', Path.DirectorySeparatorChar)); Directory.CreateDirectory(Path.GetDirectoryName(f)); File.WriteAllBytes(f, kv.Value); }

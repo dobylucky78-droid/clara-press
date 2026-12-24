@@ -518,11 +518,21 @@ namespace MiguelAngelusPress
         {
             var (nome, icone) = NomesRede.TryGetValue(p.Rede, out var n) ? n : (p.Rede, "•");
             var tipo = p.Tipo switch { "short" => " · Short", "live" => " · transmissão", "reel" => " · Reels", _ => "" };
-            return $@"<a class=""post-rede rede-{H(p.Rede)}"" data-rede=""{H(p.Rede)}"" href=""{H(p.Link)}"" target=""_blank"" rel=""noopener"">"
+            var tambem = string.Join(" ", OutrasRedes(p).Select(o => o.Rede));
+            return $@"<a class=""post-rede rede-{H(p.Rede)}"" data-rede=""{H(p.Rede)}""{(tambem != "" ? $" data-tambem=\"{H(tambem)}\"" : "")} href=""{H(p.Link)}"" target=""_blank"" rel=""noopener"">"
                 + (p.Capa != "" ? $"<span class=\"post-capa\"><img src=\"redes/{H(p.Capa)}\" alt=\"\" loading=\"lazy\"></span>" : $"<span class=\"post-capa sem\" aria-hidden=\"true\">{icone}</span>")
                 + $"<span class=\"post-txt\"><span class=\"post-onde\"><b class=\"icone\">{icone}</b> {nome}{tipo} · {DataRede(p.Data)}</span>"
-                + $"<span class=\"post-titulo\">{(Tem(p.Titulo) ? H(p.Titulo) : "Ver a postagem")}</span></span></a>";
+                + $"<span class=\"post-titulo\">{(Tem(p.Titulo) ? H(p.Titulo) : "Ver a postagem")}</span>{Tambem(p, "post-tambem")}</span></a>";
         }
+        // (24/12/2026) a mesma postagem em outra rede: um link pequeno dentro do cartão (que já é um link: por isso um span
+        // que abre a outra rede no clique ou no Enter, sem abrir o cartão)
+        static IEnumerable<OutraRede> OutrasRedes(PostRede p) =>
+            (p.Tambem ?? new List<OutraRede>()).Where(o => NomesRede.ContainsKey(o.Rede) && (o.Link ?? "").StartsWith("https://"));
+        static string Tambem(PostRede p, string classe) => string.Concat(OutrasRedes(p).Select(o =>
+            $"<span class=\"{classe} tambem-{o.Rede}\" role=\"link\" tabindex=\"0\" data-href=\"{H(o.Link)}\" title=\"Abrir no {NomesRede[o.Rede].nome}\""
+            + " onclick=\"event.preventDefault();event.stopPropagation();window.open(this.dataset.href,'_blank','noopener')\""
+            + " onkeydown=\"if(event.key==='Enter'){event.preventDefault();event.stopPropagation();window.open(this.dataset.href,'_blank','noopener')}\">"
+            + $"também no <b class=\"icone\">{NomesRede[o.Rede].icone}</b> {NomesRede[o.Rede].nome} →</span>"));
 
         // ---------------------------------------------------------------- Infantil (vídeos do Studio, publicados pelo Mídias)
         // o site não chama o YouTube até a pessoa clicar: mostra a miniatura guardada e, no clique, troca pelo vídeo
@@ -941,7 +951,7 @@ namespace MiguelAngelusPress
                     break;
                 case "redes":
                     {
-                        var redes = redesAtual.Select(p => p.Rede).Distinct().ToList();
+                        var redes = redesAtual.Select(p => p.Rede).Concat(redesAtual.SelectMany(p => OutrasRedes(p).Select(o => o.Rede))).Distinct().ToList();
                         c.Append("<section class=\"folha\"><h1>Nas redes</h1><p class=\"intro\">O que a paróquia tem publicado no YouTube, no Instagram e no Facebook. Clique para abrir a postagem.</p></section>");
                         c.Append("<section>");
                         if (redes.Count > 1)
@@ -954,7 +964,7 @@ namespace MiguelAngelusPress
                         foreach (var p in redesAtual) c.Append(CartaoRede(p));
                         c.Append("</div></section>");
                         if (redes.Count > 1)
-                            c.Append(@"<script>document.querySelectorAll('.filtro-redes a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();const f=a.dataset.filtro;document.querySelectorAll('.filtro-redes a').forEach(b=>b.toggleAttribute('aria-current',b===a));document.querySelectorAll('.post-rede').forEach(p=>p.hidden=!!f&&p.dataset.rede!==f);}));</script>");
+                            c.Append(@"<script>document.querySelectorAll('.filtro-redes a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();const f=a.dataset.filtro;document.querySelectorAll('.filtro-redes a').forEach(b=>b.toggleAttribute('aria-current',b===a));document.querySelectorAll('.post-rede').forEach(p=>p.hidden=!!f&&p.dataset.rede!==f&&!(p.dataset.tambem||'').split(' ').includes(f));}));</script>");
                         break;
                     }
                 case "infantil":

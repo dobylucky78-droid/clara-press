@@ -41,7 +41,7 @@ namespace MiguelAngelusPress
             return $"<a class=\"pt-card {(grande ? "pt-grande" : "pt-medio")} rede-{H(p.Rede)}\" href=\"{H(p.Link)}\" target=\"_blank\" rel=\"noopener\">"
                 + (p.Destaque ? "<span class=\"pt-selo-destaque\">⭐ Mais curtidas</span>" : "")   // (23/12, noite) marcada pelo Clara Mídias, sem números
                 + (p.Capa != "" ? $"<span class=\"pt-img\"><img src=\"redes/{H(p.Capa)}\" alt=\"\" loading=\"{(grande ? "eager" : "lazy")}\"></span>" : $"<span class=\"pt-img sem\" aria-hidden=\"true\">{icone}</span>")
-                + $"<span class=\"pt-txt\">{Chapeu(icone + " " + nome + tipo, "rede-" + p.Rede)}<span class=\"pt-titulo\">{(Tem(p.Titulo) ? H(p.Titulo) : "Ver a postagem")}</span><span class=\"pt-data\">{DataRede(p.Data)}</span></span></a>";
+                + $"<span class=\"pt-txt\">{Chapeu(icone + " " + nome + tipo, "rede-" + p.Rede)}<span class=\"pt-titulo\">{(Tem(p.Titulo) ? H(p.Titulo) : "Ver a postagem")}</span><span class=\"pt-data\">{DataRede(p.Data)}</span>{Tambem(p, "pt-tambem")}</span></a>";
         }
 
         // (24/12/2026) tirinha deitada, estilo gibi: recorta os quadros da imagem em pé que o Studio manda
@@ -711,7 +711,6 @@ namespace MiguelAngelusPress
             {
                 var cel = comunidadesAtual.Semana.Where(x => x.LocalId == l.Id).ToList();
                 c.Append($"<article class=\"pt-comunidade\" style=\"--cor-local:{(l.Cor != "" ? l.Cor : "var(--rubrica)")}\">");
-                if (padroeiroImg != null && l == Matriz()) c.Append($"<img class=\"pt-comunidade-img\" src=\"{padroeiroImg}\" alt=\"{H(l.Padroeiro)}\" loading=\"lazy\">");
                 c.Append($"{Chapeu(l.Tipo == "Outro" ? "Comunidade" : l.Tipo)}<h2>{H(l.Nome)}</h2>");
                 if (l.Padroeiro != "") c.Append($"<p class=\"pt-padroeiro\">Padroeiro(a): {H(l.Padroeiro)}{(l.PadroeiroDia != "" ? " · festa em " + DiaMes(l.PadroeiroDia) : "")}</p>");
                 if (l.Endereco != "") c.Append($"<p>📍 {H(l.Endereco)} · <a href=\"{MapaDe(l)}\" target=\"_blank\" rel=\"noopener\">Ver no mapa →</a></p>");

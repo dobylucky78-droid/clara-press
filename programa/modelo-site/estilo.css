@@ -201,6 +201,14 @@ blockquote { margin: 22px 0; padding: 6px 22px; border-left: 3px solid var(--our
 .rede-instagram .icone { background: linear-gradient(45deg, #f09433, #dc2743, #bc1888); }
 .post-titulo { font-size: 15px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .filtro-redes { margin-bottom: 16px; }
+/* (24/12/2026) a mesma postagem em outra rede: link pequeno dentro do cartão */
+.post-tambem, .pt-tambem { display: inline-flex; align-items: center; gap: 5px; align-self: flex-start; margin-top: 6px; font-size: 12px; font-weight: 600; color: var(--tinta-suave); cursor: pointer; border-radius: 4px; }
+.post-tambem:hover, .pt-tambem:hover, .post-tambem:focus-visible, .pt-tambem:focus-visible { color: var(--rubrica); text-decoration: underline; }
+.post-tambem .icone, .pt-tambem .icone { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; color: #fff; font-size: 10px; font-weight: 700; }
+.tambem-facebook .icone { background: #1877f2; }
+.tambem-youtube .icone { background: #c4302b; }
+.tambem-instagram .icone { background: linear-gradient(45deg, #f09433, #dc2743, #bc1888); }
+.pt-grande .pt-txt .pt-tambem { color: rgba(255,255,255,.85); }
 /* (23/12/2026) Agenda: eventos da Secretaria (o que passou sai sozinho) */
 .eventos { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); align-items: start; gap: 16px; max-width: 1100px; margin: 0 auto; padding: 0 12px; }
 .evento { display: flex; flex-direction: column; background: var(--folha); border: 1px solid var(--linha); border-radius: 6px; overflow: hidden; box-shadow: var(--sombra); }

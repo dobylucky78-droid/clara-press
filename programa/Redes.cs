@@ -31,6 +31,12 @@ namespace MiguelAngelusPress
         public string Link { get; set; } = "";
         public string Capa { get; set; } = "";       // nome do arquivo em redes/ (cópia guardada) ou "" (sem capa)
         public bool Destaque { get; set; }           // (23/12, noite) entre as de mais engajamento da rede (o Mídias marca; sem números)
+        public List<OutraRede> Tambem { get; set; } = new List<OutraRede>();   // (24/12) a mesma postagem em outra rede (fica só este cartão)
+    }
+    sealed class OutraRede
+    {
+        public string Rede { get; set; } = "";
+        public string Link { get; set; } = "";
     }
 
     static class Redes
@@ -162,6 +168,72 @@ namespace MiguelAngelusPress
 
         // ---------------------------------------------------------------- a varredura
         // devolve true se a lista da redação mudou
+        // (24/12/2026) a mesma postagem no Instagram e no Facebook (ou o mesmo vídeo no YouTube e no Facebook) aparece uma vez só:
+        //  - até 10 por rede, as de mais engajamento (se o Mídias marcar) e o resto com as mais novas;
+        //  - o Instagram ganha do Facebook; o YouTube também (vídeos). O cartão que fica ganha "também no Facebook" e,
+        //    se a cópia era destaque, vira destaque;
+        //  - só conta como repetida enquanto a do Instagram/YouTube está entre as 10 dela; quando sai, a do Facebook volta a
+        //    disputar as vagas normalmente. As 10 do Facebook são escolhidas DEPOIS de tirar as repetidas (só exclusivas).
+        //  - "mesma" = texto praticamente igual (sem acentos, emojis, #hashtags, @menções e links; um pode ser o começo do
+        //    outro, porque o Mídias corta em 140) e até 2 h de diferença (24 h com o YouTube); sem texto nos dois: até 10 min
+        //    (só Instagram × Facebook).
+        internal static List<PostRede> Escolher(List<PostRede> todos)
+        {
+            List<PostRede> Top(string rede, IEnumerable<PostRede> l) =>
+                l.Where(p => p.Rede == rede).OrderByDescending(p => p.Destaque).ThenByDescending(p => p.Data).Take(PorRede).ToList();
+            var ig = Top("instagram", todos); var yt = Top("youtube", todos);
+            var usados = new HashSet<PostRede>(); var livres = new List<PostRede>();
+            foreach (var f in todos.Where(p => p.Rede == "facebook").OrderByDescending(p => p.Data))
+            {
+                var par = Par(f, ig, 120, true, usados) ?? Par(f, yt, 24 * 60, false, usados);
+                if (par == null) { livres.Add(f); continue; }
+                usados.Add(par);
+                par.Tambem.Add(new OutraRede { Rede = "facebook", Link = f.Link });
+                if (f.Destaque) par.Destaque = true;
+            }
+            return ig.Concat(yt).Concat(Top("facebook", livres)).OrderByDescending(p => p.Data).ToList();
+        }
+        static bool Quando(string d, out DateTime t) =>
+            DateTime.TryParseExact(d ?? "", "yyyy-MM-ddTHH:mm", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out t);
+        static PostRede Par(PostRede f, List<PostRede> l, int minutos, bool semTextoVale, HashSet<PostRede> usados)
+        {
+            if (!Quando(f.Data, out var tf)) return null;
+            var nf = Normal(f.Titulo); PostRede melhor = null; var dm = double.MaxValue;
+            foreach (var p in l)
+            {
+                if (usados.Contains(p) || !Quando(p.Data, out var tp)) continue;
+                var d = Math.Abs((tp - tf).TotalMinutes); var np = Normal(p.Titulo);
+                var ok = nf == "" && np == "" ? semTextoVale && d <= 10 : d <= minutos && Parecido(nf, np);
+                if (ok && d < dm) { melhor = p; dm = d; }
+            }
+            return melhor;
+        }
+        internal static string Normal(string t)
+        {
+            t = Regex.Replace(t ?? "", @"https?://\S+|www\.\S+|[#@][\p{L}\p{N}_.]+", " ").Normalize(NormalizationForm.FormD);
+            var sb = new StringBuilder(t.Length);
+            foreach (var ch in t)
+            {
+                if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(ch) == System.Globalization.UnicodeCategory.NonSpacingMark) continue;
+                sb.Append(char.IsLetterOrDigit(ch) ? char.ToLowerInvariant(ch) : ' ');
+            }
+            return Regex.Replace(sb.ToString(), @"\s+", " ").Trim();
+        }
+        internal static bool Parecido(string a, string b)
+        {
+            if (a == "" || b == "") return false;
+            if (a == b) return true;
+            var (c, l) = a.Length <= b.Length ? (a, b) : (b, a);
+            if (c.Length >= 20)
+            {
+                var sem = c.Contains(' ') ? c.Substring(0, c.LastIndexOf(' ')) : c;   // a última palavra pode ter sido cortada
+                if (sem.Length >= 16 && l.Contains(sem)) return true;
+            }
+            var pa = new HashSet<string>(a.Split(' ').Where(w => w.Length >= 3)); var pb = new HashSet<string>(b.Split(' ').Where(w => w.Length >= 3));
+            if (pa.Count < 4 || pb.Count < 4) return false;
+            return pa.Intersect(pb).Count() >= 0.8 * Math.Min(pa.Count, pb.Count) && pa.Intersect(pb).Count() >= 0.6 * Math.Max(pa.Count, pb.Count);
+        }
+
         public static async Task<bool> Varrer(Action<string> andamento, bool forcar = false)
         {
             if (rodando || Equipe.Logado == null) return false;
@@ -182,9 +254,8 @@ namespace MiguelAngelusPress
                         Destaque = x["destaque"]?.GetValueKind() == System.Text.Json.JsonValueKind.True,
                     })
                     .Where(p => (p.Rede == "youtube" || p.Rede == "facebook" || p.Rede == "instagram") && p.Id != "" && p.Link.StartsWith("https://"))
-                    // (23/12, noite) até 10 por rede: as de mais engajamento (se o Mídias marcar) e o resto com as mais novas
-                    .GroupBy(p => p.Rede).SelectMany(g => g.OrderByDescending(p => p.Destaque).ThenByDescending(p => p.Data).Take(PorRede))
-                    .OrderByDescending(p => p.Data).ToList();
+                    .ToList();
+                lista = Escolher(lista);
 
                 var antes = await Ler(); var porChave = antes.ToDictionary(p => p.Rede + "|" + p.Id);
                 var mud = new Dictionary<string, byte[]>(); int novas = 0;
