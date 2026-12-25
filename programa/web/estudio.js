@@ -479,8 +479,24 @@ function esCarregarDe(s) {
   $('#estZonas').hidden = !portal; $('#estAlvoCaixa').hidden = !portal;
   esDesenharAlvo(); esDesenharPaginas(); esDesenharBlocos(); esDesenharMenu(); esDesenharAparencia();
 }
+// (24/12/2026) 🗂 perfis: o Estúdio edita o perfil escolhido (o do site ou um guardado, fora do ar)
+async function esLerSite() {
+  const l = await pedir('perfis', { acao: 'lista' }); ES.perfis = l;
+  const ativo = l.find(p => p.ativo);
+  if (!ES.perfil || !l.some(p => p.id === ES.perfil)) ES.perfil = ativo.id;
+  esDesenharPerfil();
+  return ES.perfil === ativo.id ? pedir('site') : pedir('sitePerfil', { id: ES.perfil });
+}
+function esForaDoAr() { return (ES.perfis || []).some(p => p.id === ES.perfil && !p.ativo); }
+function esDesenharPerfil() {
+  const sel = $('#estPerfil'), l = ES.perfis || [];
+  sel.innerHTML = l.map(p => `<option value="${esc(p.id)}">${p.ativo ? '🌐 ' : '🗂 '}${esc(p.nome)}${p.ativo ? ' (no site)' : ''}</option>`).join('');
+  sel.value = ES.perfil;
+  $('#estPerfilEstado').textContent = esForaDoAr() ? 'fora do ar: o que salvar aqui fica guardado neste perfil' : '';
+  $('#estPerfilCaixa').classList.toggle('fora', esForaDoAr());
+}
 async function esCarregar() {
-  const [cat, s] = await Promise.all([ES.cat ? Promise.resolve(ES.cat) : pedir('catalogo'), pedir('site')]);
+  const [cat, s] = await Promise.all([ES.cat ? Promise.resolve(ES.cat) : pedir('catalogo'), esLerSite()]);
   ES.cat = cat; esCarregarDe(s);
   ES.sujo = false; $('#estEstado').textContent = '';
   esPrevia();
@@ -500,7 +516,7 @@ async function esVista(v) {
 }
 // chamado por app.js depois de entrar (e ao trocar de site): o administrador e o designer começam no site; os outros, no Livro Tombo
 async function esDepoisDeEntrar() {
-  ES.site = null; ES.sujo = false;
+  ES.site = null; ES.sujo = false; ES.perfil = '';
   let v = 'livro';
   if (designer()) try { const s = await pedir('site'); if (s.modelo === 'paroquia') v = 'inicio'; } catch { }
   await esVista(v);
@@ -538,13 +554,14 @@ $('#estDescartar').addEventListener('click', async () => {
 });
 $('#estSalvar').addEventListener('click', async () => {
   try {
-    const base = await pedir('site'), s = esColetar(base);
+    const base = await esLerSite(), s = esColetar(base);
     const ep = ES.alvo && esEpocaAtual(), pg = esPaginaAtual();
     const resumo = { inicio: ep ? 'layout ' + ep.nome : 'página inicial', paginas: pg ? 'página ' + pg.titulo : 'páginas', menu: 'menu', aparencia: 'aparência' }[ES.vista] || 'layout';
-    const r = await trabalhar('Salvando…', () => pedir('salvarEstudio', { site: s, resumo }));
+    const r = await trabalhar('Salvando…', () => pedir('salvarEstudio', { site: s, resumo, perfil: ES.perfil }));
     // recarrega do que foi salvo: as matérias que foram para o Livro Tombo voltam com o número do registro (não grava duas vezes)
-    const sel = ES.sel; esCarregarDe(await pedir('site')); ES.sel = sel; esDesenharBlocos(); ES.sujo = false; $('#estEstado').textContent = 'salvo ✓';
+    const sel = ES.sel; esCarregarDe(await esLerSite()); ES.sel = sel; esDesenharBlocos(); ES.sujo = false; $('#estEstado').textContent = 'salvo ✓';
     const nl = r && r.noLivro ? ` ${r.noLivro === 1 ? 'A matéria foi' : r.noLivro + ' matérias foram'} para a revisão no 📜 Livro Tombo.` : '';
+    if (esForaDoAr()) { aviso('Salvo no perfil guardado (o site no ar não mudou). Para pôr no site: Perfis… → ✔ Usar no site.'); return; }
     aviso((podePublicar() ? 'Salvo. Use ⟳ Atualizar o site para mandar para o ar.' : 'Salvo. Peça a um revisor ou ao administrador para ⟳ Atualizar o site.') + nl);
   } catch (e) { $('#estErro').textContent = e.message; }
 });
@@ -563,13 +580,53 @@ $('#estHistorico').addEventListener('click', async () => {
     d.showModal();
   } catch (e) { $('#estErro').textContent = e.message; }
 });
+$('#estPerfil').addEventListener('change', async ev => {
+  if (ES.sujo && !confirm('Há mudanças não salvas neste perfil. Trocar mesmo assim (elas se perdem)?')) { ev.target.value = ES.perfil; return; }
+  ES.perfil = ev.target.value;
+  try { await esCarregar(); } catch (e) { $('#estErro').textContent = e.message; }
+});
+function esDesenharPerfis() {
+  const l = ES.perfis || [], adm = admin();
+  $('#perfisLista').innerHTML = l.map(p => `<div class="hist-item"><span><b>${p.ativo ? '🌐 ' : '🗂 '}${esc(p.nome)}</b>${p.ativo ? ' <span class="dica">— é o que está no site</span>' : p.criado ? `<br><span class="dica">guardado em ${esc(p.criado)}</span>` : ''}</span>
+    <span><button type="button" data-acao="editar" data-id="${esc(p.id)}">✏ Montar</button> <button type="button" data-acao="renomear" data-id="${esc(p.id)}">Renomear</button>
+    ${p.ativo ? '' : `<button type="button" data-acao="ativar" data-id="${esc(p.id)}" class="pri" ${adm ? '' : 'disabled title="Só o administrador troca o perfil do site"'}>✔ Usar no site</button> <button type="button" data-acao="apagar" data-id="${esc(p.id)}" ${adm ? '' : 'disabled'}>Apagar</button>`}</span></div>`).join('');
+  $$('#perfisLista [data-acao]').forEach(b => b.addEventListener('click', () => esAcaoPerfil(b.dataset.acao, b.dataset.id)));
+}
+async function esAcaoPerfil(acao, id) {
+  const p = (ES.perfis || []).find(x => x.id === id); $('#perfisErro').textContent = '';
+  try {
+    if (acao === 'editar') { ES.perfil = id; $('#dPerfis').close(); await esCarregar(); return; }
+    let nome = '';
+    if (acao === 'renomear') { nome = prompt('Novo nome do perfil:', p.nome); if (!nome) return; }
+    if (acao === 'apagar' && !confirm('Apagar o perfil "' + p.nome + '"? O site no ar não muda.')) return;
+    if (acao === 'ativar' && !confirm('Pôr o perfil "' + p.nome + '" no site?\n\nO menu, a página inicial e a aparência dele passam a valer na próxima atualização do site (inclusive a automática). O perfil que está no site agora fica guardado, para voltar quando quiser.')) return;
+    const r = await trabalhar('Guardando…', () => pedir('perfis', { acao, id, nome }));
+    ES.perfis = r.lista; if (acao === 'ativar' || acao === 'apagar') ES.perfil = '';
+    esDesenharPerfis(); await esCarregar();
+    if (acao === 'ativar') aviso('Perfil em uso: ' + p.nome + '. ' + (podePublicar() ? 'Use ⟳ Atualizar o site para mandar para o ar.' : 'Peça a um revisor ou ao administrador para ⟳ Atualizar o site.'));
+  } catch (e) { $('#perfisErro').textContent = e.message; }
+}
+$('#estPerfis').addEventListener('click', async () => {
+  try { ES.perfis = await pedir('perfis', { acao: 'lista' }); esDesenharPerfis(); $('#perfisErro').textContent = ''; $('#dPerfis').showModal(); }
+  catch (e) { $('#estErro').textContent = e.message; }
+});
+$('#perfilCriar').addEventListener('click', async () => {
+  $('#perfisErro').textContent = '';
+  try {
+    const modelo = $('#perfilModelo').value;
+    const r = await trabalhar('Criando o perfil…', () => pedir('perfis', { acao: 'criar', modelo, de: modelo ? '' : ES.perfil, nome: $('#perfilNome').value }));
+    ES.perfis = r.lista; ES.perfil = r.novo; $('#perfilNome').value = '';
+    $('#dPerfis').close(); await esCarregar();
+    aviso('Perfil criado e aberto no Estúdio (fora do ar). Confira na prévia; os textos novos (A Paróquia, Serviço Social, história das comunidades) ficam em 🪄 Montar o site → Conteúdo.');
+  } catch (e) { $('#perfisErro').textContent = e.message; }
+});
 // o wizard, os dados do site, as pastorais e as seções mudam o que a prévia mostra: ao fechar, a prévia se refaz
 ['#dWizard', '#dSite', '#dPastorais', '#dSecoes'].forEach(d => $(d)?.addEventListener('close', async () => {
   if (ES.vista === 'livro' || !ES.site) return;
   try {
     if (!ES.sujo) { await esCarregar(); return; }
     // com mudanças não salvas: fica com elas, mas pega as áreas que o wizard ligou ou desligou
-    ES.site = await pedir('site'); const areas = ES.site.areas || [];
+    ES.site = await esLerSite(); const areas = ES.site.areas || [];
     ES.menu = ES.menu.filter(m => areas.includes(m.id) || m.id.startsWith('pg-'));
     for (const id of areas) if (!ES.menu.some(m => m.id === id)) ES.menu.push({ id, nome: '', lugar: 'menu' });
     esDesenharMenu(); esPrevia();

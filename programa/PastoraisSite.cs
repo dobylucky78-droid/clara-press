@@ -27,6 +27,7 @@ namespace MiguelAngelusPress
         public string Contato { get; set; } = "";      // só contato institucional (e-mail/WhatsApp da pastoral) ou "procure a secretaria"
         public string Logo { get; set; } = "";         // como os logos do site (layout/…)
         public bool ForaDoSite { get; set; }
+        public bool Social { get; set; }               // (24/12/2026) pastoral social: aparece também na área 🤝 Serviço Social
         public int Ordem { get; set; }
         public string PropostaVista { get; set; } = "";   // (portal 0.7.0) "em" do último texto da coordenação que a Pascom usou ou ignorou
     }
@@ -92,7 +93,7 @@ namespace MiguelAngelusPress
         static PastoralSite Limpa(PastoralSite p) => new PastoralSite
         {
             Id = p.Id, Nome = Corta(p.Nome, 80), Icone = Corta(p.Icone, 8), Sobre = Corta(p.Sobre, 3000), Encontros = Corta(p.Encontros, 800),
-            Participar = Corta(p.Participar, 1500), Contato = Corta(p.Contato, 400), Logo = Corta(p.Logo, 120), ForaDoSite = p.ForaDoSite, Ordem = p.Ordem, PropostaVista = Corta(p.PropostaVista, 40),
+            Participar = Corta(p.Participar, 1500), Contato = Corta(p.Contato, 400), Logo = Corta(p.Logo, 120), ForaDoSite = p.ForaDoSite, Social = p.Social, Ordem = p.Ordem, PropostaVista = Corta(p.PropostaVista, 40),
         };
 
         // a lista para o editor: as da Secretaria (na ordem dela) + as criadas só aqui; cada uma com o texto que já tem
@@ -107,7 +108,7 @@ namespace MiguelAngelusPress
                 var daSec = ag.Pastorais.Any(a => a.Id == p.Id);
                 lista.Add(new
                 {
-                    t.Id, Nome = daSec ? ag.Pastorais.First(a => a.Id == p.Id).Nome : t.Nome, t.Icone, t.Sobre, t.Encontros, t.Participar, t.Contato, t.Logo, t.ForaDoSite,
+                    t.Id, Nome = daSec ? ag.Pastorais.First(a => a.Id == p.Id).Nome : t.Nome, t.Icone, t.Sobre, t.Encontros, t.Participar, t.Contato, t.Logo, t.ForaDoSite, t.Social,
                     daSecretaria = daSec, eventos = ag.Eventos.Count(e => e.Pastoral == p.Id && string.CompareOrdinal(e.Fim != "" ? e.Fim : e.Ini, hoje) >= 0),
                     noSite = Visivel(t, ag, hoje),
                     proposta = Pendente(t, ag),

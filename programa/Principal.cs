@@ -434,7 +434,11 @@ case "previaSite":
                         return "https://previa.local/" + await Gerador.Previa(null, s, S(m, "pagina"), m["epoca"] is JsonNode ep ? ep.GetValue<string>() : null);
                     }
                 // (24/12/2026, F4) o 🏠 Estúdio salva só o que é dele (o designer também pode); o histórico guarda o estado anterior
-                case "salvarEstudio": PrecisaLogin(); return new { noLivro = await Entradas.SalvarEstudio(De<SiteCfg>(m, "site"), S(m, "resumo")) };
+                case "salvarEstudio": PrecisaLogin(); return new { noLivro = await Entradas.SalvarEstudio(De<SiteCfg>(m, "site"), S(m, "resumo"), S(m, "perfil")) };
+                // (24/12/2026) 🗂 perfis do site
+                case "perfis": PrecisaLogin(); return await Entradas.Perfis(S(m, "acao"), S(m, "id"), S(m, "nome"), S(m, "modelo"), S(m, "de"));
+                case "comunidadesLocais": PrecisaLogin(); return (await Comunidades.Ler()).Locais.Select(l => new { l.Id, l.Nome, l.Tipo }).ToList();
+                case "sitePerfil": PrecisaLogin(); return PerfisSite.Com(await Entradas.LerSite(), S(m, "id"));
                 case "historicoEstudio": PrecisaLogin(); return (await Entradas.HistoricoEstudio()).Select(h => new { h.Quando, h.Quem, h.Resumo, h.Antes }).ToList();
                 case "escolherImagem":
                     {

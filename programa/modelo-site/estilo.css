@@ -669,3 +669,12 @@ section.padroeiro:not(.pt-caixa) { background: var(--folha); border-radius: 10px
 .live-capa .pt-play { font-size: 48px; }
 .pt-destaque.pt-live .live-capa { margin: -16px -16px 10px; border-radius: 0; }
 .pt-destaque.pt-live .live-capa img { margin: 0; width: 100%; max-height: none; object-position: center; }
+/* (24/12/2026) pedidos do pároco: A Paróquia, Horário de missas, Serviço Social */
+.dica-previa { border: 2px dashed #c98a00; background: #fff6df; color: #6b4700; padding: 10px 14px; border-radius: 8px; font-size: .92rem; }
+.pt-mudancas ul { margin: 0; padding-left: 1.1em; }
+.pt-mudancas li { margin: .3em 0; }
+.pt-cancelada { color: #a11; font-weight: 600; }
+.pt-com-historia { margin: .6em 0; }
+.pt-missas-matriz .pt-comunidade { max-width: none; }
+.paroquia-links { display: flex; gap: .6em 1.4em; flex-wrap: wrap; margin-top: 1.6em; }
+.paroquia .padres { font-size: 1.05rem; }

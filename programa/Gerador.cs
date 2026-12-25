@@ -44,6 +44,10 @@ namespace MiguelAngelusPress
             ("pastorais", "Pastorais", "Uma página por pastoral: o texto escrito pela Pascom e os encontros do calendário da Secretaria (sem lista de membros)", true, "Secretaria"),
             ("infantil", "Infantil", "Tirinhas do santo do dia e vídeos dos personagens, do Clara Studio", true, "Clara Studio"),
             ("calendario", "Calendário", "Mês a mês: os eventos da paróquia e os encontros das pastorais juntos, com filtro por pastoral e para assinar no celular", true, "Secretaria"),
+            // (24/12/2026) pedidos do pároco (entram pelo perfil "Portal do pároco"; não vêm ligadas num site novo)
+            ("paroquia", "A Paróquia", "A história da paróquia, a congregação que a atende e os padres (textos da Pascom)", true, ""),
+            ("missas", "Horário de missas", "A Matriz e as missas nas comunidades, montado sozinho da agenda do MiguelAngelus (com as mudanças dos próximos dias)", true, "MiguelAngelus"),
+            ("social", "Serviço Social", "O serviço social da paróquia: o atendimento e as pastorais sociais", true, ""),
         };
         public static readonly (string id, string nome, string desc, bool pronto)[] BlocosCatalogo =
         {
@@ -69,6 +73,7 @@ namespace MiguelAngelusPress
         {
             ["jubileu"] = "jubileu.html", ["comunidades"] = "comunidades.html", ["horarios"] = "horarios.html", ["livro"] = "livro-tombo.html", ["sacramentos"] = "sacramentos.html",
             ["dizimo"] = "dizimo.html", ["contato"] = "contato.html", ["redes"] = "redes.html", ["agenda"] = "agenda.html", ["aovivo"] = "ao-vivo.html", ["infantil"] = "infantil.html", ["pastorais"] = "pastorais.html", ["calendario"] = "calendario.html",
+            ["paroquia"] = "paroquia.html", ["missas"] = "horario-de-missas.html", ["social"] = "servico-social.html",
         };
         static bool Tem(string s) => !string.IsNullOrWhiteSpace(s);
         // área com conteúdo (área ligada mas vazia não aparece: página vazia é sinal de site abandonado)
@@ -87,6 +92,9 @@ namespace MiguelAngelusPress
             "infantil" => infantilAtual.Count > 0 || tirinhasAtual.Count > 0,
             "pastorais" => pastoraisAtual.Count > 0,
             "calendario" => agendaAtual.Count > 0 || pastoraisAtual.Any(pg => pg.Eventos.Count > 0),
+            "paroquia" => TemParoquia(s) || EmPrevia,
+            "missas" => TemMissas(s),
+            "social" => TemSocial(s) || EmPrevia,
             _ => false,
         };
         static List<string> AreasDo(SiteCfg s) => (s.Areas ?? new List<string>()).Where(a => PaginaArea.ContainsKey(a) ? AreaViva(s, a) : PaginaDoMenu(s, a) != null).ToList();
@@ -373,7 +381,7 @@ namespace MiguelAngelusPress
                 foreach (var m in Materias(s))
                     Txt(ArquivoMateria(m), Pagina(s, m.Titulo, "", "inicio", PaginaMateria(m), Tem(m.Texto) ? TextoPuro(m.Texto, 160) : null));
                 foreach (var a in AreasDo(s).Where(a => a != "livro" && PaginaArea.ContainsKey(a)))
-                    Txt(PaginaArea[a], Pagina(s, a == "jubileu" && Tem(s.JubileuTitulo) ? s.JubileuTitulo : NomeArea(a), "", a, a == "jubileu" ? PaginaJubileu(s, pub) : PaginaDaArea(s, a, qr)));
+                    Txt(PaginaArea[a], Pagina(s, a == "jubileu" && Tem(s.JubileuTitulo) ? s.JubileuTitulo : AreasNovasParoco.Contains(a) || a == "comunidades" || a == "pastorais" ? NomeMenu(s, a) : NomeArea(a), "", a, a == "jubileu" ? PaginaJubileu(s, pub) : PaginaDaArea(s, a, qr)));
                 if (AreasDo(s).Contains("pastorais"))
                     foreach (var pg in pastoraisAtual)
                         Txt(PaginaPastoral(pg.P), Pagina(s, pg.P.Nome, "", "pastorais", PaginaDaPastoral(s, pg, pub), TextoPuro(pg.P.Sobre, 160)));
@@ -496,7 +504,7 @@ namespace MiguelAngelusPress
 
         // ---------------------------------------------------------------- site da paróquia: início em blocos e páginas das áreas
         public static List<string> BlocosPadrao => BlocosCatalogo.Where(b => b.pronto).Select(b => b.id).ToList();
-        public static List<string> AreasPadrao => AreasCatalogo.Where(a => a.pronta).Select(a => a.id).ToList();
+        public static List<string> AreasPadrao => AreasCatalogo.Where(a => a.pronta && !AreasNovasParoco.Contains(a.id)).Select(a => a.id).ToList();
 
         static string CaixaPix(SiteCfg s)
         {
@@ -933,6 +941,9 @@ namespace MiguelAngelusPress
             {
                 case "comunidades":
                     return PaginaComunidades(s);
+                case "missas": return PaginaMissas(s);
+                case "paroquia": return PaginaParoquia(s);
+                case "social": return PaginaSocial(s);
                 case "horarios":
                     c.Append("<section class=\"folha\"><h1>Horários</h1></section><section><div class=\"visita folha\">");
                     if (Tem(s.Horarios)) c.Append($"<div><h3>Missas e celebrações</h3><p>{Linhas(s.Horarios)}</p></div>");
@@ -1009,7 +1020,7 @@ namespace MiguelAngelusPress
                         break;
                     }
                 case "pastorais":
-                    c.Append("<section class=\"folha\"><h1>Pastorais</h1><p class=\"intro\">Os grupos que servem a comunidade. Toque numa pastoral para saber quando se reúne e como participar.</p></section>");
+                    c.Append($"<section class=\"folha\"><h1>{H(NomeMenu(s, "pastorais"))}</h1><p class=\"intro\">Os grupos que servem a comunidade. Toque numa pastoral para saber quando se reúne e como participar.</p></section>");
                     c.Append("<section><div class=\"pastorais\">");
                     foreach (var pg in pastoraisAtual) c.Append(CartaoPastoral(pg));
                     c.Append("</div>");

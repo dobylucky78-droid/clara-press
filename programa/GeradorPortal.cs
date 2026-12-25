@@ -711,15 +711,23 @@ namespace MiguelAngelusPress
         // ---------------------------------------------------------------- área "Comunidades e horários"
         static string PaginaComunidades(SiteCfg s)
         {
-            var c = new StringBuilder("<section class=\"folha\"><h1>Comunidades e horários</h1><p class=\"intro\">A Matriz e as capelas da paróquia, com o endereço e as celebrações de cada semana. Mudanças de horário aparecem em “Próximas celebrações”.</p></section>\n");
+            // (24/12/2026) com a área 🕒 Horário de missas ligada (perfil "Portal do pároco"), os horários ficam lá e aqui fica a
+            // comunidade: onde fica e um pouco da história (texto da Pascom, por comunidade)
+            var separado = AreasDo(s).Contains("missas");
+            var c = new StringBuilder(separado
+                ? $"<section class=\"folha\"><h1>{H(NomeMenu(s, "comunidades"))}</h1><p class=\"intro\">A Matriz e as comunidades da paróquia: onde ficam e um pouco da história de cada uma.</p></section>\n"
+                : "<section class=\"folha\"><h1>Comunidades e horários</h1><p class=\"intro\">A Matriz e as capelas da paróquia, com o endereço e as celebrações de cada semana. Mudanças de horário aparecem em “Próximas celebrações”.</p></section>\n");
             c.Append("<div class=\"pt-colunas\"><div class=\"pt-principal\"><div class=\"pt-comunidades\">");
             foreach (var l in comunidadesAtual.Locais)
             {
-                var cel = comunidadesAtual.Semana.Where(x => x.LocalId == l.Id).ToList();
-                c.Append($"<article class=\"pt-comunidade\" style=\"--cor-local:{(l.Cor != "" ? l.Cor : "var(--rubrica)")}\">");
+                var cel = separado ? new List<CelebracaoSite>() : comunidadesAtual.Semana.Where(x => x.LocalId == l.Id).ToList();
+                c.Append($"<article class=\"pt-comunidade\" id=\"c-{H(l.Id)}\" style=\"--cor-local:{(l.Cor != "" ? l.Cor : "var(--rubrica)")}\">");
                 c.Append($"{Chapeu(l.Tipo == "Outro" ? "Comunidade" : l.Tipo)}<h2>{H(l.Nome)}</h2>");
                 if (l.Padroeiro != "") c.Append($"<p class=\"pt-padroeiro\">Padroeiro(a): {H(l.Padroeiro)}{(l.PadroeiroDia != "" ? " · festa em " + DiaMes(l.PadroeiroDia) : "")}</p>");
                 if (l.Endereco != "") c.Append($"<p>📍 {H(l.Endereco)} · <a href=\"{MapaDe(l)}\" target=\"_blank\" rel=\"noopener\">Ver no mapa →</a></p>");
+                if (s.HistoriaComunidades != null && s.HistoriaComunidades.TryGetValue(l.Id, out var hist) && Tem(hist)) c.Append($"<div class=\"texto pt-com-historia\">{Marcacao(hist)}</div>");
+                else if (separado && EmPrevia) c.Append("<p class=\"dica-previa\">✍ Ainda sem a história desta comunidade (em 🪄 Montar o site → Conteúdo). Só aparece aqui na prévia.</p>");
+                if (separado && comunidadesAtual.Semana.Any(x => x.LocalId == l.Id && x.Tipo == "Missa")) c.Append($"<p class=\"mais\"><a href=\"horario-de-missas.html#c-{H(l.Id)}\">🕒 Horário das missas →</a></p>");
                 if (cel.Count > 0)
                 {
                     c.Append("<table class=\"pt-horarios\"><tbody>");
@@ -729,7 +737,7 @@ namespace MiguelAngelusPress
                 }
                 c.Append("</article>");
             }
-            var semLocal = comunidadesAtual.Semana.Where(x => x.LocalId == "").ToList();
+            var semLocal = separado ? new List<CelebracaoSite>() : comunidadesAtual.Semana.Where(x => x.LocalId == "").ToList();
             if (semLocal.Count > 0)
             {
                 c.Append("<article class=\"pt-comunidade\"><h2>Outras celebrações</h2><table class=\"pt-horarios\"><tbody>");

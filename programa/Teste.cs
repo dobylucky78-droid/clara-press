@@ -589,6 +589,57 @@ namespace MiguelAngelusPress
                 Ok(!nav.Contains("livro-tombo.html") && am.ContainsKey("livro-tombo.html"), "menu: Livro Tombo fora do menu, mas a página continua no site");
                 Ok(T(am, "calendario.html").Contains("<summary aria-current=\"page\">Mais ▾</summary>"), "menu: na página que está no \"Mais\", o \"Mais\" fica marcado");
                 await GerarCom(x => { x.MenuNomes = new Dictionary<string, string>(); x.MenuMais = new List<string>(); x.MenuFora = new List<string>(); });
+                // (24/12/2026) 🗂 perfis do site + pedidos do pároco (A Paróquia, Comunidades × Horário de missas, Pastorais…, Serviço Social)
+                {
+                    var arPerfil = (await Entradas.LerSite()).Areas.ToList(); var indexAntes = T(await GerarCom(x => { }), "index.html");
+                    Ok(!Gerador.AreasPadrao.Contains("missas") && !Gerador.AreasPadrao.Contains("paroquia") && !Gerador.AreasPadrao.Contains("social"), "perfis: as áreas novas do pároco não vêm ligadas num site novo");
+                    var rp = (dynamic)await Entradas.Perfis("criar", "", "", PerfisSite.ParocoId, "");
+                    string idp = rp.novo; var sp = await Entradas.LerSite(); var pp = PerfisSite.Achar(sp, idp);
+                    Ok(idp == "portal-do-paroco" && pp != null && pp.Nome == "Portal do pároco" && sp.Areas.SequenceEqual(arPerfil) && PerfisSite.IdAtivo(sp) == "basico", "perfis: \"Portal do pároco\" criado fora do ar (o site continua no Básico)");
+                    var ea = pp.Estrutura.Areas;
+                    Ok(ea.Take(6).SequenceEqual(new[] { "jubileu", "paroquia", "comunidades", "missas", "pastorais", "social" }) && ea.Contains("calendario") && pp.Estrutura.MenuMais.Contains("calendario") && pp.Estrutura.MenuMais.Contains("dizimo") && pp.Estrutura.MenuNomes["pastorais"] == "Pastorais, movimentos e serviços", "perfil do pároco: menu na ordem do pedido; o resto no \"Mais\"; Pastorais, movimentos e serviços");
+                    Ok(T(await GerarCom(x => { }), "index.html") == indexAntes, "perfis: criar um perfil não muda o site no ar");
+                    // o site como ficaria com o perfil (sem os textos ainda): Horário de missas e Comunidades separados; A Paróquia e Serviço Social não aparecem vazios
+                    var comT = await Comunidades.Ler(); var matrizId = comT.Locais.First(l => l.Tipo == "Matriz").Id;
+                    var apf = await Gerador.Gerar(PerfisSite.Com(await Entradas.LerSite(), idp), (await Entradas.Todas()).pub, Gerador.MidiaPadrao);
+                    var mi = T(apf, "horario-de-missas.html"); var cm = T(apf, "comunidades.html"); var navp = T(apf, "index.html");
+                    navp = navp.Substring(navp.IndexOf("<nav class=\"menu\">"), navp.IndexOf("</nav>", navp.IndexOf("<nav class=\"menu\">")) - navp.IndexOf("<nav class=\"menu\">"));
+                    File.WriteAllText(Path.Combine(saida, "perfil-missas.html"), mi); File.WriteAllText(Path.Combine(saida, "perfil-comunidades.html"), cm);
+                    Ok(mi.Contains("<h1>Horário de missas</h1>") && mi.Contains("pt-missas-matriz") && mi.IndexOf("pt-missas-matriz") < mi.IndexOf("Missas nas comunidades") && mi.Contains("Santa Luzia") && mi.Contains($"id=\"c-{matrizId}\""), "Horário de missas: a Matriz primeiro, depois as comunidades");
+                    Ok(mi.Contains("Mudanças nos próximos dias") && mi.Contains("(não haverá)"), "Horário de missas: as mudanças dos próximos dias (a cancelada)");
+                    Ok(cm.Contains("<h1>Comunidades</h1>") && !cm.Contains("pt-horarios") && cm.Contains($"horario-de-missas.html#c-{matrizId}") && cm.Contains("Ver no mapa"), "Comunidades (perfil do pároco): sem a tabela de horários, com o link para o Horário de missas");
+                    Ok(!apf.ContainsKey("paroquia.html") && !apf.ContainsKey("servico-social.html") && !navp.Contains("paroquia.html") && navp.Contains("horario-de-missas.html") && navp.Contains(">Pastorais, movimentos e serviços</a>") && T(apf, "pastorais.html").Contains("<h1>Pastorais, movimentos e serviços</h1>"), "perfil do pároco: área sem texto não aparece; menu com os nomes novos");
+                    await Gerador.Previa(null, PerfisSite.Com(await Entradas.LerSite(), idp), "", null);
+                    Ok(File.Exists(Path.Combine(Gerador.PastaPrevia, "paroquia.html")) && File.ReadAllText(Path.Combine(Gerador.PastaPrevia, "paroquia.html")).Contains("dica-previa"), "prévia do Estúdio: A Paróquia aparece com o aviso do que falta escrever");
+                    // os textos (valem para todos os perfis)
+                    await GerarCom(x => { x.Congregacao = "Missionários da Sagrada Família"; x.HistoriaParoquia = "A paróquia foi criada em **1957**."; x.TextoCongregacao = "Fundada pelo Pe. Berthier."; x.NossosPadres = "Pe. A, MSF — pároco\nPe. B, MSF — vigário"; x.SocialTexto = "O serviço social atende as famílias."; x.SocialAtendimento = "Terças, 14h às 17h"; x.HistoriaComunidades = new Dictionary<string, string> { [matrizId] = "A Matriz foi a primeira igreja do bairro.", ["../x"] = "não entra" }; });
+                    var sx2 = await Entradas.LerSite();
+                    Ok(sx2.HistoriaComunidades.Count == 1 && sx2.Perfis.Count == 1, "textos do pároco guardados (id esquisito não entra); o perfil continua guardado");
+                    var apf2 = await Gerador.Gerar(PerfisSite.Com(sx2, idp), (await Entradas.Todas()).pub, Gerador.MidiaPadrao);
+                    var pq = T(apf2, "paroquia.html"); var ss = T(apf2, "servico-social.html");
+                    Ok(pq.Contains("<strong>1957</strong>") && pq.Contains("<h2>Missionários da Sagrada Família</h2>") && pq.Contains("Pe. B, MSF — vigário") && pq.Contains("livro-tombo.html") && !pq.Contains("dica-previa"), "A Paróquia: história, congregação, padres e o link para o Livro Tombo");
+                    Ok(ss.Contains("atende as famílias") && ss.Contains("Terças, 14h às 17h") && T(apf2, "comunidades.html").Contains("primeira igreja do bairro"), "Serviço Social e a história da comunidade");
+                    Ok(!T(await GerarCom(x => { }), "index.html").Contains("paroquia.html"), "Básico no ar: com os textos escritos, o menu dele continua igual");
+                    // o Estúdio salva no perfil fora do ar
+                    var ed = PerfisSite.Com(await Entradas.LerSite(), idp); ed.MenuNomes["social"] = "Ação social";
+                    await Entradas.SalvarEstudio(ed, "teste", idp);
+                    var sx3 = await Entradas.LerSite();
+                    Ok(PerfisSite.Achar(sx3, idp).Estrutura.MenuNomes["social"] == "Ação social" && !(sx3.MenuNomes ?? new Dictionary<string, string>()).ContainsKey("social") && sx3.Areas.SequenceEqual(arPerfil), "Estúdio: salvar no perfil fora do ar não mexe no site");
+                    // usar no site e voltar
+                    await Entradas.Perfis("ativar", idp, "", "", "");
+                    var sx4 = await Entradas.LerSite();
+                    Ok(PerfisSite.IdAtivo(sx4) == idp && sx4.Areas.Contains("missas") && sx4.Perfis.Count == 1 && sx4.Perfis[0].Id == "basico" && sx4.Perfis[0].Estrutura.Areas.SequenceEqual(arPerfil), "perfis: Portal do pároco no site; o Básico fica guardado");
+                    var ia = T(await GerarCom(x => { }), "index.html");
+                    Ok(ia.Contains("servico-social.html\">Ação social</a>") && ia.Contains("paroquia.html"), "perfis: o site sai com o menu do pároco");
+                    var erro = ""; try { await Entradas.Perfis("apagar", idp, "", "", ""); } catch (ErroUsuario ex1) { erro = ex1.Message; }
+                    Ok(erro.Contains("está no site"), "perfis: não apaga o que está no site");
+                    await Entradas.Perfis("ativar", "basico", "", "", "");
+                    var sx5 = await Entradas.LerSite();
+                    Ok(PerfisSite.IdAtivo(sx5) == "basico" && sx5.PerfilId == "" && sx5.Areas.SequenceEqual(arPerfil) && T(await GerarCom(x => { }), "index.html") == indexAntes, "perfis: de volta ao Básico, o site sai igual ao de antes");
+                    await Entradas.Perfis("renomear", idp, "Portal novo", "", ""); await Entradas.Perfis("apagar", idp, "", "", "");
+                    Ok((await Entradas.LerSite()).Perfis.Count == 0, "perfis: renomear e apagar o guardado");
+                    await GerarCom(x => { x.HistoriaParoquia = ""; x.TextoCongregacao = ""; x.NossosPadres = ""; x.SocialTexto = ""; x.SocialAtendimento = ""; x.HistoriaComunidades = new Dictionary<string, string>(); });
+                }
 
                 // (24/12/2026) 🏠 Estúdio do site, fase 2: linhas com moldes de colunas, ajustes de cada bloco, prévia marcada
                 var lin0 = Gerador.LinhasPortal(await Entradas.LerSite());

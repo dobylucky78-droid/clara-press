@@ -24,7 +24,7 @@ async function paMostrarLogo() {
 function paAbrir(p) {
   PA.atual = p; const f = $('#fPastoral'); f.hidden = false;
   for (const k of ['icone', 'nome', 'sobre', 'encontros', 'participar', 'contato']) f[k].value = p[k] || '';
-  f.foraDoSite.checked = !!p.foraDoSite;
+  f.foraDoSite.checked = !!p.foraDoSite; f.social.checked = !!p.social;
   f.nome.readOnly = !!p.daSecretaria; $('#paDaSec').hidden = !p.daSecretaria;
   $('#paExcluir').hidden = !p.id || (p.daSecretaria && !p.sobre && !p.encontros && !p.participar);
   $('#paExcluir').textContent = p.daSecretaria ? 'Apagar o texto' : 'Apagar esta pastoral';
@@ -60,7 +60,7 @@ $('#paLogoTrocar').addEventListener('click', async () => {
 $('#paLogoTirar').addEventListener('click', () => { PA.logo = ''; paMostrarLogo(); });
 $('#fPastoral').addEventListener('submit', async ev => {
   ev.preventDefault(); const f = ev.target;
-  const pastoral = { id: PA.atual?.id || '', logo: PA.logo, foraDoSite: f.foraDoSite.checked };
+  const pastoral = { id: PA.atual?.id || '', logo: PA.logo, foraDoSite: f.foraDoSite.checked, social: f.social.checked };
   for (const k of ['icone', 'nome', 'sobre', 'encontros', 'participar', 'contato']) pastoral[k] = f[k].value.trim();
   try {
     const id = await trabalhar('Salvando…', () => pedir('salvarPastoral', { pastoral }));

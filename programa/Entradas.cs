@@ -105,6 +105,18 @@ namespace MiguelAngelusPress
         public Dictionary<string, string> MenuNomes { get; set; } = new Dictionary<string, string>();
         public List<string> MenuMais { get; set; } = new List<string>();
         public List<string> MenuFora { get; set; } = new List<string>();
+        // (24/12/2026) pedidos do pároco: textos de ⛪ A Paróquia, 🤝 Serviço Social e a história de cada comunidade (conteúdo: vale em todos os perfis)
+        public string HistoriaParoquia { get; set; } = "";
+        public string TextoCongregacao { get; set; } = "";
+        public string NossosPadres { get; set; } = "";       // um por linha ("Pe. Fulano, MSF — pároco")
+        public string SocialTexto { get; set; } = "";
+        public string SocialAtendimento { get; set; } = "";  // dias, horários e como procurar (uma linha por item)
+        public Dictionary<string, string> HistoriaComunidades { get; set; } = new Dictionary<string, string>();   // id do local na agenda do MA → texto
+        // (24/12/2026) 🗂 perfis do site: a estrutura (menu, página inicial, épocas, aparência) guardada com um nome. A que está nos
+        // campos acima é a ATIVA (a que vai para o site); as outras ficam em Perfis, fora do ar, para ver na prévia, editar e trocar.
+        public string PerfilId { get; set; } = "";           // "" = "basico"
+        public string PerfilNome { get; set; } = "";         // "" = "Básico"
+        public List<PerfilSite> Perfis { get; set; } = new List<PerfilSite>();
         [System.Text.Json.Serialization.JsonIgnore] public bool Portal => ModeloParoquia && Layout != "blocos";
         [System.Text.Json.Serialization.JsonIgnore] public List<string> FontesNoticias => Noticias ?? global::MiguelAngelusPress.Noticias.Padrao.ToList();
         public bool PublicarSozinho { get; set; } = true; // varredura: com postagens novas das redes, o Press atualiza o site sozinho (se quem estiver logado for revisor)
@@ -115,6 +127,15 @@ namespace MiguelAngelusPress
             Paroquia = string.IsNullOrWhiteSpace(nome) ? "Nossa paróquia" : nome.Trim(), Subtitulo = "", Congregacao = "",
             Logo = "", Logo2 = "", Logo2Texto = "", Rodape = "",
         };
+    }
+
+    // (24/12/2026) 🗂 um perfil guardado (fora do ar): a estrutura do site com um nome
+    sealed class PerfilSite
+    {
+        public string Id { get; set; } = "";
+        public string Nome { get; set; } = "";
+        public string Criado { get; set; } = "";
+        public SiteCfg Estrutura { get; set; } = new SiteCfg();
     }
 
     // (24/12/2026) um bloco da página inicial em portal: zona = topo | principal | lado | baixo
@@ -484,10 +505,20 @@ namespace MiguelAngelusPress
         // (24/12/2026, F4) o designer salva só o que é do 🏠 Estúdio (layout, páginas, épocas, menu e aparência). Antes de gravar,
         // o estado anterior vai para o histórico (estudio-historico.json, os últimos 30), para poder desfazer.
         public static readonly string[] CamposEstudio = { "PortalBlocos", "PortalLinhas", "Paginas", "Epocas", "Areas", "MenuNomes", "MenuMais", "MenuFora", "Aparencia", "Tema", "CorDestaque", "FonteTitulos" };
-        public static async Task<int> SalvarEstudio(SiteCfg novo, string resumo)
+        public static async Task<int> SalvarEstudio(SiteCfg novo, string resumo, string perfil = "")
         {
             if (Equipe.Logado?.Designer != true) throw new ErroUsuario("só o administrador ou o designer muda o layout do site");
             var s = await LerSite();
+            // (24/12/2026) 🗂 editando um perfil fora do ar: guarda nele (o site no ar não mude); as páginas novas valem para todos
+            if (!string.IsNullOrEmpty(perfil) && perfil != PerfisSite.IdAtivo(s))
+            {
+                var p = PerfisSite.Achar(s, perfil) ?? throw new ErroUsuario("esse perfil não existe mais");
+                var eram = p.Estrutura.Areas ?? new List<string>();
+                PerfisSite.GuardarNoPerfil(s, perfil, novo);
+                if (Equipe.Logado?.Admin != true) { var ag = p.Estrutura.Areas ?? new List<string>(); p.Estrutura.Areas = ag.Where(a => eram.Contains(a) || a.StartsWith("pg-")).Concat(eram.Where(a => !a.StartsWith("pg-") && !ag.Contains(a))).ToList(); }
+                await Gravar(s, $"Estúdio do site (perfil {p.Nome}): " + (string.IsNullOrWhiteSpace(resumo) ? "layout" : resumo.Trim()));
+                return 0;
+            }
             var antes = Estudio(s);
             foreach (var c in CamposEstudio) { var p = typeof(SiteCfg).GetProperty(c); p.SetValue(s, p.GetValue(novo)); }
             var noLivro = await MateriasNoLivro(s);
@@ -530,6 +561,34 @@ namespace MiguelAngelusPress
             }
             return feitos;
         }
+        // (24/12/2026) 🗂 perfis do site: criar e renomear (designer); usar no site e apagar (só o administrador)
+        public static async Task<object> Perfis(string acao, string id, string nome, string modelo, string de)
+        {
+            var s = await LerSite();
+            if (acao == "lista") return PerfisSite.Lista(s);
+            if (Equipe.Logado?.Designer != true) throw new ErroUsuario("só o administrador ou o designer mexe nos perfis do site");
+            if ((acao == "ativar" || acao == "apagar") && Equipe.Logado?.Admin != true) throw new ErroUsuario("só o administrador troca o perfil que está no site ou apaga um perfil");
+            string novo = null;
+            switch (acao)
+            {
+                case "criar": var p = PerfisSite.Criar(s, modelo, de, nome); novo = p.Id; await Gravar(s, "Perfil do site criado: " + p.Nome); break;
+                case "renomear": PerfisSite.Renomear(s, id, nome); await Gravar(s, "Perfil do site renomeado: " + nome); break;
+                case "apagar": var ap = PerfisSite.Achar(s, id)?.Nome ?? id; PerfisSite.Apagar(s, id); await Gravar(s, "Perfil do site apagado: " + ap); break;
+                case "ativar":
+                    {
+                        var antes = Estudio(s);
+                        PerfisSite.Ativar(s, id);
+                        await MateriasNoLivro(s);
+                        var hist = await HistoricoEstudio();
+                        hist.Insert(0, new MarcaEstudio { Quando = DateTime.Now.ToString("yyyy-MM-dd HH:mm"), Quem = Quem, Resumo = "perfil no site: " + PerfisSite.NomeAtivo(s), Antes = antes });
+                        await Gravar(s, "Perfil do site em uso: " + PerfisSite.NomeAtivo(s), new Dictionary<string, byte[]> { ["estudio-historico.json"] = JsonSerializer.SerializeToUtf8Bytes(hist.Take(30).ToList(), js) });
+                        break;
+                    }
+                default: throw new ErroUsuario("ação de perfil desconhecida");
+            }
+            s = await LerSite();
+            return new { lista = PerfisSite.Lista(s), novo };
+        }
         static SiteCfg Estudio(SiteCfg s) { var e = new SiteCfg(); foreach (var c in CamposEstudio) { var p = typeof(SiteCfg).GetProperty(c); p.SetValue(e, p.GetValue(s)); } return e; }
         public static async Task<List<MarcaEstudio>> HistoricoEstudio()
         {
@@ -551,6 +610,12 @@ namespace MiguelAngelusPress
             s.Areas = (s.Areas ?? new List<string>()).Where(a => Gerador.AreasCatalogo.Any(c => c.id == a && c.pronta) || (a.StartsWith("pg-") && s.Paginas.Any(p => "pg-" + p.Id == a))).Distinct().ToList();
             s.Inicio = (s.Inicio ?? new List<string>()).Where(a => Gerador.BlocosCatalogo.Any(c => c.id == a && c.pronto)).Distinct().ToList();
             s.Pix = (s.Pix ?? "").Trim(); s.PixNome = (s.PixNome ?? "").Trim();
+            string Txt(string t, int max) { t = (t ?? "").Replace("\r", "").Trim(); return t.Length > max ? t[..max] : t; }
+            s.HistoriaParoquia = Txt(s.HistoriaParoquia, 8000); s.TextoCongregacao = Txt(s.TextoCongregacao, 8000); s.NossosPadres = Txt(s.NossosPadres, 1000);
+            s.SocialTexto = Txt(s.SocialTexto, 6000); s.SocialAtendimento = Txt(s.SocialAtendimento, 1500);
+            s.HistoriaComunidades = (s.HistoriaComunidades ?? new Dictionary<string, string>()).Where(kv => Regex.IsMatch(kv.Key ?? "", "^[A-Za-z0-9_-]{1,60}$") && !string.IsNullOrWhiteSpace(kv.Value))
+                .Take(60).ToDictionary(kv => kv.Key, kv => Txt(kv.Value, 4000));
+            PerfisSite.Arrumar(s);
             // seções: vêm como foram carregadas (a edição de verdade é a 📚 Seções, que confere os registros)
             s.Secoes = (s.Secoes ?? new List<SecaoSite>()).Where(x => x != null && Regex.IsMatch(x.Id ?? "", "^[a-z0-9-]{1,40}$") && !string.IsNullOrWhiteSpace(x.Nome))
                 .GroupBy(x => x.Id).Select(g => g.First()).Take(20).ToList();

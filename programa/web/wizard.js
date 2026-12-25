@@ -2,7 +2,7 @@
 // Usa os ajudantes de app.js ($, $$, pedir, trabalhar, esc, aviso). Só salva no fim; a prévia não salva nada.
 'use strict';
 const WZ = { passo: 1, site: null, cat: null, areas: [], blocos: [], qr: '', img: { padroeiro: '', jubileu: '' } };
-const WZ_TEXTOS = ['paroquia', 'titulo', 'subtitulo', 'apresentacao', 'horarios', 'secretaria', 'sacramentos', 'dizimoTexto', 'pix', 'pixNome', 'endereco', 'contato', 'tema', 'fonteTitulos', 'nomePadroeiro', 'jubileuTitulo', 'jubileuSubtitulo', 'jubileuData', 'jubileuTexto', 'jubileuPalavras'];
+const WZ_TEXTOS = ['paroquia', 'titulo', 'subtitulo', 'apresentacao', 'horarios', 'secretaria', 'sacramentos', 'dizimoTexto', 'pix', 'pixNome', 'endereco', 'contato', 'tema', 'fonteTitulos', 'nomePadroeiro', 'jubileuTitulo', 'jubileuSubtitulo', 'jubileuData', 'jubileuTexto', 'jubileuPalavras', 'historiaParoquia', 'textoCongregacao', 'nossosPadres', 'socialTexto', 'socialAtendimento'];
 // (23/12, noite) imagens do padroeiro e do selo do jubileu (guardadas como os logos)
 const WZ_IMG = { padroeiro: ['imagemPadroeiro', '#wzPadroeiroImg', '#wzPadroeiroVazio'], jubileu: ['jubileuLogo', '#wzJubileuImg', '#wzJubileuVazio'] };
 async function wzMostrarImg(k) {
@@ -44,6 +44,9 @@ function wzItens(catalogo, escolhidos, prontoKey) {
 
 function wzMostrarConteudo() {
   const lig = new Set(WZ.areas.filter(a => a.ligado).map(a => a.id));
+  // (24/12) o conteúdo vale para todos os perfis: as áreas ligadas nos perfis fora do ar também pedem o texto
+  for (const p of WZ.site?.perfis || []) for (const a of p.estrutura?.areas || []) lig.add(a);
+  if (lig.has('missas')) lig.add('horarios');
   $$('#fWizard [data-area]').forEach(d => {
     const a = d.dataset.area;
     // horários e endereço também aparecem no início, mesmo sem a área no menu
@@ -84,6 +87,8 @@ function wzColetar() {
   s.livroDestaque = f.livroDestaque.checked;
   s.fundoLiturgico = f.fundoLiturgico.checked;
   s.corDestaque = $('#wzCorDoTema').checked ? '' : $('#wzCor').value;
+  s.historiaComunidades = Object.assign({}, WZ.site.historiaComunidades || {});
+  $$('#wzHistComunidades textarea[data-local]').forEach(t => { if (t.value.trim()) s.historiaComunidades[t.dataset.local] = t.value; else delete s.historiaComunidades[t.dataset.local]; });
   return s;
 }
 
@@ -112,9 +117,19 @@ $('#btnWizard').addEventListener('click', async () => {
     f.fundoLiturgico.checked = s.fundoLiturgico !== false;
     wzMostrarVarredura(await pedir('varredura'));
     $('#wzCorDoTema').checked = !s.corDestaque; $('#wzCor').value = s.corDestaque || '#8b1e1e'; $('#wzCor').disabled = !s.corDestaque;
+    wzHistComunidades(s);
     wzIr(1); $('#dWizard').showModal();
   } catch (e) { aviso(e.message, true); }
 });
+// (24/12) a história de cada comunidade (a lista vem da agenda do MiguelAngelus)
+async function wzHistComunidades(s) {
+  const el = $('#wzHistComunidades');
+  try {
+    const locais = await pedir('comunidadesLocais'), h = s.historiaComunidades || {};
+    el.innerHTML = locais.length ? locais.map(l => `<label>${esc(l.nome)} <span class="dica">(${esc(l.tipo === 'Outro' ? 'Comunidade' : l.tipo)})</span><textarea rows="3" data-local="${esc(l.id)}">${esc(h[l.id] || '')}</textarea></label>`).join('')
+      : '<p class="dica">A agenda do MiguelAngelus ainda não chegou (as comunidades vêm de lá).</p>';
+  } catch (e) { el.innerHTML = `<p class="dica erro">${esc(e.message)}</p>`; }
+}
 // a chamada "Livro Tombo digital" não serve para o site da paróquia: sugere "Bem-vindo!" (e devolve a antiga se voltar)
 function wzSugerirChamada() {
   const f = $('#fWizard'), antiga = WZ.site.titulo || '';

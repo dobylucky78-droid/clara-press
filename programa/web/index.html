@@ -109,6 +109,11 @@
     <!-- 🏠 / 🧭 o estúdio: o painel de ajustes à esquerda e a prévia do site ao lado -->
     <div class="vista estudio" data-vista="estudio" hidden>
       <div class="est-painel">
+        <div class="est-perfil" id="estPerfilCaixa">
+          <label>🗂 Perfil <select id="estPerfil" title="O que está no site ou um perfil guardado (fora do ar) para montar e conferir na prévia"></select></label>
+          <button type="button" id="estPerfis" title="Criar, trocar, renomear e apagar perfis">Perfis…</button>
+          <span class="dica" id="estPerfilEstado"></span>
+        </div>
         <section data-painel="inicio">
           <h2>🏠 Página inicial</h2>
           <p class="dica">A página é uma pilha de linhas; cada linha tem as suas colunas. Arraste os blocos (⠿) entre as colunas, ou para "Fora da página". Clique num bloco, aqui ou na prévia, para ajustar título, quantidade, jeito, aparelho, datas e a ordem no celular. Bloco sem conteúdo não aparece no site. No celular as colunas ficam uma embaixo da outra.</p>
@@ -397,7 +402,7 @@
       <label>Contato <span class="dica">(só o da pastoral: e-mail, Instagram ou WhatsApp DELA. Vazio = "procure a secretaria")</span><input name="contato" maxlength="400"></label>
       <div class="linha logos-edit"><div class="logo-edit"><b>Logo ou foto</b><span class="dica">sem crianças nem pessoas que não autorizaram</span><div class="logo-caixa"><img id="paLogoImg" alt=""><span id="paLogoVazio" class="dica">sem imagem</span></div>
         <span><button type="button" id="paLogoTrocar">Escolher…</button> <button type="button" id="paLogoTirar">Tirar</button></span></div>
-        <div><label class="check"><input type="checkbox" name="foraDoSite"> Não mostrar no site</label><p class="dica" id="paSituacao"></p></div></div>
+        <div><label class="check"><input type="checkbox" name="foraDoSite"> Não mostrar no site</label><label class="check" title="Aparece também na área 🤝 Serviço Social (perfil Portal do pároco)"><input type="checkbox" name="social"> Pastoral social</label><p class="dica" id="paSituacao"></p></div></div>
       <p class="erro" id="paErro"></p>
       <div class="botoes"><button type="button" id="paExcluir" class="perigo" hidden>Apagar esta pastoral</button><span class="espaco"></span><button type="submit" class="pri">Salvar</button></div>
     </form>
@@ -464,6 +469,22 @@
         </div>
         <label>Os preparativos <span class="dica">(o que está sendo preparado, como participar; ## subtítulo e **negrito** funcionam)</span><textarea name="jubileuTexto" rows="6"></textarea></label>
         <label>Palavras do jubileu <span class="dica">(eventos da Secretaria e postagens com estas palavras no título entram na página, separadas por vírgula)</span><input name="jubileuPalavras" placeholder="jubileu, 70 anos"></label>
+      </div>
+      <div data-area="paroquia" class="cartao">
+        <b>⛪ A Paróquia</b> <span class="dica">(textos escritos pela paróquia; ## subtítulo e **negrito** funcionam)</span>
+        <label>Nossa história <span class="dica">(a história da paróquia)</span><textarea name="historiaParoquia" rows="6"></textarea></label>
+        <label>A congregação <span class="dica">(a história da congregação que atende a paróquia — o nome dela vem de “Congregação que cuida da paróquia”)</span><textarea name="textoCongregacao" rows="5"></textarea></label>
+        <label>Nossos padres <span class="dica">(um por linha; ex.: Pe. Fulano, MSF — pároco)</span><textarea name="nossosPadres" rows="3"></textarea></label>
+      </div>
+      <div data-area="comunidades" class="cartao">
+        <b>📍 História das comunidades</b> <span class="dica">(um pouco da história de cada uma; a lista e os endereços vêm da agenda do MiguelAngelus)</span>
+        <div id="wzHistComunidades"><p class="dica">carregando…</p></div>
+      </div>
+      <div data-area="social" class="cartao">
+        <b>🤝 Serviço Social</b>
+        <label>O que é o serviço social da paróquia <span class="dica">(o que faz, quem atende; nome de pessoa só com autorização dela)</span><textarea name="socialTexto" rows="5"></textarea></label>
+        <label>Atendimento <span class="dica">(dias, horários e como procurar — uma linha por item)</span><textarea name="socialAtendimento" rows="3"></textarea></label>
+        <p class="dica">As pastorais sociais entram sozinhas: marque “Pastoral social” em ⛪ Pastorais.</p>
       </div>
       <div data-area="horarios" class="linha">
         <label>Missas e celebrações <span class="dica">(uma linha por horário)</span><textarea name="horarios" rows="5" placeholder="Domingo: 8h, 10h e 18h&#10;Terça a sexta: 7h&#10;Confissões: sábado, 9h às 11h"></textarea></label>
@@ -545,6 +566,22 @@
   <h2>🕘 Histórico do Estúdio</h2>
   <p class="dica">Cada vez que alguém salva no Estúdio, o que estava antes fica guardado aqui (os 30 últimos). "Voltar a este" põe aquele layout na tela; só vale depois de 💾 Salvar.</p>
   <div id="histEstLista"></div>
+  <div class="botoes"><span class="espaco"></span><button type="button" class="fechar">Fechar</button></div>
+</dialog>
+
+<dialog id="dPerfis" class="hist-est">
+  <h2>🗂 Perfis do site</h2>
+  <p class="dica">Um perfil guarda a estrutura do site: as áreas e o menu, a página inicial, os layouts de época e a aparência. Só um fica no site; os outros ficam guardados para montar e conferir na prévia. Os textos, o Pix, o jubileu e as páginas novas valem para todos.</p>
+  <div id="perfisLista"></div>
+  <div class="cartao">
+    <b>＋ Novo perfil</b>
+    <div class="linha">
+      <label>Começar de <select id="perfilModelo"><option value="paroco">⛪ Portal do pároco (pedidos de 24/12)</option><option value="">Cópia do perfil escolhido acima</option></select></label>
+      <label>Nome <input id="perfilNome" maxlength="60" placeholder="Portal do pároco"></label>
+    </div>
+    <div class="botoes"><span class="espaco"></span><button type="button" id="perfilCriar" class="pri">Criar</button></div>
+  </div>
+  <p class="erro" id="perfisErro"></p>
   <div class="botoes"><span class="espaco"></span><button type="button" class="fechar">Fechar</button></div>
 </dialog>
 
