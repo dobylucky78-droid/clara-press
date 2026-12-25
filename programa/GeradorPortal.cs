@@ -40,12 +40,12 @@ namespace MiguelAngelusPress
             var tipo = p.Tipo switch { "short" => " · Short", "live" => " · transmissão", "reel" => " · Reels", _ => "" };
             return $"<a class=\"pt-card {(grande ? "pt-grande" : "pt-medio")} rede-{H(p.Rede)}\" href=\"{H(p.Link)}\" target=\"_blank\" rel=\"noopener\">"
                 + (p.Destaque ? "<span class=\"pt-selo-destaque\">⭐ Mais curtidas</span>" : "")   // (23/12, noite) marcada pelo Clara Mídias, sem números
-                + (p.Capa != "" ? ImgManchete("redes/" + p.Capa, grande, p.Rede != "youtube") : $"<span class=\"pt-img sem\" aria-hidden=\"true\">{icone}</span>")
+                + (p.Capa != "" ? ImgManchete("redes/" + p.Capa, grande, true) : $"<span class=\"pt-img sem\" aria-hidden=\"true\">{icone}</span>")
                 + $"<span class=\"pt-txt\">{Chapeu(icone + " " + nome + tipo, "rede-" + p.Rede)}<span class=\"pt-titulo\">{(Tem(p.Titulo) ? H(p.Titulo) : "Ver a postagem")}</span><span class=\"pt-data\">{DataRede(p.Data)}</span>{Tambem(p, "pt-tambem")}</span></a>";
         }
 
         // (24/12/2026) na manchete grande a imagem aparece inteira (posts do Instagram/Facebook são em pé ou quadrados e eram
-        // cortados em cima e embaixo): a própria imagem, desfocada, preenche as sobras. YouTube (16:9) continua preenchendo.
+        // cortados em cima e embaixo): a própria imagem, desfocada, preenche as sobras. (25/12) YouTube também: a manchete estica até a altura das colunas do lado e a capa não pode cortar.
         static string ImgManchete(string src, bool grande, bool inteira) =>
             grande && inteira
                 ? $"<span class=\"pt-img inteira\"><img class=\"pt-fundo\" src=\"{H(src)}\" alt=\"\" aria-hidden=\"true\" loading=\"eager\"><img src=\"{H(src)}\" alt=\"\" loading=\"eager\"></span>"
@@ -68,11 +68,18 @@ namespace MiguelAngelusPress
             for (int i = 0; i < n; i++)
             {
                 double y = TirCab + TirM + i * (TirQH + TirM);
-                sb.Append($"<a class=\"gibi-q gibi-q{i + 1}\" href=\"{src}\" target=\"_blank\" rel=\"noopener\" tabindex=\"-1\"><span class=\"gibi-recorte\">"
-                    + $"<img src=\"{src}\" alt=\"\" loading=\"lazy\" style=\"width:{P(TirW / TirQW * 100)}%;left:-{P(TirM / TirQW * 100)}%;top:-{P(y / TirQH * 100)}%\"></span></a>");
+                sb.Append($"<a class=\"gibi-q gibi-q{i + 1}\" href=\"{src}\" target=\"_blank\" rel=\"noopener\" tabindex=\"-1\">"
+                    // (25/12/2026) recorte como fundo do quadro (antes <img> solta e deslocada: no Chrome/Edge do computador da Pascom,
+                    // com o filtro de sombra e o clip-path, os quadros saíam em branco). Posição em %: y / (altura da imagem − altura do quadro)
+                    + $"<span class=\"gibi-recorte\" style=\"background-image:url('{src}');background-size:{P(TirW / TirQW * 100)}% auto;background-position:50% {P(y / (altura - TirQH) * 100)}%\"></span></a>");
             }
             sb.Append("</div>");
             if (temPagina) sb.Append("<p class=\"mais\"><a href=\"infantil.html\">Mais tirinhas e vídeos para as crianças →</a></p>");
+            // (25/12/2026) clicar num quadrinho amplia a tirinha inteira na própria página (sem JavaScript, o link abre a imagem)
+            sb.Append($"<dialog class=\"gibi-zoom\" aria-label=\"Tirinha ampliada\"><button type=\"button\" class=\"gibi-fechar\" aria-label=\"Fechar\">✕</button><img src=\"{src}\" alt=\"{H(t.Alt)}\" loading=\"lazy\"></dialog>");
+            sb.Append("<script>(()=>{const s=document.currentScript.parentNode,d=s.querySelector('.gibi-zoom');if(!d||!d.showModal)return;"
+                + "s.querySelectorAll('.gibi-q').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();d.showModal();d.scrollTop=0}));"
+                + "d.addEventListener('click',e=>{if(e.target===d||e.target.closest('.gibi-fechar'))d.close()})})()</script>");
             return sb.Append("</section>\n").ToString();
         }
         static string CartaoCampanha(CampanhaSite c, bool grande)

@@ -547,9 +547,9 @@ section.padroeiro:not(.pt-caixa) { background: var(--folha); border-radius: 10px
 .gibi-q { flex: 1 1 0; display: block; background: #1b1410; aspect-ratio: 1044 / 810; position: relative; transition: transform .15s;
   filter: drop-shadow(3px 3px 0 rgba(27, 20, 16, .55)); }
 .gibi-q:hover { transform: scale(1.02); z-index: 2; }
-.gibi-recorte { position: absolute; inset: 6px; overflow: hidden; display: block; background: #fff; }
+.gibi-recorte { position: absolute; inset: 6px; overflow: hidden; display: block; background-color: #fff; background-repeat: no-repeat; }
 .gibi-recorte img { position: absolute; max-width: none; height: auto; }
-.gibi-recorte::after { content: ""; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; opacity: .4;
+.gibi-recorte::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .3;
   background-image: radial-gradient(rgba(0,0,0,.35) .8px, transparent 1.2px); background-size: 5px 5px; }
 /* calhas tortas de gibi antigo: as divisas entre os quadros são diagonais paralelas (o corte pega o céu ou o chão, não os balões),
    e as bordas de cima e de baixo ficam levemente fora de esquadro; cada quadro um pouco girado, como colado à mão */
@@ -678,3 +678,19 @@ section.padroeiro:not(.pt-caixa) { background: var(--folha); border-radius: 10px
 .pt-missas-matriz .pt-comunidade { max-width: none; }
 .paroquia-links { display: flex; gap: .6em 1.4em; flex-wrap: wrap; margin-top: 1.6em; }
 .paroquia .padres { font-size: 1.05rem; }
+
+/* (25/12/2026) na tela larga a manchete grande estica até a altura das duas colunas do lado (não sobra buraco embaixo);
+   a capa cresce junto, inteira, com a própria imagem desfocada nas sobras */
+@media (min-width: 1001px) {
+  .pt-grande { align-self: stretch; }
+  .pt-grande .pt-img.inteira { flex: 1 1 auto; }
+}
+
+/* (25/12/2026) quadrinho clicado amplia a tirinha inteira por cima da página */
+.gibi-q { cursor: zoom-in; }
+.gibi-zoom { padding: 0; border: 0; background: transparent; width: min(560px, 94vw); max-width: 94vw; max-height: 94vh; overflow: auto; }
+.gibi-zoom::backdrop { background: rgba(20, 14, 10, .82); }
+.gibi-zoom img { display: block; width: 100%; height: auto; border: 3px solid #1b1410; background: #fff; }
+.gibi-fechar { position: sticky; top: 8px; float: right; margin: 8px 8px -48px 0; width: 40px; height: 40px; border-radius: 50%; border: 2px solid #1b1410;
+  background: #fff; color: #1b1410; font: 700 20px/1 system-ui, sans-serif; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,.35); z-index: 1; }
+.gibi-fechar:hover { background: #e23a2b; color: #fff; }
