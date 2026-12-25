@@ -730,7 +730,7 @@ namespace MiguelAngelusPress
                 var cel = separado ? new List<CelebracaoSite>() : comunidadesAtual.Semana.Where(x => x.LocalId == l.Id).ToList();
                 c.Append($"<article class=\"pt-comunidade\" id=\"c-{H(l.Id)}\" style=\"--cor-local:{(l.Cor != "" ? l.Cor : "var(--rubrica)")}\">");
                 c.Append($"{Chapeu(l.Tipo == "Outro" ? "Comunidade" : l.Tipo)}<h2>{H(l.Nome)}</h2>");
-                if (l.Padroeiro != "") c.Append($"<p class=\"pt-padroeiro\">Padroeiro(a): {H(l.Padroeiro)}{(l.PadroeiroDia != "" ? " · festa em " + DiaMes(l.PadroeiroDia) : "")}</p>");
+                if (l.Padroeiro != "") c.Append($"<p class=\"pt-padroeiro\">{Comunidades.TituloPadroeiro(l.Padroeiro)}: {H(l.Padroeiro)}{(l.PadroeiroDia != "" ? " · festa em " + DiaMes(l.PadroeiroDia) : "")}</p>");
                 if (l.Endereco != "") c.Append($"<p>📍 {H(l.Endereco)} · <a href=\"{MapaDe(l)}\" target=\"_blank\" rel=\"noopener\">Ver no mapa →</a></p>");
                 if (s.HistoriaComunidades != null && s.HistoriaComunidades.TryGetValue(l.Id, out var hist) && Tem(hist)) c.Append($"<div class=\"texto pt-com-historia\">{Marcacao(hist)}</div>");
                 else if (separado && EmPrevia) c.Append("<p class=\"dica-previa\">✍ Ainda sem a história desta comunidade (em 🪄 Montar o site → Conteúdo). Só aparece aqui na prévia.</p>");
@@ -739,7 +739,7 @@ namespace MiguelAngelusPress
                 {
                     c.Append("<table class=\"pt-horarios\"><tbody>");
                     foreach (var g in cel.GroupBy(x => x.Dia).OrderBy(g => g.Key))
-                        c.Append($"<tr><th>{Comunidades.Dias[g.Key]}</th><td>{string.Join("<br>", g.Select(x => $"<b>{HoraTxt(x.Hora)}</b> {H(Comunidades.NomeTipo(x.Tipo))}{(x.Semana != "todas" ? $" <small>({Comunidades.NomeSemana(x.Semana)} {Comunidades.Dias[x.Dia].ToLower()} do mês)</small>" : "")}"))}</td></tr>");
+                        c.Append($"<tr><th>{Comunidades.Dias[g.Key]}</th><td>{string.Join("<br>", g.Select(x => $"<b>{HoraTxt(x.Hora)}</b> {H(Comunidades.NomeTipo(x.Tipo))}{(x.Semana != "todas" ? $" <small>({Comunidades.NoMes(x.Semana, x.Dia)})</small>" : "")}"))}</td></tr>");
                     c.Append("</tbody></table>");
                 }
                 c.Append("</article>");

@@ -252,7 +252,7 @@ namespace MiguelAngelusPress
                 var a = await Gerador.Gerar(await Entradas.LerSite(), (await Entradas.Todas()).pub, Gerador.MidiaPadrao);
                 var ini = T(a, "index.html"); var pga = T(a, "agenda.html"); var ics = T(a, "agenda/sece-a.ics");
                 Ok(ini.Contains("Agenda</h2>") && ini.Contains("href=\"agenda.html\"") && ini.IndexOf("Agenda</h2>") < ini.IndexOf("Do Livro Tombo"), "início com o bloco Agenda, na ordem");
-                Ok(pga.Contains("Cantata de Natal") && pga.Contains("Novena") && !pga.Contains("passou") && !pga.Contains("Apagado") && pga.Contains("Todos os dias"), "página Agenda com os eventos por vir");
+                Ok(pga.Contains("Cantata de Natal") && pga.Contains("Novena") && !pga.Contains("passou") && !pga.Contains("Apagado") && pga.Contains(", todos os dias"), "página Agenda com os eventos por vir");
                 Ok(ics.Contains("BEGIN:VEVENT") && ics.Contains("SUMMARY:Cantata de Natal") && ics.Contains("DTSTART:" + Dia(3).Replace("-", "") + "T193000") && ics.Contains("LOCATION:Capela Santa Luzia\\, Rua A\\, 10")
                     && T(a, "agenda/sece-c.ics").Contains("RRULE:FREQ=DAILY;COUNT=9") && a.ContainsKey("agenda/" + a1.Cartaz), "\"Salvar na minha agenda\" (.ics) e cartaz no site");
                 File.Delete(Path.Combine(nuvem, "eventos", "sece-a.json"));
@@ -550,8 +550,13 @@ namespace MiguelAngelusPress
                 Ok(ini.Contains("Notícias da Igreja") && ini.Contains("Papa: o Natal é a festa da esperança") && ini.Contains("Vatican News") && !ini.Contains("golpe.exemplo"), "portal: notícias da Igreja com a fonte");
                 Ok(ini.Contains("Encontro de Casais com Cristo") && ini.Contains("Livro Tombo · a história da paróquia") && ini.Contains("Reunião do conselho"), "portal: pastorais, Livro Tombo em destaque e agenda na lateral");
                 Ok(ini.Contains("src=\"liturgia.js\"") && ini.Contains("tempo-liturgico.js") && a.ContainsKey("liturgia.js") && ini.Contains("class=\"portal-site\""), "cor litúrgica: o calendário do MiguelAngelus vai junto com o site");
-                Ok(pc.Contains("Comunidades e horários") && pc.Contains("Santa Luzia") && pc.Contains("Padroeiro(a): São José Operário") && pc.Contains("pt-horarios") && pc.Contains("Ver no mapa"), "página Comunidades e horários");
-                var arqP2 = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(arqP)); arqP2["diasAvisos"] = 60; File.WriteAllText(arqP, arqP2.ToJsonString()); File.SetLastWriteTimeUtc(arqP, DateTime.UtcNow.AddSeconds(new Random().Next(1000, 9999)));
+                Ok(pc.Contains("Comunidades e horários") && pc.Contains("Santa Luzia") && pc.Contains("Padroeiro: São José Operário") && pc.Contains("pt-horarios") && pc.Contains("Ver no mapa"), "página Comunidades e horários");
+                // (25/12/2026) textos: padroeira/padroeiro, "1ª quinta-feira do mês", horas sem zero, dois dias seguidos
+                Ok(Comunidades.TituloPadroeiro("Nossa Senhora de Fátima") == "Padroeira" && Comunidades.TituloPadroeiro("Santa Luzia") == "Padroeira" && Comunidades.TituloPadroeiro("São Jorge") == "Padroeiro", "padroeira × padroeiro pelo nome");
+                Ok(Comunidades.NoMes("1", 4) == "1ª quinta-feira do mês" && Comunidades.NoMes("ultima", 6) == "último sábado do mês" && Comunidades.NoMes("2", 0) == "2º domingo do mês", "semana do mês no feminino e no masculino");
+                var ev2 = Gerador.QuandoEvento(new EventoSite { Data = "2026-12-24", DataFim = "2026-12-25", Diario = true, Hora = "18:00", HoraFim = "19:30" });
+                var ev9 = Gerador.QuandoEvento(new EventoSite { Data = "2026-12-01", DataFim = "2026-12-09", Diario = true, Hora = "07:30" });
+                Ok(ev2 == "24 e 25 de dezembro · 18h às 19h30" && ev9 == "De 1 a 9 de dezembro, todos os dias · 7h30", "evento de vários dias: " + ev2 + " | " + ev9);                var arqP2 = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(arqP)); arqP2["diasAvisos"] = 60; File.WriteAllText(arqP, arqP2.ToJsonString()); File.SetLastWriteTimeUtc(arqP, DateTime.UtcNow.AddSeconds(new Random().Next(1000, 9999)));
                 await PastoraisSite.Varrer(null, true);
                 Ok(T(await Gerador.Gerar(await Entradas.LerSite(), (await Entradas.Todas()).pub, Gerador.MidiaPadrao), "index.html").Contains("Retiro de Carnaval</h3>"), "permanência de 60 dias na Secretaria: o cartaz do retiro entra");
                 var pj = T(a, "jubileu.html");

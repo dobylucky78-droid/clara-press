@@ -31,7 +31,7 @@ namespace MiguelAngelusPress
                 sb.Append($"<tr><th>{Comunidades.Dias[g.Key]}</th><td>{string.Join("<br>", g.OrderBy(x => x.Hora).Select(x =>
                     $"<b>{HoraTxt(x.Hora)}</b>{(soMissas ? "" : " " + H(Comunidades.NomeTipo(x.Tipo)))}"
                     + (comLocal && comunidadesAtual.Locais.FirstOrDefault(c => c.Id == x.LocalId) is LocalSite lc ? $" <small>· {H(NomeLocal(lc))}</small>" : "")
-                    + (x.Semana != "todas" ? $" <small>({Comunidades.NomeSemana(x.Semana)} {Comunidades.Dias[x.Dia].ToLower()} do mês)</small>" : "")))}</td></tr>");
+                    + (x.Semana != "todas" ? $" <small>({Comunidades.NoMes(x.Semana, x.Dia)})</small>" : "")))}</td></tr>");
             return sb.Append("</tbody></table>").ToString();
         }
 

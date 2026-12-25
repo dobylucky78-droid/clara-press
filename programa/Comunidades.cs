@@ -144,6 +144,18 @@ namespace MiguelAngelusPress
 
         // texto curto: "Missa · 19:00" / "1º sábado"
         public static string NomeSemana(string sem) => sem switch { "1" => "1º", "2" => "2º", "3" => "3º", "4" => "4º", "ultima" => "último", _ => "" };
+        // (25/12/2026) "1ª quinta-feira do mês" / "último sábado do mês" (antes "1º quinta do mês")
+        static readonly string[] DiasCheios = { "domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado" };
+        public static string NoMes(string sem, int dia)
+        {
+            bool fem = dia >= 1 && dia <= 5;
+            var n = sem switch { "1" or "2" or "3" or "4" => sem + (fem ? "ª" : "º"), "ultima" => fem ? "última" : "último", _ => "" };
+            return n == "" ? "" : $"{n} {DiasCheios[Math.Clamp(dia, 0, 6)]} do mês";
+        }
+        // (25/12/2026) "Padroeira: Nossa Senhora de Fátima", "Padroeiro: São Jorge" (antes "Padroeiro(a)")
+        public static string TituloPadroeiro(string nome) =>
+            System.Text.RegularExpressions.Regex.IsMatch((nome ?? "").Trim(), @"^(Nossa Senhora|N\.?\s?Sra|Santa\s|Sagrada|Santíssima|Imaculada|Virgem|Mãe|Rainha|Divina|Bem-aventurada|Beata)", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+                ? "Padroeira" : "Padroeiro";
         public static string NomeTipo(string t) => t == "Adoração" ? "Adoração ao Santíssimo" : t;
     }
 }

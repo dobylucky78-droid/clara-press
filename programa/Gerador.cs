@@ -578,7 +578,12 @@ namespace MiguelAngelusPress
 
         // ---------------------------------------------------------------- Agenda (eventos da Secretaria)
         static DateTime Dia(string iso) => DateTime.ParseExact(iso, "yyyy-MM-dd", CultureInfo.InvariantCulture);
-        static string HoraTxt(string h) => h == "" ? "" : h.Replace(":", "h").Replace("h00", "h");
+        static string HoraTxt(string h)   // (25/12/2026) "7h" e "8h30", não "07h" e "08h30"
+        {
+            if (string.IsNullOrEmpty(h)) return "";
+            var x = h.Replace(":", "h").Replace("h00", "h");
+            return x.Length > 1 && x[0] == '0' && char.IsDigit(x[1]) ? x.Substring(1) : x;
+        }
         public static string QuandoEvento(EventoSite e)
         {
             var d = Dia(e.Data); string Curta(DateTime x) => x.ToString("d 'de' MMMM", pt);
@@ -586,8 +591,14 @@ namespace MiguelAngelusPress
             if (e.Fim != e.Data)
             {
                 var f = Dia(e.Fim);
-                var periodo = d.Month == f.Month ? $"de {d.Day} a {Curta(f)}" : $"de {Curta(d)} a {Curta(f)}";
-                return (e.Diario ? "Todos os dias, " : "") + periodo + horario;
+                // (25/12/2026) dois dias seguidos: "24 e 25 de dezembro"; mais dias com o mesmo horário: "de 24 a 28 de dezembro, todos os dias"
+                // (antes "Todos os dias, de 24 a 25 de dezembro", estranho para dois dias)
+                var doisDias = (f - d).TotalDays == 1;
+                var periodo = doisDias
+                    ? (d.Month == f.Month ? $"{d.Day} e {Curta(f)}" : $"{Curta(d)} e {Curta(f)}")
+                    : (d.Month == f.Month ? $"de {d.Day} a {Curta(f)}" : $"de {Curta(d)} a {Curta(f)}");
+                var txt = periodo + (e.Diario && !doisDias ? ", todos os dias" : "") + horario;
+                return char.ToUpper(txt[0]) + txt.Substring(1);
             }
             var dia = d.ToString("dddd, d 'de' MMMM", pt);
             return char.ToUpper(dia[0]) + dia.Substring(1) + horario;
@@ -805,7 +816,7 @@ namespace MiguelAngelusPress
             else { l.Add("DTSTART;VALUE=DATE:" + Dt(e.Data, "")); l.Add("DTEND;VALUE=DATE:" + Dia(e.Diario ? e.Data : e.Fim).AddDays(1).ToString("yyyyMMdd")); }
             if (e.Diario) l.Add("RRULE:FREQ=DAILY;COUNT=" + ((Dia(e.Fim) - Dia(e.Data)).Days + 1));
             if (e.Local != "") l.Add("LOCATION:" + Esc(e.Local));
-            var desc = string.Join(" ", new[] { e.Diario ? "Todos os dias, " + QuandoEvento(e).Replace("Todos os dias, ", "") + "." : "", e.Descricao != "" ? e.Descricao : s.Paroquia }.Where(x => !string.IsNullOrWhiteSpace(x)));
+            var desc = string.Join(" ", new[] { e.Diario ? QuandoEvento(e) + "." : "", e.Descricao != "" ? e.Descricao : s.Paroquia }.Where(x => !string.IsNullOrWhiteSpace(x)));
             if (desc != "") l.Add("DESCRIPTION:" + Esc(desc));
             l.Add("END:VEVENT");
             return l;
