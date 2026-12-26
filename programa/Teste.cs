@@ -538,6 +538,8 @@ namespace MiguelAngelusPress
                 Ok(!System.Text.Encoding.UTF8.GetString(Comunidades.Bytes(com)).Contains("Silva"), "comunidades: descrição (intenção) não vai ao site (LGPD)");
                 var camps = await CampanhasSite.Ler();
                 Ok(camMudou && camps.Count == 1 && camps[0].Valores.Contains("12.450") && camps[0].Arte != "" && camps[0].Qr != "" && await CampanhasSite.Imagem(camps[0].Arte) != null, "campanhas: só a ativa, com valores, arte e QR guardados");
+                var semMeta = CampanhasSite.DoArquivo(System.Text.Encoding.UTF8.GetBytes("{\"id\":\"secc-x\",\"item\":{\"titulo\":\"Reforma\",\"status\":\"ativa\",\"meta\":10000,\"obtido\":4000,\"mostrarValores\":true,\"mostrador\":\"nenhum\",\"chave\":\"pix@x\"}}"), out _, out _);
+                Ok(semMeta != null && semMeta.Pct == 0 && semMeta.Valores == "" && semMeta.Chave == "pix@x", "campanha \"não mostrar a meta\": sem percentual nem valores no site, Pix continua");
                 var nots = await Noticias.Ler();
                 Ok(notMudou && nots.Count == 2 && nots.All(n => n.Link.StartsWith("https://www.vaticannews.va/") || n.Link.StartsWith("https://www.cnbb.org.br/")), "notícias: só manchetes com link do próprio site de origem");
                 var a = await Gerador.Gerar(await Entradas.LerSite(), (await Entradas.Todas()).pub, Gerador.MidiaPadrao);

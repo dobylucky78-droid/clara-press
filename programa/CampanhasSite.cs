@@ -65,8 +65,10 @@ namespace MiguelAngelusPress
             var agradecer = c?["agradecer"]?.GetValueKind() == JsonValueKind.True;
             if (id == "" || S(c, "titulo") == "" || !(status == "ativa" || (status == "encerrada" && agradecer))) return null;
             double meta = N(c, "meta"), obtido = N(c, "obtido");
-            var pct = meta > 0 ? obtido / meta * 100 : Math.Max(0, N(c, "pct"));
-            var valores = c?["mostrarValores"]?.GetValueKind() == JsonValueKind.True && (meta > 0 || obtido > 0)
+            // (25/12/2026) "Não mostrar a meta" na Secretaria: no site, só o cartaz e o QR (sem percentual nem valores)
+            var semMeta = S(c, "mostrador") == "nenhum";
+            var pct = semMeta ? 0 : meta > 0 ? obtido / meta * 100 : Math.Max(0, N(c, "pct"));
+            var valores = !semMeta && c?["mostrarValores"]?.GetValueKind() == JsonValueKind.True && (meta > 0 || obtido > 0)
                 ? (meta > 0 ? $"{Reais(obtido)} de {Reais(meta)}" : $"{Reais(obtido)} arrecadados") : "";
             var desc = S(c, "descricao"); if (desc.Length > 400) desc = desc.Substring(0, 397).TrimEnd() + "…";
             var tit = S(c, "titulo"); if (tit.Length > 120) tit = tit.Substring(0, 120);
