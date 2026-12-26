@@ -142,7 +142,7 @@ namespace MiguelAngelusPress
         }
         internal static void EsquecerPastas() => pastasVistas.Clear();
         // ---------------------------------------------------------------- capas: cópia pequena (lado maior 960: a mais nova vira a manchete do portal)
-        static readonly Regex ImgOk = new Regex(@"^https://([a-z0-9-]+\.)*(ytimg\.com|fbcdn\.net|cdninstagram\.com|facebook\.com|instagram\.com)/", RegexOptions.IgnoreCase);
+        static readonly Regex ImgOk = new Regex(@"^https://([a-z0-9-]+\.)*(ytimg\.com|fbcdn\.net|cdninstagram\.com|facebook\.com|instagram\.com|tiktokcdn\.com|tiktokcdn-us\.com|tiktokcdn-eu\.com)/", RegexOptions.IgnoreCase);
         static string NomeCapa(PostRede p) => p.Rede + "-" + Regex.Replace(p.Id, "[^A-Za-z0-9_-]", "_") + ".jpg";
         internal static async Task<byte[]> BaixarCapa(string url)
         {
@@ -183,7 +183,7 @@ namespace MiguelAngelusPress
                 l.Where(p => p.Rede == rede).OrderByDescending(p => p.Destaque).ThenByDescending(p => p.Data).Take(PorRede).ToList();
             todos = SemRepetidasNaRede(todos);
             var ig = Top("instagram", todos); var yt = Top("youtube", todos);
-            var usados = new HashSet<PostRede>(); var livres = new List<PostRede>();
+            var usados = new HashSet<PostRede>(); var livres = new List<PostRede>(); var usadosTt = new HashSet<PostRede>();
             foreach (var f in todos.Where(p => p.Rede == "facebook").OrderByDescending(p => p.Data))
             {
                 var par = Par(f, ig, 120, true, usados) ?? Par(f, yt, 24 * 60, false, usados);
@@ -192,7 +192,18 @@ namespace MiguelAngelusPress
                 par.Tambem.Add(new OutraRede { Rede = "facebook", Link = f.Link });
                 if (f.Destaque) par.Destaque = true;
             }
-            return ig.Concat(yt).Concat(Top("facebook", livres)).OrderByDescending(p => p.Data).ToList();
+            // (25/12/2026) TikTok: o mesmo vídeo que está no Instagram (Reels) ou no YouTube (Shorts) aparece uma vez só —
+            // o cartão de lá ganha "também no TikTok"; até 24 h de diferença e texto parecido
+            var ttLivres = new List<PostRede>();
+            foreach (var t in todos.Where(p => p.Rede == "tiktok").OrderByDescending(p => p.Data))
+            {
+                var par = Par(t, ig, 24 * 60, false, usadosTt) ?? Par(t, yt, 24 * 60, false, usadosTt);
+                if (par == null) { ttLivres.Add(t); continue; }
+                usadosTt.Add(par);
+                par.Tambem.Add(new OutraRede { Rede = "tiktok", Link = t.Link });
+                if (t.Destaque) par.Destaque = true;
+            }
+            return ig.Concat(yt).Concat(Top("facebook", livres)).Concat(Top("tiktok", ttLivres)).OrderByDescending(p => p.Data).ToList();
         }
         // (24/12/2026) a mesma postagem repetida NA MESMA rede (publicada duas vezes, ou o mesmo vídeo subido de novo): fica uma
         // só — a de destaque, senão a mais nova. "Mesma" = texto parecido (como entre as redes) e até 3 dias de diferença;
@@ -288,7 +299,7 @@ namespace MiguelAngelusPress
                         Titulo = (string)x["titulo"] ?? "", Link = (string)x["link"] ?? "", Capa = (string)x["capa"] ?? "",
                         Destaque = x["destaque"]?.GetValueKind() == System.Text.Json.JsonValueKind.True,
                     })
-                    .Where(p => (p.Rede == "youtube" || p.Rede == "facebook" || p.Rede == "instagram") && p.Id != "" && p.Link.StartsWith("https://"))
+                    .Where(p => (p.Rede == "youtube" || p.Rede == "facebook" || p.Rede == "instagram" || p.Rede == "tiktok") && p.Id != "" && p.Link.StartsWith("https://"))
                     .ToList();
                 lista = Escolher(lista);
 

@@ -188,6 +188,15 @@ namespace MiguelAngelusPress
                     base2.AddRange(Enumerable.Range(1, 10).Select(i => P("instagram", "ign" + i, $"2026-12-{i + 21:00}T09:00", "Postagem nova do Instagram " + i)));
                     var r2 = Redes.Escolher(base2);
                     Ok(!r2.Any(p => p.Id == "ig1") && r2.Any(p => p.Id == "fb1") && r2.First(p => p.Id == "fb1").Tambem.Count == 0, "redes: a do Instagram saiu das 10 dela — a do Facebook volta a aparecer");
+                    // (25/12/2026) TikTok: o mesmo vídeo do Reels vira "também no TikTok"; os exclusivos entram (até 10)
+                    var base4 = new List<PostRede> {
+                        P("instagram", "r1", "2026-12-22T18:00", "Bastidores do presépio vivo da Matriz, venha ver"),
+                        P("tiktok", "t1", "2026-12-22T21:30", "Bastidores do presépio vivo da Matriz, venha ver! #natal"),
+                        P("tiktok", "t2", "2026-12-23T09:00", "Desafio do coral: qual o canto de Natal?"),
+                    };
+                    base4.AddRange(Enumerable.Range(1, 12).Select(i => P("tiktok", "tx" + i, $"2026-11-{i:00}T12:00", "Vídeo exclusivo do TikTok número " + i)));
+                    var r4 = Redes.Escolher(base4);
+                    Ok(!r4.Any(p => p.Id == "t1") && r4.First(p => p.Id == "r1").Tambem.Any(o => o.Rede == "tiktok" && o.Link == "https://tiktok.com/t1") && r4.Count(p => p.Rede == "tiktok") == 10 && r4.Any(p => p.Id == "t2"), "redes: TikTok — o mesmo vídeo do Reels fica no Instagram com 'também no TikTok'; os exclusivos entram, até 10");
                     Ok(Redes.Parecido(Redes.Normal("Missa às 19h! Venha 🙏 https://x.com/a #fé"), Redes.Normal("missa as 19h venha")) && !Redes.Parecido(Redes.Normal("Missa às 19h"), Redes.Normal("Terço às 19h")), "redes: comparação de texto sem acentos, emojis, links e hashtags");
                     // (24/12) repetida na MESMA rede (publicada duas vezes): fica uma só; "1º dia" e "2º dia" continuam as duas
                     var mesma = new List<PostRede> {

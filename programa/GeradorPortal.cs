@@ -543,7 +543,7 @@ namespace MiguelAngelusPress
                         {
                             // as mais novas de cada rede que não estão na manchete, como as "editorias"
                             var resto = posts.Where(p => !usados.Contains(p)).ToList();
-                            var porRede = new[] { "instagram", "facebook", "youtube" }.Select(r => (r, l: resto.Where(p => p.Rede == r).OrderBy(p => p.Destaque).ThenByDescending(p => p.Data).Take(Qtd(b)).ToList())).Where(x => x.l.Count > 0).ToList();
+                            var porRede = new[] { "instagram", "facebook", "youtube", "tiktok" }.Select(r => (r, l: resto.Where(p => p.Rede == r).OrderBy(p => p.Destaque).ThenByDescending(p => p.Data).Take(Qtd(b)).ToList())).Where(x => x.l.Count > 0).ToList();
                             if (porRede.Count == 0) return "";
                             c.Append("<section class=\"pt-secao\"><h2 class=\"pt-faixa\">📱 Nas redes da paróquia</h2><div class=\"pt-redes\">");
                             if (b.Variante == "misturado")

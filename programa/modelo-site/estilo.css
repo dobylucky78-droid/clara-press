@@ -199,6 +199,8 @@ blockquote { margin: 22px 0; padding: 6px 22px; border-left: 3px solid var(--our
 .rede-youtube .icone { background: #c4302b; }
 .rede-facebook .icone { background: #1877f2; }
 .rede-instagram .icone { background: linear-gradient(45deg, #f09433, #dc2743, #bc1888); }
+.rede-tiktok .icone, .tambem-tiktok .icone { background: #111; box-shadow: -1px -1px 0 #25f4ee, 1px 1px 0 #fe2c55; }
+.rede-tiktok .post-capa { aspect-ratio: 9 / 16; max-height: 420px; }
 .post-titulo { font-size: 15px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .filtro-redes { margin-bottom: 16px; }
 /* (24/12/2026) a mesma postagem em outra rede: link pequeno dentro do cartão */
@@ -363,6 +365,7 @@ a.cal-tag:hover { background: color-mix(in srgb, var(--cal) 26%, transparent); }
 .rede-instagram .pt-chapeu, .pt-rede.rede-instagram h3 { color: #c13584; }
 .rede-facebook .pt-chapeu, .pt-rede.rede-facebook h3 { color: #1877f2; }
 .rede-youtube .pt-chapeu, .pt-rede.rede-youtube h3 { color: #cc0000; }
+.rede-tiktok .pt-chapeu, .pt-rede.rede-tiktok h3 { color: #111; }
 .pt-grande .pt-chapeu[class*="rede-"] { color: #fff; }
 .pt-campanhas { display: grid; gap: 16px; }
 .pt-campanha { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; background: var(--folha); border-radius: 8px; padding: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }

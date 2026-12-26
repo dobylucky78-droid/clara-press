@@ -39,7 +39,7 @@ namespace MiguelAngelusPress
             ("dizimo", "Dízimo e ofertas", "Chave PIX e QR da paróquia (o site não recebe pagamento)", true, ""),
             ("contato", "Contato e endereço", "Endereço com mapa, telefone e e-mail da paróquia", true, ""),
             ("agenda", "Agenda", "Eventos da paróquia puxados da Secretaria; o que passou some sozinho", true, "Secretaria"),
-            ("redes", "Nas redes", "Todas as postagens do YouTube, Instagram e Facebook, puxadas sozinhas do Clara Mídias", true, "Clara Mídias"),
+            ("redes", "Nas redes", "Todas as postagens do YouTube, Instagram, Facebook e TikTok, puxadas sozinhas do Clara Mídias", true, "Clara Mídias"),
             ("aovivo", "Ao vivo", "Aviso de missa no ar e as transmissões gravadas, do Cast", true, "Cast"),
             ("pastorais", "Pastorais", "Uma página por pastoral: o texto escrito pela Pascom e os encontros do calendário da Secretaria (sem lista de membros)", true, "Secretaria"),
             ("infantil", "Infantil", "Tirinhas do santo do dia e vídeos dos personagens, do Clara Studio", true, "Clara Studio"),
@@ -516,7 +516,7 @@ namespace MiguelAngelusPress
 
         // ---------------------------------------------------------------- Nas redes (postagens que o Clara Mídias manda)
         static readonly Dictionary<string, (string nome, string icone)> NomesRede = new Dictionary<string, (string, string)>
-        { ["youtube"] = ("YouTube", "▶"), ["facebook"] = ("Facebook", "f"), ["instagram"] = ("Instagram", "◎") };
+        { ["youtube"] = ("YouTube", "▶"), ["facebook"] = ("Facebook", "f"), ["instagram"] = ("Instagram", "◎"), ["tiktok"] = ("TikTok", "♪") };
         static string DataRede(string d)
         {
             if (!DateTime.TryParseExact(d ?? "", "yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var t)) return "";
@@ -974,7 +974,7 @@ namespace MiguelAngelusPress
                 case "redes":
                     {
                         var redes = redesAtual.Select(p => p.Rede).Concat(redesAtual.SelectMany(p => OutrasRedes(p).Select(o => o.Rede))).Distinct().ToList();
-                        c.Append("<section class=\"folha\"><h1>Nas redes</h1><p class=\"intro\">O que a paróquia tem publicado no YouTube, no Instagram e no Facebook. Clique para abrir a postagem.</p></section>");
+                        c.Append("<section class=\"folha\"><h1>Nas redes</h1><p class=\"intro\">O que a paróquia tem publicado no YouTube, no Instagram e no Facebook" + (redes.Contains("tiktok") ? " (e no TikTok)" : "") + ". Clique para abrir a postagem.</p></section>");
                         c.Append("<section>");
                         if (redes.Count > 1)
                         {
