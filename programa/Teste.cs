@@ -399,6 +399,25 @@ namespace MiguelAngelusPress
                 Ok(ecc.Contains("Encontro de casais") && ecc.Contains("Salão paroquial") && ecc.Contains("Procure a secretaria") && mus.Contains("Cantamos nas Missas.") && mus.Contains("Venha ensaiar.") && !mus.Contains("Ensaio geral"),
                    "página de cada pastoral: texto, encontros futuros (o que passou some) e contato padrão");
                 Ok(ini.Contains("Encontro de casais") && ini.Contains("pastorais.html") && a.Keys.Any(k => k.StartsWith("agenda/p-") && k.EndsWith(".ics")), "início: próximos encontros das pastorais, com o .ics");
+                // (26/12/2026) 📲 app do site
+                var man = a.TryGetValue("manifest.webmanifest", out var mb) ? System.Text.Json.Nodes.JsonNode.Parse(mb) : null;
+                Ok(man != null && (string)man["display"] == "standalone" && (string)man["start_url"] == "./index.html" && man["icons"]?.AsArray().Count == 3
+                   && a.Keys.Count(k => k.StartsWith("app/icone-") && k.EndsWith(".png")) == 4 && new[] { "sw.js", "instalar.js" }.All(a.ContainsKey)
+                   && man["icons"].AsArray().All(i => a.TryGetValue((string)i["src"], out var png) && png.Length > 1000 && png[1] == (byte)'P') && ini.Contains("apple-touch-icon\" href=\"app/icone-180-"),
+                   "app do site: manifesto, ícones (PNG), sw.js e instalar.js");
+                Ok(ini.Contains("rel=\"manifest\" href=\"manifest.webmanifest\"") && ini.Contains("apple-touch-icon") && ini.Contains("src=\"instalar.js\" data-raiz=\"\"")
+                   && a.Where(kv => kv.Key.StartsWith("registro/") && kv.Key.EndsWith(".html")).All(kv => T(a, kv.Key).Contains("src=\"../instalar.js\" data-raiz=\"../\"")),
+                   "app do site: toda página liga o manifesto e o botão (com o caminho certo nas subpastas)");
+                // ícone do jubileu até uma data: antes dela muda o ícone (outro nome de arquivo); depois volta ao brasão
+                var sJ = await Entradas.LerSite(); var icBrasao = (string)man["icons"][0]["src"];
+                sJ.AppIcone = "jubileu"; sJ.AppIconeAte = DateTime.Today.AddDays(30).ToString("yyyy-MM-dd"); await Entradas.SalvarSite(sJ);
+                var aJ = await Gerador.Gerar(await Entradas.LerSite(), (await Entradas.Todas()).pub, Gerador.MidiaPadrao);
+                var icJ = (string)System.Text.Json.Nodes.JsonNode.Parse(aJ["manifest.webmanifest"])["icons"][0]["src"];
+                sJ = await Entradas.LerSite(); sJ.AppIconeAte = DateTime.Today.AddDays(-1).ToString("yyyy-MM-dd"); await Entradas.SalvarSite(sJ);
+                var aV = await Gerador.Gerar(await Entradas.LerSite(), (await Entradas.Todas()).pub, Gerador.MidiaPadrao);
+                var icV = (string)System.Text.Json.Nodes.JsonNode.Parse(aV["manifest.webmanifest"])["icons"][0]["src"];
+                Ok(icJ != icBrasao && aJ.ContainsKey(icJ) && icV == icBrasao, "ícone do app: o do jubileu até a data marcada, depois volta ao brasão");
+                sJ = await Entradas.LerSite(); sJ.AppIcone = ""; sJ.AppIconeAte = ""; await Entradas.SalvarSite(sJ);
 
                 // (23/12/2026) 📅 calendário: a Agenda (a Novena do teste da agenda continua na redação) + os encontros das pastorais
                 s = await Entradas.LerSite(); s.Areas = new List<string> { "livro", "pastorais", "calendario" }; s.Inicio = new List<string> { "semana", "livro" }; await Entradas.SalvarSite(s);

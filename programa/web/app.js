@@ -356,7 +356,7 @@ $('#fSenha').addEventListener('submit', async ev => {
   catch (e) { $('#senhaErro').textContent = e.message; }
 });
 
-const CAMPOS_SITE = ['titulo', 'paroquia', 'subtitulo', 'apresentacao', 'horarios', 'endereco', 'dominio', 'contato', 'tema', 'fonteTitulos', 'logo2Texto', 'congregacao', 'rodape'];
+const CAMPOS_SITE = ['titulo', 'paroquia', 'subtitulo', 'apresentacao', 'horarios', 'endereco', 'dominio', 'contato', 'tema', 'fonteTitulos', 'logo2Texto', 'congregacao', 'rodape', 'appIcone', 'appIconeAte'];
 const LOGOS = { 1: '', 2: '' };
 let SITE_CARREGADO = null;
 async function mostrarLogo(n) {

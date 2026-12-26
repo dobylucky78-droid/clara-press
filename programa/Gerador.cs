@@ -104,6 +104,87 @@ namespace MiguelAngelusPress
         static string Linhas(string t) => string.Join("<br>", (t ?? "").Replace("\r", "").Split('\n').Where(l => l.Trim() != "").Select(l => H(l.Trim())));
         static string Mapa(SiteCfg s) => $"https://www.google.com/maps/search/?api=1&query={Uri.EscapeDataString((s.Endereco ?? "").Replace("\n", " ") + " " + s.Paroquia)}";
 
+        // ---------------------------------------------------------------- (1.1.10) 📲 app do site (PWA)
+        // Pedido de 26/12/2026: quem abre o site no celular pode "instalar" — ícone na tela inicial, abre em tela cheia,
+        // e sem internet mostra a última versão vista. Android: botão Instalar (beforeinstallprompt); iPhone: instruções
+        // (Compartilhar → Adicionar à Tela de Início). Nada de dados de quem instala: não há cadastro nem notificação.
+        static string CorTema(SiteCfg s, string nome, string padrao)
+        {
+            var m = Regex.Matches(TemaCss(s), "--" + nome + @":\s*(#[0-9a-fA-F]{3,8})");
+            return m.Count > 0 ? m[m.Count - 1].Groups[1].Value : padrao;
+        }
+        static string NomeCurtoApp(SiteCfg s)
+        {
+            var n = Regex.Replace((s.Paroquia ?? "").Trim(), @"^(par[óo]quia|santu[áa]rio)\s+", "", RegexOptions.IgnoreCase);
+            return n == "" ? "Paróquia" : n.Length <= 24 ? n : n.Substring(0, 24).TrimEnd();
+        }
+        static string CabecaApp(SiteCfg s, string raiz) =>
+            $"<link rel=\"manifest\" href=\"{raiz}manifest.webmanifest\">\n<meta name=\"theme-color\" content=\"{CorTema(s, "rubrica", "#8b1e1e")}\">\n" +
+            $"<link rel=\"apple-touch-icon\" href=\"{raiz}app/icone-180{iconeVersao}.png\">\n<meta name=\"apple-mobile-web-app-capable\" content=\"yes\">\n<meta name=\"mobile-web-app-capable\" content=\"yes\">\n" +
+            $"<meta name=\"apple-mobile-web-app-title\" content=\"{H(NomeCurtoApp(s))}\">\n<script src=\"{raiz}instalar.js\" data-raiz=\"{raiz}\" data-nome=\"{H(NomeCurtoApp(s))}\" defer></script>";
+
+        static string iconeVersao = "";   // "-<hash>" da imagem do ícone: trocando a imagem, muda o nome e o celular busca de novo
+        static void AppDoSite(SiteCfg s, Dictionary<string, byte[]> arq)
+        {
+            var fundo = CorTema(s, "folha", "#fffaf0"); var cor = CorTema(s, "rubrica", "#8b1e1e");
+            // (26/12/2026) ícone escolhido nos Dados do site (jubileu/padroeiro) até a data marcada; depois, o brasão
+            var escolhido = s.AppIcone switch { "jubileu" => jubileuImg, "padroeiro" => padroeiroImg, _ => null };
+            if (escolhido != null && Tem(s.AppIconeAte) && string.CompareOrdinal(AgendaSite.Hoje, s.AppIconeAte) > 0) escolhido = null;
+            var caminho = escolhido ?? logo1;
+            byte[] logo = caminho != null && arq.TryGetValue(caminho, out var b) ? b : null;
+            iconeVersao = "-" + Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(logo ?? Encoding.UTF8.GetBytes(cor + fundo))).Substring(0, 8).ToLowerInvariant();
+            foreach (var (tam, margem, nome) in new[] { (192, 0.10, "icone-192"), (512, 0.10, "icone-512"), (512, 0.20, "icone-mascara-512"), (180, 0.08, "icone-180") })
+                arq["app/" + nome + iconeVersao + ".png"] = IconeApp(logo, tam, margem, fundo, cor);
+            var man = new System.Text.Json.Nodes.JsonObject
+            {
+                ["name"] = s.Paroquia ?? "Paróquia",
+                ["short_name"] = NomeCurtoApp(s),
+                ["description"] = string.IsNullOrWhiteSpace(s.Subtitulo) ? s.Paroquia : s.Subtitulo,
+                ["lang"] = "pt-BR",
+                ["start_url"] = "./index.html",
+                ["scope"] = "./",
+                ["display"] = "standalone",
+                ["background_color"] = fundo,
+                ["theme_color"] = cor,
+                ["icons"] = new System.Text.Json.Nodes.JsonArray(
+                    new System.Text.Json.Nodes.JsonObject { ["src"] = "app/icone-192" + iconeVersao + ".png", ["sizes"] = "192x192", ["type"] = "image/png" },
+                    new System.Text.Json.Nodes.JsonObject { ["src"] = "app/icone-512" + iconeVersao + ".png", ["sizes"] = "512x512", ["type"] = "image/png" },
+                    new System.Text.Json.Nodes.JsonObject { ["src"] = "app/icone-mascara-512" + iconeVersao + ".png", ["sizes"] = "512x512", ["type"] = "image/png", ["purpose"] = "maskable" }),
+            };
+            arq["manifest.webmanifest"] = Encoding.UTF8.GetBytes(man.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+        }
+        // quadrado na cor do papel com o brasão no meio (sem brasão: a cruz na cor do tema)
+        static byte[] IconeApp(byte[] logo, int tam, double margem, string fundo, string cor)
+        {
+            using var bmp = new Bitmap(tam, tam);
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                g.Clear(ColorTranslator.FromHtml(fundo));
+                var area = tam * (1 - 2 * margem);
+                Image img = null;
+                try { if (logo != null) img = Image.FromStream(new MemoryStream(logo)); } catch { img = null; }
+                if (img != null)
+                    using (img)
+                    {
+                        // imagem com fundo próprio (ex.: o logo do Jubileu, bege): o ícone todo fica dessa cor, sem "caixa"
+                        if (img is Bitmap bm && bm.GetPixel(0, 0) is var c0 && c0.A == 255 && bm.GetPixel(bm.Width - 1, bm.Height - 1) == c0) g.Clear(c0);
+                        var k = Math.Min(area / img.Width, area / img.Height);
+                        float w = (float)(img.Width * k), h = (float)(img.Height * k);
+                        g.DrawImage(img, (tam - w) / 2, (tam - h) / 2, w, h);
+                    }
+                else
+                    using (var f = new Font("Segoe UI Symbol", (float)(area * 0.85), GraphicsUnit.Pixel))
+                    using (var br = new SolidBrush(ColorTranslator.FromHtml(cor)))
+                    {
+                        var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                        g.DrawString("✠", f, br, new RectangleF(0, 0, tam, tam), sf);
+                    }
+            }
+            using var ms = new MemoryStream(); bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png); return ms.ToArray();
+        }
+
         // ---------------------------------------------------------------- temas (editor de layout simplificado)
         public static readonly (string id, string nome)[] Temas = { ("livro", "Livro antigo (sépia)"), ("azul", "Azul"), ("verde", "Verde"), ("vinho", "Vinho"), ("moderno", "Claro e moderno"), ("jubileu", "Jubileu (vinho e ouro)") };
         static string TemaCss(SiteCfg s)
@@ -234,6 +315,7 @@ namespace MiguelAngelusPress
 <link rel=""stylesheet"" href=""{raiz}tema.css"">
 {(s.ModeloParoquia && s.FundoLiturgico ? $"<script src=\"{raiz}liturgia.js\"></script><script src=\"{raiz}tempo-liturgico.js\"></script>" : "")}
 {(logo1 != null ? $"<link rel=\"icon\" href=\"{raiz}{logo1}\" type=\"image/png\">" : $"<link rel=\"icon\" href=\"{raiz}icone.svg\" type=\"image/svg+xml\">")}
+{(s.ModeloParoquia ? CabecaApp(s, raiz) : "")}
 </head>
 <body{(s.Portal ? " class=\"portal-site\"" : "")}>
 {FaixaAoVivo(s, raiz)}<header class=""topo"">
@@ -363,6 +445,7 @@ namespace MiguelAngelusPress
                 foreach (var pg in pastoraisAtual) Txt(FeedPastoral(pg.P), Feed(s, pg.P.Nome + " · " + s.Paroquia, pg.Eventos.Select(ComoEvento)));
             }
             Txt("tema.css", TemaCss(s));
+            if (s.ModeloParoquia) AppDoSite(s, arq);
             arq[".nojekyll"] = Array.Empty<byte>();
             if (!string.IsNullOrWhiteSpace(s.Dominio)) Txt("CNAME", s.Dominio.Trim() + "\n");
 

@@ -92,6 +92,10 @@ namespace MiguelAngelusPress
         public string JubileuData { get; set; } = "";         // aaaa-mm-dd da grande celebração (contagem regressiva)
         public string JubileuTexto { get; set; } = "";        // os preparativos (texto da Pascom)
         public string JubileuPalavras { get; set; } = "jubileu, 70 anos";   // eventos e postagens com estas palavras entram na página
+        // (26/12/2026) 📲 ícone do app do site: "" = o logo principal (brasão); "jubileu" ou "padroeiro" = essas imagens,
+        // até AppIconeAte (aaaa-mm-dd; vazio = sem data) — passada a data, volta sozinho ao brasão
+        public string AppIcone { get; set; } = "";
+        public string AppIconeAte { get; set; } = "";
         public bool FundoLiturgico { get; set; } = true; // laterais do site em degradê até a cor litúrgica do dia (cálculo do MiguelAngelus)
         // (24/12/2026) 🏠 Estúdio do site, fase 1: onde fica cada bloco do portal (vazio = o portal de fábrica)
         public List<BlocoLugar> PortalBlocos { get; set; } = new List<BlocoLugar>();
@@ -606,6 +610,8 @@ namespace MiguelAngelusPress
             if (!DateTime.TryParseExact(s.JubileuData ?? "", "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out _)) s.JubileuData = "";
             s.JubileuTitulo = (s.JubileuTitulo ?? "").Trim(); s.JubileuSubtitulo = (s.JubileuSubtitulo ?? "").Trim(); s.NomePadroeiro = (s.NomePadroeiro ?? "").Trim();
             s.ImagemPadroeiro ??= ""; s.JubileuLogo ??= ""; s.JubileuTexto ??= ""; s.JubileuPalavras ??= "";
+            if (s.AppIcone is not ("jubileu" or "padroeiro")) s.AppIcone = "";
+            if (!DateTime.TryParseExact(s.AppIconeAte ?? "", "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out _)) s.AppIconeAte = "";
             Gerador.ArrumarEstudio(s);   // páginas, épocas, linhas e aparência (antes das áreas: as páginas novas entram no menu como "pg-<id>")
             s.Areas = (s.Areas ?? new List<string>()).Where(a => Gerador.AreasCatalogo.Any(c => c.id == a && c.pronta) || (a.StartsWith("pg-") && s.Paginas.Any(p => "pg-" + p.Id == a))).Distinct().ToList();
             s.Inicio = (s.Inicio ?? new List<string>()).Where(a => Gerador.BlocosCatalogo.Any(c => c.id == a && c.pronto)).Distinct().ToList();
