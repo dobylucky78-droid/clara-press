@@ -803,6 +803,81 @@ namespace MiguelAngelusPress
                 foreach (var v in new[] { "PRESS_REDES_TESTE", "PRESS_AGENDA_TESTE", "PRESS_CAMPANHAS_TESTE", "PRESS_NOTICIAS_TESTE", "PRESS_PASTORAIS_TESTE" }) Environment.SetEnvironmentVariable(v, null);
             }
 
+            // (30/12/2026) 🧭 tipos de site, fase 1: Pessoal e Projeto não falam de paróquia
+            {
+                string T(Dictionary<string, byte[]> a, string k) => a.TryGetValue(k, out var b) ? System.Net.WebUtility.HtmlDecode(System.Text.Encoding.UTF8.GetString(b)) : "";
+                var guardado = System.Text.Json.JsonSerializer.Serialize(await Entradas.LerSite());
+                async Task<Dictionary<string, byte[]>> ComTipo(string tipo, Action<SiteCfg> mais = null)
+                {
+                    var x = await Entradas.LerSite(); x.Tipo = tipo; x.Secoes = new List<SecaoSite>(); x.Logo = ""; x.Logo2 = ""; mais?.Invoke(x);
+                    await Entradas.SalvarSite(x);
+                    return await Gerador.Gerar(await Entradas.LerSite(), (await Entradas.Todas()).pub, Gerador.MidiaPadrao);
+                }
+                var aP = await ComTipo("pessoal", x => { x.Sobre = "Eu sou **eu**."; x.Apresentacao = ""; x.Modelo = "paroquia"; x.FundoLiturgico = true; x.Contato = "eu@exemplo.org"; });
+                var sP = await Entradas.LerSite();
+                Ok(sP.Tipo == "pessoal" && sP.Modelo == "livro" && !sP.FundoLiturgico && !sP.ModeloParoquia, "tipo pessoal: grava como Diário (sem áreas de paróquia nem liturgia)");
+                var iP = T(aP, "index.html"); var tudoP = string.Join("\n", aP.Where(k => k.Key.EndsWith(".html")).Select(k => System.Net.WebUtility.HtmlDecode(System.Text.Encoding.UTF8.GetString(k.Value))));
+                Ok(!tudoP.Contains("Livro Tombo") && !tudoP.Contains("✠") && !tudoP.Contains("liturgia.js") && !tudoP.Contains("paroquial"), "tipo pessoal: nenhuma página fala de Livro Tombo, cruz, liturgia ou secretaria paroquial");
+                Ok(T(aP, "secoes.html").Contains("<h1>Categorias</h1>") && T(aP, "secoes.html").Contains("Dia a dia") && T(aP, "secoes.html").Contains("Viagens") && iP.Contains(">Sobre mim</a>"), "tipo pessoal: categorias de fábrica e menu com Sobre mim");
+                Ok(T(aP, "sobre.html").Contains("<h1>Sobre mim</h1>") && T(aP, "sobre.html").Contains("<strong>eu</strong>") && T(aP, "sobre.html").Contains("eu@exemplo.org"), "tipo pessoal: página Sobre mim com o texto e o contato");
+                var aJ = await ComTipo("projeto", x => x.Sobre = "Um programa livre.");
+                Ok(T(aJ, "secoes.html").Contains("Lançamentos") && T(aJ, "secoes.html").Contains("Bastidores") && T(aJ, "sobre.html").Contains("<h1>Sobre o projeto</h1>") && T(aJ, "linha-do-tempo.html").Contains("A história do projeto"), "tipo projeto: categorias, Sobre o projeto e linha do tempo do projeto");
+                // fase 2: a página inicial dos tipos novos é montada com blocos
+                Ok(iP.Contains("pt-sobre-capa") && iP.Contains("<h1>") && aP.ContainsKey("diario.html") && iP.Contains("href=\"diario.html\">Diário</a>") && !iP.Contains("pt-manchetes")
+                    && (sP.Tipo == "pessoal") && T(aP, "diario.html").Contains("<h1>Diário</h1>"), "fase 2 pessoal: início com 👤 Sobre mim em capa, o Diário numa página própria e no menu");
+                var pubN = (await Entradas.Todas()).pub.Count;
+                Ok(pubN == 0 || iP.Contains("pt-blog"), "fase 2 pessoal: 📝 Blog com os posts mais novos");
+                var linP = new List<LinhaPortal> { new LinhaPortal { Molde = "1-1", Colunas = {
+                    new List<BlocoCfg> { new BlocoCfg { Id = "sobre", Variante = "caixa" }, new BlocoCfg { Id = "redes" }, new BlocoCfg { Id = "produto-x1", Titulo = "Não pode", Link = "https://github.com/a/b" } },
+                    new List<BlocoCfg> { new BlocoCfg { Id = "contato" }, new BlocoCfg { Id = "texto-t1", Texto = "Olá **mundo**" } } } } };
+                var iP2 = T(await ComTipo("pessoal", x => { x.PortalLinhas = linP; x.Contato = "eu@exemplo.org"; }), "index.html");
+                Ok(iP2.Contains("pt-sobre pt-caixa") || iP2.Contains("pt-caixa pt-sobre"), "fase 2: 👤 Sobre mim numa caixa");
+                Ok(iP2.Contains("mailto:eu@exemplo.org") && iP2.Contains("<strong>mundo</strong>") && !iP2.Contains("Não pode") && !iP2.Contains("Nas redes"), "fase 2: ✉ Contato e ✍ Texto entram; 📦 (só Projeto) e as redes da paróquia não");
+                var linJ = new List<LinhaPortal> { new LinhaPortal { Molde = "1", Colunas = {
+                    new List<BlocoCfg> { new BlocoCfg { Id = "produto-p1", Titulo = "MiguelAngelus", Texto = "Telão da missa", Link = "https://github.com/dono/miguelangelus" },
+                                         new BlocoCfg { Id = "produto-p2", Titulo = "Outro", Link = "https://exemplo.org/x" },
+                                         new BlocoCfg { Id = "parceiros-q1", Texto = "Paróquia A | https://a.org\nEstúdio B\nRuim | javascript:alert(1)" } } } } };
+                var iJ2 = T(await ComTipo("projeto", x => x.PortalLinhas = linJ), "index.html");
+                Ok(iJ2.Contains("data-repo=\"dono/miguelangelus\"") && iJ2.Contains("https://github.com/dono/miguelangelus/releases/latest") && iJ2.Contains("api.github.com/repos/") && iJ2.Contains("Conhecer →"), "fase 2 projeto: 📦 com GitHub baixa a última versão; outro link vira Conhecer");
+                Ok(iJ2.Contains("href=\"https://a.org\"") && iJ2.Contains("<li>Estúdio B</li>") && !iJ2.Contains("javascript:") && iJ2.Contains("<li>Ruim</li>"), "fase 2 projeto: 🤝 parceiros com link seguro");
+                var cP = Gerador.BlocosDe(new SiteCfg { Tipo = "pessoal" }); var cJ = Gerador.NovosDe(new SiteCfg { Tipo = "projeto" }); var cPar = Gerador.NovosDe(new SiteCfg());
+                Ok(cP.Any(b => b.id == "blog" && b.nome.Contains("Blog")) && cP.Any(b => b.id == "redes" && b.nome == "📱 Nas redes" && b.zona == "") && cJ.Any(n => n.id == "produto") && !cJ.Any(n => n.id == "materia") && cPar.Any(n => n.id == "materia") && !cPar.Any(n => n.id == "produto"),
+                    "fase 2: o catálogo do Estúdio é o do tipo (paróquia sem 📦, tipos novos sem 📰 matéria)");
+                // fase 3: 📱 Nas redes pela vitrine de uma conta do Clara Mídias (nunca a nuvem da paróquia)
+                {
+                    const string codV = "1AbCdEfGhIjKlMnOpQrStUvWxYz_-0123";
+                    Ok(TiposSite.CodigoVitrine("https://drive.google.com/file/d/" + codV + "/view?usp=sharing") == codV && TiposSite.CodigoVitrine("https://drive.usercontent.google.com/download?id=" + codV) == codV
+                        && TiposSite.CodigoVitrine(" " + codV + " ") == codV && TiposSite.CodigoVitrine("curto") == "" && TiposSite.CodigoVitrine("<script>alert(1)</script>xxxxxxxxxxxxxxxxxxxxxxx") == "", "fase 3: código da vitrine aceita o código ou o link do Drive e recusa o resto");
+                    var vdir = Path.Combine(Program.PastaDados, "teste-vitrine"); Directory.CreateDirectory(vdir);
+                    var capa = Path.Combine(vdir, "capa.png");
+                    using (var bmp = new System.Drawing.Bitmap(640, 360)) { using (var g = System.Drawing.Graphics.FromImage(bmp)) g.Clear(System.Drawing.Color.SteelBlue); bmp.Save(capa, System.Drawing.Imaging.ImageFormat.Png); }
+                    void Vitrine(string texto) => File.WriteAllText(Path.Combine(vdir, codV + ".json"), texto);
+                    Vitrine(System.Text.Json.JsonSerializer.Serialize(new { gerado = DateTime.Now, lista = new object[] {
+                        new { rede = "youtube", id = "vlogABC1234", tipo = "video", data = "2026-12-29T18:00", titulo = "Meu vlog da semana", link = "https://www.youtube.com/watch?v=vlogABC1234", capa },
+                        new { rede = "instagram", id = "9911", tipo = "foto", data = "2026-12-28T10:00", titulo = "Pôr do sol na praia", link = "https://www.instagram.com/p/abc/", capa = "" } } }));
+                    Environment.SetEnvironmentVariable("PRESS_VITRINE_PASTA", vdir);
+                    var linR = new List<LinhaPortal> { new LinhaPortal { Molde = "1", Colunas = { new List<BlocoCfg> { new BlocoCfg { Id = "redes" }, new BlocoCfg { Id = "videos" } } } } };
+                    var semCod = T(await ComTipo("pessoal", x => { x.PortalLinhas = linR; x.VitrineMidias = ""; x.Paroquia = "Marina Souza"; }), "index.html");
+                    Ok(!semCod.Contains("nas redes") && !semCod.Contains("redes/"), "fase 3: sem código da vitrine o site pessoal não mostra redes (nem as da paróquia guardadas na redação)");
+                    Redes.Esquecer();
+                    Ok(await Redes.Varrer(null, true, codV) && (await Redes.Ler()).Count == 2 && (await Redes.Ler()).Any(p => p.Rede == "youtube" && p.Capa != ""), "fase 3: a varredura lê a vitrine pelo código e guarda as capas");
+                    Ok(!await Redes.Varrer(null, false, codV) && Redes.UltimoErro == "", "fase 3: vitrine sem mudança não grava nada");
+                    var comCod = await ComTipo("pessoal", x => { x.PortalLinhas = linR; x.VitrineMidias = "https://drive.google.com/file/d/" + codV + "/view"; x.Paroquia = "Marina Souza"; });
+                    var iR = T(comCod, "index.html");
+                    Ok((await Entradas.LerSite()).VitrineMidias == codV && iR.Contains("📱 Marina Souza nas redes") && iR.Contains("Pôr do sol na praia") && !iR.Contains("Nas redes da paróquia") && !iR.Contains("redes.html") && !comCod.ContainsKey("redes.html"), "fase 3: 📱 Nas redes com o nome do site e as postagens da vitrine");
+                    Ok(iR.Contains("href=\"https://www.youtube.com/watch?v=vlogABC1234\"") && iR.Contains("pt-video-card") && comCod.Keys.Any(k => k.StartsWith("redes/youtube-vlogABC1234")), "fase 3: o 🎬 Vlog junta os vídeos do YouTube da vitrine (com a capa guardada)");
+                    Ok(!await Redes.Varrer(null, true, "codigo-errado!") && Redes.UltimoErro.Contains("código da vitrine"), "fase 3: código errado avisa e não trava");
+                    Vitrine("<!DOCTYPE html><html>login</html>");
+                    Ok(!await Redes.Varrer(null, true, codV) && Redes.UltimoErro.Contains("não abriu") && (await Redes.Ler()).Count == 2, "fase 3: vitrine fechada (página do Google no lugar do arquivo) avisa e não apaga o que o site já tem");
+                    Environment.SetEnvironmentVariable("PRESS_VITRINE_PASTA", null); Redes.Esquecer();
+                }
+                var xs = await Entradas.LerSite(); xs.Tipo = "inventado"; await Entradas.SalvarSite(xs);
+                Ok((await Entradas.LerSite()).Tipo == "paroquia", "tipo desconhecido vira paróquia");
+                var aV = await ComTipo("paroquia");
+                Ok(T(aV, "secoes.html").Contains("<h1>Seções</h1>") && T(aV, "secoes.html").Contains("Origens e fundação"), "de volta a paróquia: as seções de fábrica voltam");
+                await Entradas.SalvarSite(System.Text.Json.JsonSerializer.Deserialize<SiteCfg>(guardado));
+            }
+
             Console.WriteLine(falhas == 0 ? "TUDO CERTO" : falhas + " FALHA(S)");
             return falhas == 0 ? 0 : 1;
         }

@@ -719,3 +719,58 @@ body.com-app-instalar { padding-bottom: 80px; }
 .app-instalar-caixa button { font: inherit; width: 100%; padding: 10px; border: 0; border-radius: 10px; background: var(--rubrica); color: #fff; font-weight: 600; cursor: pointer; }
 .app-ico { display: inline-block; padding: 0 4px; border: 1px solid var(--linha); border-radius: 6px; font-size: 14px; }
 @media print { .app-instalar, .app-instalar-ajuda { display: none !important; } }
+
+/* (30/12/2026) 🧭 tipos novos: página Sobre mim / Sobre o projeto */
+.sobre-tipo .sobre-foto { text-align: center; margin: 0 0 1.2em; }
+.sobre-tipo .sobre-foto img { max-width: 220px; max-height: 220px; border-radius: 12px; object-fit: cover; }
+
+/* (30/12/2026) 🧭 tipos de site, fase 2: os blocos do Pessoal e do Projeto */
+.pt-sobre-capa { display: flex; gap: 28px; align-items: center; background: var(--folha); border-radius: 10px; padding: 28px 30px; margin: 18px 0 30px; box-shadow: var(--sombra); }
+.pt-sobre-capa .pt-sobre-foto { width: 170px; height: 170px; border-radius: 50%; object-fit: cover; flex: none; box-shadow: 0 2px 10px rgba(0,0,0,.15); }
+.tipo-projeto .pt-sobre-capa .pt-sobre-foto { border-radius: 16px; object-fit: contain; background: #fff; padding: 8px; }
+.pt-sobre-capa h1 { font-family: var(--titulo); font-size: 40px; margin: 0 0 6px; color: var(--tinta); }
+.pt-sobre-frase { font-size: 19px; font-style: italic; color: var(--tinta-suave); margin: 0 0 12px; }
+.pt-sobre-apres p { margin: 0 0 8px; font-size: 16px; }
+.pt-sobre-mais { margin: 10px 0 0; }
+.pt-sobre-mais a, .pt-mais { font-weight: 700; color: var(--rubrica); text-decoration: none; }
+.pt-sobre.pt-caixa .pt-sobre-foto { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; float: left; margin: 0 12px 6px 0; }
+.pt-post { display: grid; grid-template-columns: 220px 1fr; gap: 16px; background: var(--folha); border-radius: 8px; overflow: hidden; margin-bottom: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.pt-post.sem-foto { grid-template-columns: 1fr; }
+.pt-post-img { display: block; aspect-ratio: 4 / 3; overflow: hidden; background: var(--papel-escuro); }
+.pt-post-img img { width: 100%; height: 100%; object-fit: cover; }
+.pt-post-txt { padding: 12px 16px 14px 0; }
+.pt-post.sem-foto .pt-post-txt { padding-left: 16px; }
+.pt-post h3 { font-family: var(--titulo); font-size: 21px; margin: 4px 0 6px; }
+.pt-post h3 a { color: var(--tinta); text-decoration: none; }
+.pt-post p { margin: 0 0 6px; }
+.pt-videos { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.pt-video-card { display: block; text-decoration: none; color: var(--tinta); }
+.pt-video-card .pt-img { position: relative; border-radius: 8px; }
+.pt-video-card .pt-img .sem { display: flex; align-items: center; justify-content: center; height: 100%; font-size: 40px; }
+.pt-video-card .pt-play { font-size: 44px; }
+.pt-video-card .pt-titulo { display: block; font-weight: 700; margin-top: 6px; }
+.pt-galeria { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.pt-galeria a { display: block; aspect-ratio: 1; overflow: hidden; border-radius: 6px; }
+.pt-galeria img { width: 100%; height: 100%; object-fit: cover; transition: transform .2s; }
+.pt-galeria a:hover img { transform: scale(1.06); }
+.pt-col .pt-galeria, .pt-principal .pt-galeria { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.pt-contato .botao { margin-top: 4px; }
+.pt-produto { display: flex; gap: 18px; align-items: flex-start; margin-bottom: 18px; }
+.pt-produto-icone { width: 84px; height: 84px; object-fit: contain; flex: none; border-radius: 16px; }
+.pt-produto-icone.sem { display: flex; align-items: center; justify-content: center; font-size: 46px; background: var(--papel-escuro); }
+.pt-produto h2 { font-family: var(--titulo); font-size: 24px; margin: 0 0 6px; }
+.pt-produto-acoes { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 10px !important; }
+.pt-versao { font-size: 13px; color: var(--tinta-suave); }
+.pt-parceiros { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.pt-parceiros li { background: var(--folha); border: 1px solid var(--linha); border-radius: 999px; padding: 8px 16px; font-weight: 600; }
+.pt-parceiros li a { color: var(--tinta); text-decoration: none; }
+.pt-parceiros.lista { display: block; }
+.pt-parceiros.lista li { border-radius: 8px; margin-bottom: 8px; }
+@media (max-width: 700px) {
+  .pt-sobre-capa { flex-direction: column; text-align: center; padding: 20px 16px; }
+  .pt-sobre-capa .pt-sobre-foto { width: 130px; height: 130px; }
+  .pt-sobre-capa h1 { font-size: 30px; }
+  .pt-post { grid-template-columns: 1fr; }
+  .pt-post-txt { padding: 0 14px 12px; }
+  .pt-galeria { grid-template-columns: repeat(3, 1fr); }
+}

@@ -45,10 +45,14 @@
       <form id="fAdmin" class="cartao">
         <h2>Sou o administrador (primeira vez)</h2>
         <p class="dica">Precisa: os dois repositórios criados no GitHub (a <b>redação</b>, privada, e o <b>site</b>, público com GitHub Pages) e uma chave (token) com permissão <i>Contents: Read and write</i> só nesses dois.</p>
-        <label>Nome do site <span class="dica">(ex.: Paróquia São José Operário, Capela Santa Rita)</span><input name="nome" required></label>
-        <label>Conta ou organização no GitHub<input name="dono" required placeholder="paroquia-sjo"></label>
-        <label>Repositório da redação (privado)<input name="redacao" required placeholder="livro-tombo-redacao"></label>
-        <label>Repositório do site (público)<input name="site" required placeholder="livro-tombo"></label>
+        <label>Tipo do site <span class="dica">(dá para trocar depois em 🪄 Montar o site)</span><select name="tipo">
+          <option value="paroquia">⛪ Paróquia — Livro Tombo, horários, pastorais, agenda, redes</option>
+          <option value="pessoal">👤 Pessoal — diário, blog e vlog de uma pessoa</option>
+          <option value="projeto">🚀 Projeto — empresa, programa ou estúdio: histórico, novidades, vídeos</option></select></label>
+        <label>Nome do site <span class="dica">(ex.: Paróquia São José Operário, Studio Martins, MiguelAngelus)</span><input name="nome" required></label>
+        <label>Conta ou organização no GitHub<input name="dono" required placeholder="minha-conta"></label>
+        <label>Repositório da redação (privado)<input name="redacao" required placeholder="site-redacao"></label>
+        <label>Repositório do site (público)<input name="site" required placeholder="site"></label>
         <label>Chave do GitHub (token)<input name="token" type="password" required autocomplete="off"></label>
         <button class="pri">Conferir e ligar</button>
       </form>
@@ -96,12 +100,12 @@
       <span class="trilho-grupo">O site</span>
       <button type="button" data-vista="inicio" data-papel="designer" title="As linhas, colunas e blocos da página inicial (e os layouts por época), com a prévia ao lado">🏠 Página inicial</button>
       <button type="button" data-vista="paginas" data-papel="designer" title="Páginas novas montadas com blocos (Catequese, Festa do padroeiro…)">📄 Páginas</button>
-      <button type="button" data-vista="menu" data-papel="designer" title="A ordem, os nomes e o &quot;Mais ▾&quot; do menu do site">🧭 Menu do site</button>
+      <button type="button" data-vista="menu" data-papel="designer" data-so-tipo="paroquia" title="A ordem, os nomes e o &quot;Mais ▾&quot; do menu do site">🧭 Menu do site</button>
       <button type="button" data-vista="aparencia" data-papel="designer" title="Tema, cores, fontes, cantos, sombras, largura e CSS avançado">🎨 Aparência</button>
-      <button type="button" data-vista="livro" title="Os registros da história da paróquia">📜 Livro Tombo</button>
+      <button type="button" data-vista="livro" data-tt="trilhoLivro" title="Os registros da história da paróquia">📜 Livro Tombo</button>
       <span class="trilho-grupo" data-papel="revisor">Conteúdo</span>
-      <button type="button" id="btnPastorais" data-papel="revisor" title="O texto público de cada pastoral (quem somos, encontros, como participar)">⛪ Pastorais</button>
-      <button type="button" id="btnSecoes" data-papel="admin" title="As seções do Livro Tombo deste site: nome, ordem, esconder, criar">📚 Seções</button>
+      <button type="button" id="btnPastorais" data-papel="revisor" data-so-tipo="paroquia" title="O texto público de cada pastoral (quem somos, encontros, como participar)">⛪ Pastorais</button>
+      <button type="button" id="btnSecoes" data-papel="admin" data-tt="trilhoSecoes" title="As seções do Livro Tombo deste site: nome, ordem, esconder, criar">📚 Seções</button>
       <span class="trilho-grupo" data-papel="admin">Ajustes</span>
       <button type="button" id="btnWizard" data-papel="admin" title="Escolher as áreas do site, o conteúdo e a aparência, passo a passo">🪄 Montar o site</button>
       <button type="button" id="btnSite" data-papel="admin" title="Textos, logos e aparência">⚙ Dados do site</button>
@@ -179,25 +183,25 @@
     </div>
     <div class="vista" data-vista="livro">
     <aside class="lateral">
-      <button class="pri cheio" id="btnNova">＋ Novo registro</button>
+      <button class="pri cheio" id="btnNova" data-tt="novo">＋ Novo registro</button>
       <input id="busca" type="search" placeholder="Procurar…">
       <div id="lista"></div>
     </aside>
     <main class="editor" id="editor">
       <div class="vazio" id="editorVazio">
         <p class="grande"><img src="icone.svg" alt="" class="logo-grande"></p>
-        <p>Escolha um registro à esquerda ou crie um novo.</p>
-        <p class="dica">Cada registro é uma página do Livro Tombo: um acontecimento, uma pessoa, uma obra, uma data.</p>
+        <p data-tt="escolha">Escolha um registro à esquerda ou crie um novo.</p>
+        <p class="dica" data-tt="escolhaDica">Cada registro é uma página do Livro Tombo: um acontecimento, uma pessoa, uma obra, uma data.</p>
       </div>
       <form id="fEntrada" hidden>
         <div class="situacao" id="situacao"></div>
         <div class="obs" id="obs" hidden></div>
-        <label>Título<input name="titulo" required maxlength="140" placeholder="Ex.: Lançamento da pedra fundamental da igreja matriz"></label>
+        <label>Título<input name="titulo" required maxlength="140" data-tt-ph="tituloPost" placeholder="Ex.: Lançamento da pedra fundamental da igreja matriz"></label>
         <div class="linha">
           <label>Data<input name="data" required placeholder="1957, 1957-03 ou 1957-03-19"></label>
           <label class="check"><input type="checkbox" name="dataAproximada"> data aproximada</label>
-          <label>Seção<select name="secao" id="selSecao"></select></label>
-          <label class="check"><input type="checkbox" name="aConfirmar"> a confirmar (relato sem documento)</label>
+          <label><span data-tt="secao">Seção</span><select name="secao" id="selSecao"></select></label>
+          <label class="check" data-so-tipo="paroquia"><input type="checkbox" name="aConfirmar"> a confirmar (relato sem documento)</label>
         </div>
         <div class="texto-bloco">
           <div class="ferramentas">
@@ -208,7 +212,7 @@
             <button type="button" data-f="link" title="Link">🔗</button>
             <span class="dica">Linha em branco = novo parágrafo.</span>
           </div>
-          <textarea name="texto" rows="14" placeholder="Conte o que aconteceu: quem, quando, onde, como. Se houver um trecho de documento ou depoimento, use a citação ❝."></textarea>
+          <textarea name="texto" rows="14" data-tt-ph="textoPost" placeholder="Conte o que aconteceu: quem, quando, onde, como. Se houver um trecho de documento ou depoimento, use a citação ❝."></textarea>
         </div>
         <div class="midias-bloco">
           <div class="midias-topo">
@@ -357,35 +361,42 @@
         <label>Letra dos títulos<select name="fonteTitulos"><option value="classica">Clássica (de livro)</option><option value="moderna">Moderna</option></select></label>
       </div>
       <div class="linha logos-edit">
-        <div class="logo-edit"><b>Logo principal</b><span class="dica">topo, capa e rodapé (brasão da paróquia)</span><div class="logo-caixa"><img id="logo1Img" alt=""><span id="logo1Vazio" class="dica">sem logo — aparece a cruz ✠</span></div><span><button type="button" data-logo="1" class="trocarLogo">Trocar…</button> <button type="button" data-logo="1" class="tirarLogo">Tirar</button></span></div>
+        <div class="logo-edit"><b data-tt="logo1">Logo principal</b><span class="dica" data-tt="logo1Dica">topo, capa e rodapé (brasão da paróquia)</span><div class="logo-caixa"><img id="logo1Img" alt=""><span id="logo1Vazio" class="dica" data-tt="logo1Vazio">sem logo — aparece a cruz ✠</span></div><span><button type="button" data-logo="1" class="trocarLogo">Trocar…</button> <button type="button" data-logo="1" class="tirarLogo">Tirar</button></span></div>
         <div class="logo-edit"><b>Segundo logo</b><span class="dica">só no rodapé (ex.: Pascom)</span><div class="logo-caixa"><img id="logo2Img" alt=""><span id="logo2Vazio" class="dica">sem segundo logo</span></div><span><button type="button" data-logo="2" class="trocarLogo">Trocar…</button> <button type="button" data-logo="2" class="tirarLogo">Tirar</button></span>
           <input name="logo2Texto" placeholder="nome do segundo logo (ex.: Pascom)"></div>
       </div>
-      <div class="linha">
+      <div class="linha" data-so-tipo="paroquia">
         <label>📲 Ícone do app no celular <span class="dica">(quem instala o site no celular vê este ícone na tela inicial)</span><select name="appIcone"><option value="">Logo principal (brasão)</option><option value="jubileu">Logo do Jubileu</option><option value="padroeiro">Imagem do padroeiro</option></select></label>
         <label>Até <span class="dica">(depois desta data volta sozinho ao brasão; vazio = sem data)</span><input type="date" name="appIconeAte"></label>
       </div>
-      <p class="dica">O Android troca o ícone de quem já instalou em até alguns dias; no iPhone, só quem instalar depois vê o ícone novo.</p>
+      <p class="dica" data-so-tipo="paroquia">O Android troca o ícone de quem já instalou em até alguns dias; no iPhone, só quem instalar depois vê o ícone novo.</p>
       <div class="linha">
-        <label>Congregação que cuida da paróquia <span class="dica">(vazio = não aparece a seção dela; depois de mexer em 📚 Seções, o nome da seção se troca lá)</span><input name="congregacao"></label>
-        <label>Frase do rodapé<input name="rodape" placeholder="Mantido pela Pascom da paróquia"></label>
+        <label data-so-tipo="paroquia">Congregação que cuida da paróquia <span class="dica">(vazio = não aparece a seção dela; depois de mexer em 📚 Seções, o nome da seção se troca lá)</span><input name="congregacao"></label>
+        <label>Frase do rodapé<input name="rodape" data-tt-ph="rodape" placeholder="Mantido pela Pascom da paróquia"></label>
       </div>
       <p class="dica">Para ver como ficou: salve e use <b>👁 Ver o site</b> (a prévia já mostra o tema novo).</p>
     </div>
     <div class="painel-aba" data-aba="textos">
-    <label>Nome da paróquia (título do site)<input name="paroquia"></label>
+    <label><span data-tt="nomeSite">Nome da paróquia (título do site)</span><input name="paroquia"></label>
     <div class="linha">
-      <label>Chamada<input name="titulo" placeholder="Livro Tombo digital"></label>
-      <label>Subtítulo<input name="subtitulo"></label>
+      <label>Chamada<input name="titulo" data-tt-ph="chamada" placeholder="Livro Tombo digital"></label>
+      <label><span data-tt="subtitulo">Subtítulo</span><input name="subtitulo"></label>
     </div>
     <label>Apresentação <span class="dica">(aparece na página inicial)</span><textarea name="apresentacao" rows="5"></textarea></label>
-    <div class="linha">
+    <!-- (30/12/2026) 🧭 tipos novos: Sobre mim / Sobre o projeto (a página Sobre do site) -->
+    <label data-so-tipo="novo"><span data-tt="sobre">Sobre mim</span> <span class="dica">(a página Sobre do site; linha em branco = novo parágrafo)</span><textarea name="sobre" rows="6"></textarea></label>
+    <!-- (30/12/2026, fase 3) 📱 Nas redes: a vitrine de uma conta do Clara Mídias -->
+    <div data-so-tipo="novo">
+      <label>📱 Nas redes: código da vitrine do Clara Mídias <span class="dica">(no Clara Mídias da conta destas redes: 🔌 Conexões › 📱 Nas redes do site › 📋 Copiar o código; vazio = o site não mostra redes)</span>
+        <input name="vitrineMidias" placeholder="cole aqui o código" autocomplete="off" spellcheck="false"></label>
+    </div>
+    <div class="linha" data-so-tipo="paroquia">
       <label>Horários <span class="dica">(missas, secretaria — uma linha por horário)</span><textarea name="horarios" rows="4"></textarea></label>
       <label>Endereço<textarea name="endereco" rows="4"></textarea></label>
     </div>
     <div class="linha">
-      <label>Domínio próprio <span class="dica">(ex.: paroquiasjo.org.br — deixe vazio enquanto não tiver)</span><input name="dominio"></label>
-      <label>Contato no rodapé<input name="contato" placeholder="secretaria@…"></label>
+      <label>Domínio próprio <span class="dica">(ex.: meusite.com.br — deixe vazio enquanto não tiver)</span><input name="dominio"></label>
+      <label><span data-tt="contato">Contato no rodapé</span><input name="contato" data-tt-ph="contato" placeholder="secretaria@…"></label>
     </div>
     </div>
     <p class="erro" id="siteErro"></p>
@@ -396,8 +407,8 @@
 
 <!-- (23/12/2026) 📚 seções do Livro Tombo editáveis por site (o endereço de cada uma não muda ao renomear) -->
 <dialog id="dSecoes" class="secoes-ed">
-  <h2>📚 Seções do Livro Tombo</h2>
-  <p class="dica">Cada registro fica numa seção, e cada seção vira uma página do site. Troque o nome, a descrição e a ordem (↑ ↓), esconda (👁) ou crie seções novas.
+  <h2 data-tt="secoesTitulo">📚 Seções do Livro Tombo</h2>
+  <p class="dica"><span data-tt="secoesDica">Cada registro fica numa seção, e cada seção vira uma página do site.</span> Troque o nome, a descrição e a ordem (↑ ↓), esconda (👁) ou crie seções novas.
     O endereço da página não muda quando você troca o nome, então os links antigos continuam funcionando. Só dá para apagar uma seção sem registros: para as outras, use 👁 para esconder (os registros continuam na linha do tempo).</p>
   <p class="dica" id="seInfo"></p>
   <div id="seLista" class="se-lista"></div>
@@ -440,15 +451,22 @@
   </div>
   <form id="fWizard">
     <section class="wz-passo" data-p="1">
-      <p class="dica">Como o site da paróquia vai ser? Dá para mudar depois, quantas vezes quiser — nada vai para o ar sem <b>⟳ Atualizar o site</b>.</p>
-      <div class="wz-modelos">
+      <p class="dica">Como o site vai ser? Dá para mudar depois, quantas vezes quiser — nada vai para o ar sem <b>⟳ Atualizar o site</b>.</p>
+      <!-- (30/12/2026) 🧭 tipo do site -->
+      <div class="wz-modelos wz-tipos">
+        <label class="wz-modelo"><input type="radio" name="tipo" value="paroquia"><b>⛪ Paróquia</b><span>Livro Tombo, horários, pastorais, agenda, redes e ao vivo puxados dos outros programas da série.</span></label>
+        <label class="wz-modelo"><input type="radio" name="tipo" value="pessoal"><b>👤 Pessoal</b><span>Site de uma pessoa: o 📔 Diário, com posts de texto, fotos e vídeos (blog e vlog).</span></label>
+        <label class="wz-modelo"><input type="radio" name="tipo" value="projeto"><b>🚀 Projeto</b><span>Empresa, programa ou estúdio: o 🕘 Histórico, com posts de novidades, fotos e vídeos.</span></label>
+      </div>
+      <p class="dica" id="wzTipoDica" hidden>A página inicial se monta com blocos em <b>🏠 Página inicial</b> (blog, vlog, galeria, contato, programas para baixar…). Os posts ficam no <span id="wzTipoLivro">Diário</span>, com a linha do tempo, as categorias e a página Sobre.</p>
+      <div class="wz-modelos" id="wzModelosParoquia">
         <label class="wz-modelo"><input type="radio" name="modelo" value="paroquia"><b>⛪ Site da paróquia</b>
           <span>Início com horários, novidades e dízimo; o Livro Tombo vira uma das áreas mais importantes do site, com a história da paróquia. Áreas novas (agenda, redes, ao vivo, pastorais, infantil) entram aos poucos, puxando dos outros programas da série.</span></label>
         <label class="wz-modelo"><input type="radio" name="modelo" value="livro"><b>📜 Só o Livro Tombo</b>
           <span>Como era até agora: o site inteiro é o Livro Tombo digital.</span></label>
       </div>
       <div class="linha">
-        <label>Nome da paróquia<input name="paroquia"></label>
+        <label><span id="wzNomeRotulo">Nome da paróquia</span><input name="paroquia"></label>
         <label>Chamada <span class="dica">(linha pequena acima do nome)</span><input name="titulo" placeholder="Ex.: Bem-vindo!"></label>
       </div>
       <label>Subtítulo<input name="subtitulo" placeholder="Ex.: Ilha do Governador · Rio de Janeiro"></label>
@@ -553,7 +571,7 @@
         <label>Tema<select name="tema" id="wzTema"></select></label>
         <label>Cor de destaque<span class="cor"><input type="color" id="wzCor"><label class="check"><input type="checkbox" id="wzCorDoTema" checked> a do tema</label></span></label>
         <label>Letra dos títulos<select name="fonteTitulos"><option value="classica">Clássica (de livro)</option><option value="moderna">Moderna</option></select></label>
-      <label class="check"><input type="checkbox" name="fundoLiturgico"> ✝ laterais do site na cor litúrgica do dia <span class="dica">(degradê dos lados até a cor do dia — verde, roxo, branco, vermelho, rosa —, pelo calendário do MiguelAngelus; o centro continua claro)</span></label>
+      <label class="check" id="wzLiturgico"><input type="checkbox" name="fundoLiturgico"> ✝ laterais do site na cor litúrgica do dia <span class="dica">(degradê dos lados até a cor do dia — verde, roxo, branco, vermelho, rosa —, pelo calendário do MiguelAngelus; o centro continua claro)</span></label>
       </div>
       <p class="dica">Logos, domínio e rodapé continuam em <b>⚙ Dados do site</b>. Veja como ficou antes de salvar:</p>
       <p><button type="button" id="wzPrevia">👁 Ver como fica</button></p>

@@ -72,6 +72,14 @@ namespace MiguelAngelusPress
             // (23/12, noite) no portal a página inicial usa tudo o que tiver conteúdo
             bool Usa(string id) => s.ModeloParoquia && (s.Portal || (s.Areas?.Contains(id) ?? false) || (s.Inicio?.Contains(id) ?? false));
             var oQue = new List<string>();
+            // (30/12/2026, fase 3) 🧭 os tipos novos nunca leem a nuvem da paróquia: só a vitrine da conta do Clara Mídias (se tiver)
+            if (!TiposSite.Paroquia(s))
+            {
+                if (soAoVivo || s.VitrineMidias == "") return InfoVarredura();
+                if (await Redes.Varrer(manual ? Andamento : null, manual, s.VitrineMidias)) oQue.Add("Nas redes");
+            }
+            else
+            {
             if (soAoVivo && !Usa("aovivo")) return InfoVarredura();
             if (!soAoVivo && (Usa("redes") || manual) && await Redes.Varrer(manual ? Andamento : null, manual) && Usa("redes")) oQue.Add("Nas redes");
             // (23/12/2026) o 📅 Calendário e o bloco "Próximos dias" juntam a agenda e os encontros das pastorais
@@ -86,6 +94,7 @@ namespace MiguelAngelusPress
             // (24/12/2026) 📰 com a virada do dia, uma matéria entrou ou saiu das Manchetes
             if (!soAoVivo && s.Portal)
                 try { var ch = Gerador.ChaveManchetes(s); var antes = File.Exists(Gerador.ArqManchetes) ? File.ReadAllText(Gerador.ArqManchetes) : null; if (antes != null && antes != ch) oQue.Add("Manchetes"); } catch { }
+            }
             if (oQue.Count > 0)
                 try
                 {
@@ -326,7 +335,7 @@ namespace MiguelAngelusPress
                         if (!Repos.ModoLocal) Sites.Adicionar(dono, site, nome);
                         Config.Atual.Dono = dono; Config.Atual.RepoRedacao = red; Config.Atual.RepoSite = site; Config.Salvar();
                         Segredo.GuardarToken(token); Repos.Esquecer(); MapearPastas();
-                        await Entradas.IniciarSite(nome);
+                        await Entradas.IniciarSite(nome, S(m, "tipo"));
                         return null;
                     }
                 case "abrirConvite":
@@ -501,25 +510,30 @@ namespace MiguelAngelusPress
                 case "temas": return Gerador.Temas.Select(x => new { x.id, x.nome }).ToList();
                 // (23/12/2026) wizard "Montar o site": catálogo de áreas/blocos e prévia sem salvar
                 case "catalogo":
+                    {
+                    // (30/12/2026) 🧭 o catálogo do Estúdio depende do tipo do site (Paróquia, Pessoal, Projeto)
+                    SiteCfg sc; try { sc = await Entradas.LerSite(); } catch { sc = new SiteCfg(); }
                     return new
                     {
+                        tipo = TiposSite.De(sc),
                         areas = Gerador.AreasCatalogo.Select(a => new { a.id, a.nome, a.desc, a.pronta, a.fonte }).ToList(),
                         blocos = Gerador.BlocosCatalogo.Select(b => new { b.id, b.nome, b.desc, b.pronto }).ToList(),
                         areasPadrao = Gerador.AreasPadrao, blocosPadrao = Gerador.BlocosPadrao,
                         noticias = Noticias.Fontes.Select(f => new { f.id, f.nome }).ToList(), noticiasPadrao = Noticias.Padrao,
                         // (24/12/2026) 🏠 Estúdio do site
-                        blocosPortal = Gerador.BlocosPortal.Select(b => new { b.id, b.nome, b.zona, b.desc }).ToList(),
+                        blocosPortal = Gerador.BlocosDe(sc).Select(b => new { b.id, b.nome, b.zona, b.desc }).ToList(),
                         zonasPortal = Gerador.ZonasPortal.Select(z => new { z.id, z.nome }).ToList(),
                         moldesPortal = Gerador.MoldesPortal.Select(z => new { z.id, z.nome }).ToList(),
                         opcoesBloco = Gerador.OpcoesBloco.ToDictionary(kv => kv.Key, kv => new { titulo = kv.Value.titulo, qtd = kv.Value.qtd, max = kv.Value.max, conta = kv.Value.conta,
                             variantes = kv.Value.variantes.Select(v => new { id = v.Split('=')[0], nome = v.Split('=')[1] }).ToList() }),
                         nomesMenu = Gerador.AreasCatalogo.Select(a => a.id).Append("inicio").ToDictionary(id => id, Gerador.NomeMenuPadrao),
                         // (F3/F4) blocos novos, temas prontos, tempos litúrgicos (e o de hoje) para os layouts por época
-                        blocosNovos = Gerador.BlocosNovos.Select(b => new { b.id, b.nome, b.desc }).ToList(),
+                        blocosNovos = Gerador.NovosDe(sc).Select(b => new { b.id, b.nome, b.desc }).ToList(),
                         temas = Gerador.Temas.Select(x => new { x.id, x.nome }).ToList(),
-                        tempos = Gerador.TemposLiturgicos.Select(x => new { x.id, x.nome }).ToList(),
+                        tempos = TiposSite.Paroquia(sc) ? Gerador.TemposLiturgicos.Select(x => new { x.id, x.nome }).ToList() : Enumerable.Empty<(string id, string nome)>().Select(x => new { x.id, x.nome }).ToList(),
                         tempoHoje = Gerador.TempoLiturgico(DateTime.Today),
                     };
+                    }
 case "previaSite":
                     {
                         PrecisaLogin();

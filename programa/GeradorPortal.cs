@@ -211,7 +211,41 @@ namespace MiguelAngelusPress
             ["botao"] = (true, 0, 0, "", new[] { "=Centralizado", "largo=Largura toda" }),
             ["video"] = (true, 0, 0, "", new string[0]),
             ["contagem"] = (true, 0, 0, "", new string[0]),
+            // (30/12/2026) 🧭 tipos de site, fase 2: os blocos do Pessoal e do Projeto
+            ["sobre"] = (true, 0, 0, "", new[] { "=Capa grande no alto", "caixa=Numa caixa" }),
+            ["blog"] = (true, 5, 20, "posts", new[] { "=Lista com imagem e o começo do texto", "grade=Cartões" }),
+            ["videos"] = (true, 6, 24, "vídeos", new[] { "=Grade", "faixa=Faixa que desliza" }),
+            ["galeria"] = (true, 9, 30, "fotos", new string[0]),
+            ["contato"] = (true, 0, 0, "", new string[0]),
+            ["produto"] = (true, 0, 0, "", new string[0]),
+            ["parceiros"] = (true, 0, 0, "", new[] { "=Nomes lado a lado", "lista=Um embaixo do outro" }),
         };
+        // (30/12/2026) 🧭 os blocos fixos de cada tipo novo (zona "" = começa fora da página, na paleta)
+        public static readonly (string tipo, string id, string nome, string zona, string desc)[] BlocosTipo =
+        {
+            ("pessoal", "sobre", "👤 Sobre mim", "topo", "A sua foto (logo principal), o nome, a frase e a apresentação; o texto todo fica na página Sobre mim"),
+            ("pessoal", "blog", "📝 Blog", "principal", "Os posts mais novos do Diário, com a imagem e o começo do texto"),
+            ("pessoal", "videos", "🎬 Vlog", "principal", "Os posts que têm vídeo (do YouTube ou enviado), em miniaturas"),
+            ("pessoal", "galeria", "🖼 Galeria", "lado", "As fotos dos posts em grade (clicar abre o post)"),
+            ("pessoal", "contato", "✉ Contato", "lado", "O contato de ⚙ Dados do site, com botão de e-mail"),
+            ("pessoal", "livro", "📔 Diário em destaque", "", "Os posts mais novos em cartões"),
+            ("projeto", "sobre", "💡 Sobre o projeto", "topo", "O logo, o nome, o slogan e a apresentação; o texto todo fica na página Sobre o projeto"),
+            ("projeto", "blog", "🆕 Novidades", "principal", "Os posts mais novos do Histórico, com a imagem e o começo do texto"),
+            ("projeto", "videos", "🎬 Vídeos", "principal", "Os posts que têm vídeo (do YouTube ou enviado), em miniaturas"),
+            ("projeto", "contato", "✉ Contato", "lado", "O contato de ⚙ Dados do site, com botão de e-mail"),
+            ("projeto", "livro", "🕘 Histórico em destaque", "", "Os posts mais novos em cartões"),
+            ("projeto", "galeria", "🖼 Galeria", "", "As fotos dos posts em grade (clicar abre o post)"),
+            // (fase 3) as redes da conta do Clara Mídias ligada em ⚙ Dados do site (código da vitrine)
+            ("pessoal", "redes", "📱 Nas redes", "", "As últimas postagens das suas redes, uma faixa por rede (precisa do código da vitrine do Clara Mídias em ⚙ Dados do site)"),
+            ("projeto", "redes", "📱 Nas redes", "", "As últimas postagens das redes do projeto, uma faixa por rede (precisa do código da vitrine do Clara Mídias em ⚙ Dados do site)"),
+        };
+        static readonly string[] NovosSoParoquia = { "materia" }, NovosSoProjeto = { "produto", "parceiros" };
+        // o catálogo do tipo do site: os blocos fixos e os blocos novos que ele aceita
+        public static (string id, string nome, string zona, string desc)[] BlocosDe(SiteCfg s) => TiposSite.Paroquia(s) ? BlocosPortal
+            : BlocosTipo.Where(b => b.tipo == TiposSite.De(s)).Select(b => (b.id, b.nome, b.zona, b.desc)).ToArray();
+        public static (string id, string nome, string desc)[] NovosDe(SiteCfg s) => BlocosNovos.Where(n => TiposSite.Paroquia(s) ? !NovosSoProjeto.Contains(n.id)
+            : !NovosSoParoquia.Contains(n.id) && (TiposSite.De(s) == "projeto" || !NovosSoProjeto.Contains(n.id))).ToArray();
+        static bool Permitido(SiteCfg s, string id) => BlocosNovos.Any(n => n.id == TipoBloco(id)) ? NovosDe(s).Any(n => n.id == TipoBloco(id)) : BlocosDe(s).Any(b => b.id == id);
         // (24/12/2026, F3) os blocos novos, com o conteúdo no próprio bloco (o mesmo tipo pode entrar várias vezes)
         public static readonly (string id, string nome, string desc)[] BlocosNovos =
         {
@@ -221,13 +255,16 @@ namespace MiguelAngelusPress
             ("botao", "🔘 Botão de chamada", "Um botão grande para uma página ou um formulário"),
             ("video", "▶ Vídeo do YouTube", "Um vídeo do YouTube na página (cole o endereço)"),
             ("contagem", "⏳ Contagem regressiva", "Quantos dias faltam para uma data (some depois do dia)"),
+            // (30/12/2026) só no tipo Projeto
+            ("produto", "📦 Programa / produto", "Nome, descrição, ícone e link; com o endereço de um repositório do GitHub, o botão baixa a última versão"),
+            ("parceiros", "🤝 Parceiros / clientes", "Os nomes, um por linha (Nome | https://endereço)"),
         };
         public static string TipoBloco(string id)
         {
             var i = (id ?? "").IndexOf('-');
             return i > 0 && BlocosNovos.Any(n => n.id == id.Substring(0, i)) ? id.Substring(0, i) : id ?? "";
         }
-        static bool BlocoValido(string id) => BlocosNovos.Any(n => n.id == TipoBloco(id)) ? Regex.IsMatch(id ?? "", "^[a-z]+-[a-z0-9]{1,12}$") : BlocosPortal.Any(c => c.id == id);
+        static bool BlocoValido(string id) => BlocosNovos.Any(n => n.id == TipoBloco(id)) ? Regex.IsMatch(id ?? "", "^[a-z]+-[a-z0-9]{1,12}$") : BlocosPortal.Any(c => c.id == id) || BlocosTipo.Any(c => c.id == id);
         static readonly string[] Tempos = { "advento", "natal", "quaresma", "pascoa" };
         public static readonly (string id, string nome)[] TemposLiturgicos = { ("advento", "Advento"), ("natal", "Tempo do Natal"), ("quaresma", "Quaresma"), ("pascoa", "Tempo Pascal") };
         public static readonly (string id, string nome)[] MoldesPortal =
@@ -240,13 +277,14 @@ namespace MiguelAngelusPress
         public static List<BlocoLugar> LugaresPortal(SiteCfg s)
         {
             var r = new List<BlocoLugar>(); var vistos = new HashSet<string>();
+            var cat = BlocosDe(s);   // (30/12/2026) o catálogo do tipo do site
             foreach (var b in s.PortalBlocos ?? new List<BlocoLugar>())
-                if (b != null && BlocosPortal.Any(c => c.id == b.Id) && ZonasPortal.Any(z => z.id == b.Zona) && vistos.Add(b.Id))
+                if (b != null && cat.Any(c => c.id == b.Id) && ZonasPortal.Any(z => z.id == b.Zona) && vistos.Add(b.Id))
                     r.Add(new BlocoLugar { Id = b.Id, Zona = b.Zona, Oculto = b.Oculto });
-            for (int i = 0; i < BlocosPortal.Length; i++)
+            for (int i = 0; i < cat.Length; i++)
             {
-                var c = BlocosPortal[i]; if (vistos.Contains(c.id)) continue;
-                var antes = BlocosPortal.Take(i).Select(x => x.id).LastOrDefault(id => r.Any(l => l.Id == id && l.Zona == c.zona));
+                var c = cat[i]; if (vistos.Contains(c.id) || c.zona == "") continue;   // zona "" = fica na paleta
+                var antes = cat.Take(i).Select(x => x.id).LastOrDefault(id => r.Any(l => l.Id == id && l.Zona == c.zona));
                 var pos = antes != null ? r.FindIndex(l => l.Id == antes) + 1 : r.FindIndex(l => l.Zona == c.zona);
                 r.Insert(pos < 0 ? r.Count : pos, new BlocoLugar { Id = c.id, Zona = c.zona }); vistos.Add(c.id);
             }
@@ -327,8 +365,9 @@ namespace MiguelAngelusPress
             var l = s.Epocas ?? new List<EpocaPortal>();
             if (epocaForcada.Value is string f) return f == "" ? null : l.FirstOrDefault(e => e.Id == f);
             var d = dia ?? DateTime.Today; var md = d.ToString("MM-dd"); var tempo = TempoLiturgico(d);
+            var par = TiposSite.Paroquia(s);   // (30/12/2026) os tipos novos não seguem o tempo litúrgico, só as datas
             return l.FirstOrDefault(e => e != null && e.Ligada && (e.Tempo != ""
-                ? e.Tempo == tempo
+                ? par && e.Tempo == tempo
                 : e.De != "" && e.Ate != "" && (string.CompareOrdinal(e.De, e.Ate) <= 0 ? string.CompareOrdinal(md, e.De) >= 0 && string.CompareOrdinal(md, e.Ate) <= 0
                                                                                         : string.CompareOrdinal(md, e.De) >= 0 || string.CompareOrdinal(md, e.Ate) <= 0)));
         }
@@ -387,7 +426,7 @@ namespace MiguelAngelusPress
         }
         // as imagens dos blocos 🖼 (carregadas no Gerar antes de montar as páginas): nome guardado → caminho no site
         static Dictionary<string, string> imagensBloco = new Dictionary<string, string>();
-        static IEnumerable<string> ImagensDosBlocos(SiteCfg s) => TodosBlocos(s).Where(b => (TipoBloco(b.Id) == "banner" || TipoBloco(b.Id) == "materia") && b.Imagem != "").Select(b => b.Imagem).Distinct();
+        static IEnumerable<string> ImagensDosBlocos(SiteCfg s) => TodosBlocos(s).Where(b => (TipoBloco(b.Id) == "banner" || TipoBloco(b.Id) == "materia" || TipoBloco(b.Id) == "produto") && b.Imagem != "").Select(b => b.Imagem).Distinct();
         // todos os blocos do site: o layout em uso, o normal, os das épocas e os das páginas (o layout em uso primeiro)
         static IEnumerable<BlocoCfg> TodosBlocos(SiteCfg s) => LinhasPortal(s).Concat(ArrumarLinhas(s.PortalLinhas))
             .Concat((s.Epocas ?? new List<EpocaPortal>()).SelectMany(e => ArrumarLinhas(e.Linhas))).Concat((s.Paginas ?? new List<PaginaLivre>()).SelectMany(p => ArrumarLinhas(p.Linhas)))
@@ -545,7 +584,7 @@ namespace MiguelAngelusPress
                             var resto = posts.Where(p => !usados.Contains(p)).ToList();
                             var porRede = new[] { "instagram", "facebook", "youtube", "tiktok" }.Select(r => (r, l: resto.Where(p => p.Rede == r).OrderBy(p => p.Destaque).ThenByDescending(p => p.Data).Take(Qtd(b)).ToList())).Where(x => x.l.Count > 0).ToList();
                             if (porRede.Count == 0) return "";
-                            c.Append("<section class=\"pt-secao\"><h2 class=\"pt-faixa\">📱 Nas redes da paróquia</h2><div class=\"pt-redes\">");
+                            c.Append($"<section class=\"pt-secao\"><h2 class=\"pt-faixa\">{(TiposSite.Paroquia(s) ? "📱 Nas redes da paróquia" : "📱 " + H(s.Paroquia) + " nas redes")}</h2><div class=\"pt-redes\">");
                             if (b.Variante == "misturado")
                             {
                                 // (F2) uma faixa só, as redes misturadas, da mais nova para a mais antiga
@@ -563,7 +602,7 @@ namespace MiguelAngelusPress
                                 c.Append("</div></div>");
                             }
                             c.Append("</div>");
-                            if (areas.Contains("redes")) c.Append("<p class=\"mais\"><a href=\"redes.html\">Ver todas as postagens →</a></p>");
+                            if (TiposSite.Paroquia(s) && areas.Contains("redes")) c.Append("<p class=\"mais\"><a href=\"redes.html\">Ver todas as postagens →</a></p>");   // (fase 3) os tipos novos não têm a página redes.html
                             c.Append("</section>\n");
                             break;
                         }
@@ -608,6 +647,99 @@ namespace MiguelAngelusPress
                             c.Append("</section>\n");
                             break;
                         }
+                    // ---- (30/12/2026) 🧭 os blocos do Pessoal e do Projeto
+                    case "sobre":
+                        {
+                            var txt = Tem(s.Apresentacao) ? s.Apresentacao : s.Sobre;
+                            var foto = logo1 != null ? $"<img class=\"pt-sobre-foto\" src=\"{logo1}\" alt=\"\">" : "";
+                            var mais = Tem(s.Sobre) ? $"<p class=\"pt-sobre-mais\"><a href=\"sobre.html\">{H(TiposSite.NomeSobre(s))} →</a></p>" : "";
+                            if (b.Variante == "caixa")
+                                return $"<section class=\"pt-caixa pt-sobre\"><h2 class=\"pt-faixa\">{H(TiposSite.NomeSobre(s))}</h2>{foto}{(Tem(txt) ? $"<p>{H(TextoPuro(txt, 320))}</p>" : "")}{mais}</section>\n";
+                            return $"<section class=\"pt-sobre pt-sobre-capa\">{foto}<div class=\"pt-sobre-txt\"><h1>{H(s.Paroquia)}</h1>{(Tem(s.Subtitulo) ? $"<p class=\"pt-sobre-frase\">{H(s.Subtitulo)}</p>" : "")}"
+                                + $"{(Tem(txt) ? $"<div class=\"pt-sobre-apres\">{Marcacao(Tem(s.Apresentacao) ? s.Apresentacao : TextoPuro(s.Sobre, 400))}</div>" : "")}{mais}</div></section>\n";
+                        }
+                    case "blog":
+                        {
+                            var l = pub.OrderByDescending(e => e.Publicada).Take(Qtd(b)).ToList();
+                            if (l.Count == 0) return "";
+                            c.Append($"<section class=\"pt-secao pt-blog\"><h2 class=\"pt-faixa\">{H(BlocosDe(s).First(x => x.id == "blog").nome)}</h2>");
+                            if (b.Variante == "grade") { c.Append("<div class=\"cartoes\">"); foreach (var e in l) c.Append(Cartao(s, e, "")); c.Append("</div>"); }
+                            else foreach (var e in l)
+                            {
+                                var capa = Capa(e, ""); var url = $"registro/{e.Id}.html";
+                                c.Append($"<article class=\"pt-post{(capa == "" ? " sem-foto" : "")}\">{(capa != "" ? $"<a class=\"pt-post-img\" href=\"{url}\">{capa}</a>" : "")}<div class=\"pt-post-txt\">"
+                                    + $"<p class=\"pt-data\">{H(DataExtenso(e))} · {H(Secoes.Nome(s, e.Secao))}</p><h3><a href=\"{url}\">{H(e.Titulo)}</a></h3><p>{H(TextoPuro(e.Texto, 240))}</p><a class=\"pt-mais\" href=\"{url}\">Ler →</a></div></article>");
+                            }
+                            c.Append($"<p class=\"mais\"><a href=\"{TiposSite.ArquivoLivro(s)}\">{H(TiposSite.Livro(s))}: todos os posts →</a></p></section>\n");
+                            break;
+                        }
+                    case "videos":
+                        {
+                            bool Video(Foto f) => (f.Tipo == "youtube" && Fotos.IdYoutube(f.Url) != null) || f.Tipo == "video";
+                            var l = pub.Where(e => e.Fotos.Any(Video)).OrderByDescending(e => e.Publicada).Take(Qtd(b)).ToList();
+                            // (fase 3) + os vídeos do YouTube da vitrine do Clara Mídias (os que já estão num post não se repetem)
+                            var nosPosts = new HashSet<string>(l.SelectMany(e => e.Fotos).Where(f => f.Tipo == "youtube").Select(f => Fotos.IdYoutube(f.Url) ?? ""));
+                            var doCanal = TiposSite.Paroquia(s) ? new List<PostRede>() : posts.Where(p => p.Rede == "youtube" && !nosPosts.Contains(p.Id)).ToList();
+                            var cards = l.Select(e =>
+                            {
+                                var y = e.Fotos.FirstOrDefault(f => f.Tipo == "youtube" && Fotos.IdYoutube(f.Url) != null);
+                                var img = y != null ? $"<img src=\"https://i.ytimg.com/vi/{Fotos.IdYoutube(y.Url)}/hqdefault.jpg\" alt=\"\" loading=\"lazy\">" : Capa(e, "");
+                                return (data: (e.Publicada ?? "").Replace(' ', 'T'), html: $"<a class=\"pt-video-card\" href=\"registro/{e.Id}.html\"><span class=\"pt-img\">{(img != "" ? img : "<span class=\"sem\" aria-hidden=\"true\">🎬</span>")}<span class=\"pt-play\" aria-hidden=\"true\">▶</span></span>"
+                                    + $"<span class=\"pt-titulo\">{H(e.Titulo)}</span><span class=\"pt-data\">{H(DataExtenso(e))}</span></a>");
+                            }).Concat(doCanal.Select(p => (data: p.Data, html: $"<a class=\"pt-video-card\" href=\"{H(p.Link)}\" target=\"_blank\" rel=\"noopener\"><span class=\"pt-img\">{(p.Capa != "" ? $"<img src=\"redes/{H(p.Capa)}\" alt=\"\" loading=\"lazy\">" : $"<img src=\"https://i.ytimg.com/vi/{H(p.Id)}/hqdefault.jpg\" alt=\"\" loading=\"lazy\">")}<span class=\"pt-play\" aria-hidden=\"true\">▶</span></span>"
+                                    + $"<span class=\"pt-titulo\">{H(p.Titulo)}</span><span class=\"pt-data\">▶ YouTube</span></a>")))
+                                .OrderByDescending(x => x.data, StringComparer.Ordinal).Take(Qtd(b)).ToList();
+                            if (cards.Count == 0) return "";
+                            c.Append($"<section class=\"pt-secao pt-videos-sec\"><h2 class=\"pt-faixa\">{H(BlocosDe(s).First(x => x.id == "videos").nome)}</h2><div class=\"pt-videos{faixa}\">");
+                            foreach (var x in cards) c.Append(x.html);
+                            c.Append("</div></section>\n");
+                            break;
+                        }
+                    case "galeria":
+                        {
+                            var fotos = pub.OrderByDescending(e => e.Publicada).SelectMany(e => e.Fotos.Where(f => f.Tipo == "foto").Select(f => (e, f))).Take(Qtd(b)).ToList();
+                            if (fotos.Count == 0) return "";
+                            c.Append("<section class=\"pt-caixa pt-galeria-sec\"><h2 class=\"pt-faixa\">🖼 Galeria</h2><div class=\"pt-galeria\">");
+                            foreach (var (e, f) in fotos) c.Append($"<a href=\"registro/{e.Id}.html\" title=\"{H(Tem(f.Legenda) ? f.Legenda : e.Titulo)}\"><img src=\"fotos/{e.Id}/p-{f.Arquivo}\" alt=\"{H(f.Legenda)}\" loading=\"lazy\"></a>");
+                            c.Append("</div></section>\n");
+                            break;
+                        }
+                    case "contato":
+                        {
+                            if (!Tem(s.Contato)) return "";
+                            var mail = Regex.Match(s.Contato, @"[\w.+-]+@[\w-]+(\.[\w-]+)+");
+                            c.Append($"<section class=\"pt-caixa pt-contato\"><h2 class=\"pt-faixa\">✉ Contato</h2><p>{Linhas(s.Contato)}</p>");
+                            if (mail.Success) c.Append($"<p><a class=\"botao\" href=\"mailto:{H(mail.Value)}\">✉ Escrever</a></p>");
+                            c.Append("</section>\n");
+                            break;
+                        }
+                    case "produto":
+                        {
+                            if (!Tem(b.Titulo)) return "";
+                            imagensBloco.TryGetValue(b.Imagem ?? "", out var src);
+                            var gh = Regex.Match(b.Link ?? "", @"^https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?(?:[#?].*)?$");
+                            var repo = gh.Success ? gh.Groups[1].Value + "/" + gh.Groups[2].Value : "";
+                            var botao = repo != "" ? $"<a class=\"botao pt-baixar\" href=\"https://github.com/{H(repo)}/releases/latest\" target=\"_blank\" rel=\"noopener\">⬇ Baixar a última versão</a><span class=\"pt-versao\"></span>"
+                                : b.Link != "" ? $"<a class=\"botao\" href=\"{H(b.Link)}\"{(b.Link.StartsWith("http") ? " target=\"_blank\" rel=\"noopener\"" : "")}>Conhecer →</a>" : "";
+                            return $"<section class=\"pt-caixa pt-produto\"{(repo != "" ? $" data-repo=\"{H(repo)}\"" : "")}>{(src != null ? $"<img class=\"pt-produto-icone\" src=\"{H(src)}\" alt=\"\">" : "<span class=\"pt-produto-icone sem\" aria-hidden=\"true\">📦</span>")}"
+                                + $"<div class=\"pt-produto-txt\"><h2>{H(b.Titulo)}</h2>{(Tem(b.Texto) ? Marcacao(b.Texto) : "")}<p class=\"pt-produto-acoes\">{botao}</p></div></section>\n";
+                        }
+                    case "parceiros":
+                        {
+                            var itens = (b.Texto ?? "").Split('\n').Select(x => x.Trim()).Where(x => x != "").Take(60).Select(x =>
+                            {
+                                var p = x.Split('|', 2); var nome = p[0].Trim(); var link = p.Length > 1 ? LinkSeguro(p[1].Trim()) : "";
+                                return link != "" ? $"<li><a href=\"{H(link)}\"{(link.StartsWith("http") ? " target=\"_blank\" rel=\"noopener\"" : "")}>{H(nome)}</a></li>" : $"<li>{H(nome)}</li>";
+                            }).ToList();
+                            if (itens.Count == 0) return "";
+                            return $"<section class=\"pt-secao pt-parceiros-sec\"><h2 class=\"pt-faixa\">{H(Tem(b.Titulo) ? b.Titulo : "🤝 Parceiros")}</h2><ul class=\"pt-parceiros{(b.Variante == "lista" ? " lista" : "")}\">{string.Concat(itens)}</ul></section>\n";
+                        }
+                    case "livro" when !TiposSite.Paroquia(s):
+                        if (pub.Count == 0) return "";
+                        c.Append($"<section class=\"pt-secao pt-livro\"><h2 class=\"pt-faixa\">{H(BlocosDe(s).First(x => x.id == "livro").nome)}</h2><div class=\"cartoes{faixa}\">");
+                        foreach (var e in pub.OrderByDescending(e => e.Publicada).Take(Qtd(b))) c.Append(Cartao(s, e, ""));
+                        c.Append($"</div><p class=\"mais\"><a href=\"{TiposSite.ArquivoLivro(s)}\">{H(TiposSite.Livro(s))}: todos os posts →</a></p></section>\n");
+                        break;
                     case "livro":
                         // quando o Livro Tombo estiver pronto
                         if (!s.LivroDestaque || pub.Count == 0) return "";
@@ -673,6 +805,7 @@ namespace MiguelAngelusPress
             string Bloco(BlocoCfg b)
             {
                 if (b.Ate != "" && string.CompareOrdinal(b.Ate, hoje) < 0) return "";   // já passou
+                if (!Permitido(s, b.Id)) return "";   // (30/12/2026) bloco de outro tipo de site (ex.: as redes da paróquia num site pessoal)
                 var h = Conteudo(b); if (h == "") return "";
                 if (b.Titulo != "" && !BlocosNovos.Any(n => n.id == TipoBloco(b.Id))) h = new Regex("<h2 class=\"pt-faixa\">.*?</h2>").Replace(h, $"<h2 class=\"pt-faixa\">{H(b.Titulo)}</h2>", 1);
                 if (b.Aparelho != "") h = $"<div class=\"pt-so-{b.Aparelho}\">{h}</div>";
@@ -711,6 +844,10 @@ namespace MiguelAngelusPress
                 pagina.Append("<script>(()=>{const h=new Date(),p=n=>String(n).padStart(2,'0'),d=h.getFullYear()+'-'+p(h.getMonth()+1)+'-'+p(h.getDate());document.querySelectorAll('.pt-quando').forEach(e=>{const a=e.dataset.mostrarDe,b=e.dataset.mostrarAte;if(b&&d>b)e.remove();else if(!a||d>=a)e.hidden=false})})()</script>");
             if (naPagina.Values.Any(b => TipoBloco(b.Id) == "contagem"))
                 pagina.Append("<script>document.querySelectorAll('.pt-contagem[data-alvo]').forEach(e=>{const h=new Date();h.setHours(0,0,0,0);const a=new Date(e.dataset.alvo+'T00:00:00'),n=Math.round((a-h)/864e5);if(n<0){e.remove();return}e.querySelector('.pt-conta').innerHTML=n===0?'<b>É hoje!</b>':'Faltam <b>'+n+'</b> '+(n===1?'dia':'dias')})</script>");
+            // (30/12/2026) 📦 programa com repositório no GitHub: o navegador pergunta qual é a última versão e o botão baixa o instalador
+            // direto (sem resposta, o botão continua levando à página da última versão)
+            if (naPagina.Values.Any(b => TipoBloco(b.Id) == "produto") && !marcar)
+                pagina.Append("<script>document.querySelectorAll('.pt-produto[data-repo]').forEach(s=>fetch('https://api.github.com/repos/'+s.dataset.repo+'/releases/latest').then(r=>r.ok?r.json():null).then(j=>{if(!j)return;const a=(j.assets||[]).find(x=>/\\.(exe|msi|zip|dmg|apk|appimage)$/i.test(x.name)),b=s.querySelector('.pt-baixar'),v=s.querySelector('.pt-versao');if(a&&b)b.href=a.browser_download_url;if(v&&j.tag_name)v.textContent='versão '+j.tag_name.replace(/^v/i,'')}).catch(()=>{}))</script>");
             if (marcar) pagina.Append(ScriptEstudio);
             return pagina.ToString();
         }

@@ -104,7 +104,37 @@ namespace MiguelAngelusPress
         internal const string TipoPasta = "application/vnd.google-apps.folder";
 
         // devolve (conteúdo, data de modificação); conteúdo null = não mudou desde "jaVi"; null = não existe ainda
-        static Task<(byte[] b, string mod)?> LerDaNuvem(string jaVi) => LerArquivo("Midias", "redes-publicas.json", jaVi, Teste);
+        static Task<(byte[] b, string mod)?> LerDaNuvem(string jaVi, string vitrine) =>
+            vitrine != null ? LerVitrine(vitrine, jaVi) : LerArquivo("Midias", "redes-publicas.json", jaVi, Teste);
+
+        // (30/12/2026, fase 3) 📱 a vitrine de uma conta do Clara Mídias: o arquivo das redes fica no Drive DAQUELA conta, aberto
+        // para leitura com o link (só o que qualquer pessoa já vê nas redes). O Press lê pelo código, sem entrar com conta Google,
+        // de qualquer computador. "Mudou" = o conteúdo mudou (sha256). Teste: PRESS_VITRINE_PASTA = pasta com <código>.json
+        // (só junto com PRESS_REPO_LOCAL).
+        internal static async Task<(byte[] b, string mod)?> LerVitrine(string codigo, string jaVi)
+        {
+            codigo = TiposSite.CodigoVitrine(codigo);
+            if (codigo == "") throw new ErroUsuario("o código da vitrine do Clara Mídias não está certo (copie de novo no Clara Mídias: 🔌 Conexões › 📱 Nas redes do site)");
+            byte[] b;
+            var pasta = Repos.ModoLocal ? Environment.GetEnvironmentVariable("PRESS_VITRINE_PASTA") : null;
+            if (!string.IsNullOrEmpty(pasta))
+            {
+                var arq = Path.Combine(pasta, codigo + ".json");
+                if (!File.Exists(arq)) return null;
+                b = File.ReadAllBytes(arq);
+            }
+            else
+            {
+                using var r = await http.GetAsync("https://drive.usercontent.google.com/download?export=download&confirm=t&id=" + codigo);
+                if (r.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
+                if (!r.IsSuccessStatusCode) throw new ErroUsuario($"não deu para ler a vitrine do Clara Mídias ({(int)r.StatusCode}): confira o código em ⚙ Dados do site");
+                b = await r.Content.ReadAsByteArrayAsync();
+            }
+            var ini = Encoding.UTF8.GetString(b, 0, Math.Min(b.Length, 64)).TrimStart('\uFEFF', ' ', '\r', '\n', '\t');
+            if (!ini.StartsWith("{")) throw new ErroUsuario("a vitrine do Clara Mídias não abriu (o arquivo não está aberto para leitura): no Clara Mídias daquela conta, clique em ⬆ Mandar agora");
+            var mod = Convert.ToHexString(SHA256.HashData(b));
+            return mod == jaVi ? (null, mod) : (b, mod);
+        }
 
         // um arquivo de MiguelAngelus/<sub>/<nome> (só leitura); "teste" = caminho de um arquivo local no lugar da nuvem
         static readonly Dictionary<string, string> pastasVistas = new Dictionary<string, string>();
@@ -280,13 +310,14 @@ namespace MiguelAngelusPress
             return pa.Intersect(pb).Count() >= 0.8 * Math.Min(pa.Count, pb.Count) && pa.Intersect(pb).Count() >= 0.6 * Math.Max(pa.Count, pb.Count);
         }
 
-        public static async Task<bool> Varrer(Action<string> andamento, bool forcar = false)
+        // vitrine = código da vitrine de uma conta do Clara Mídias (tipos novos); null = a nuvem da paróquia
+        public static async Task<bool> Varrer(Action<string> andamento, bool forcar = false, string vitrine = null)
         {
             if (rodando || Equipe.Logado == null) return false;
             rodando = true;
             try
             {
-                var lido = await LerDaNuvem(forcar ? "" : modVisto);
+                var lido = await LerDaNuvem(forcar ? "" : modVisto, vitrine);
                 UltimaLeitura = DateTime.Now; UltimoErro = "";
                 if (lido == null) { UltimoResultado = "o Clara Mídias ainda não mandou a lista das redes"; return false; }
                 if (lido.Value.b == null) { UltimoResultado = "nada novo nas redes"; return false; }

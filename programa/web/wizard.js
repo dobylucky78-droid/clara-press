@@ -15,6 +15,15 @@ function wzLayout() { const r = $('#fWizard').querySelector('input[name=layout]:
 // (23/12, noite) 📰 portal: as opções dele no lugar da lista de blocos
 function wzMostrarLayout() { const p = wzLayout() === 'portal'; $('#wzPortalOpcoes').hidden = !p; $('#wzBlocosCaixa').hidden = p; }
 function wzModelo() { const r = $('#fWizard').querySelector('input[name=modelo]:checked'); return r ? r.value : 'paroquia'; }
+// (30/12/2026) 🧭 tipo do site: nos tipos novos não há áreas de paróquia (fase 1: o site é o Diário/Histórico)
+function wzTipo() { const r = $('#fWizard').querySelector('input[name=tipo]:checked'); return r ? r.value : 'paroquia'; }
+function wzSoLivro() { return wzModelo() === 'livro' || wzTipo() !== 'paroquia'; }
+function wzMostrarTipo() {
+  const t = wzTipo(), par = t === 'paroquia';
+  $('#wzModelosParoquia').hidden = !par; $('#wzTipoDica').hidden = par; $('#wzLiturgico').hidden = !par;
+  $('#wzTipoLivro').textContent = t === 'projeto' ? 'Histórico' : 'Diário';
+  $('#wzNomeRotulo').textContent = par ? 'Nome da paróquia' : t === 'pessoal' ? 'Seu nome (ou o nome do site)' : 'Nome do projeto';
+}
 
 // lista com marcar + subir/descer; itens: {id, nome, desc, pronto, fonte, ligado}
 function wzDesenharLista(el, itens) {
@@ -61,8 +70,8 @@ async function wzMostrarQr() {
 }
 
 function wzIr(p) {
-  const livro = wzModelo() === 'livro';
-  if (livro && p > 1 && p < 5) p = WZ.passo < p ? 5 : 1;   // "só o Livro Tombo" pula áreas, conteúdo e início
+  const livro = wzSoLivro();
+  if (livro && p > 1 && p < 5) p = WZ.passo < p ? 5 : 1;   // "só o Livro Tombo" (e os tipos novos) pula áreas, conteúdo e início
   WZ.passo = p;
   $$('#fWizard .wz-passo').forEach(s => s.hidden = +s.dataset.p !== p);
   $$('#wzPassos li').forEach(li => { const n = +li.dataset.p; li.classList.toggle('atual', n === p); li.classList.toggle('feito', n < p); li.classList.toggle('pulado', livro && n > 1 && n < 5); });
@@ -76,6 +85,7 @@ function wzColetar() {
   const f = $('#fWizard'), s = Object.assign({}, WZ.site);
   for (const k of WZ_TEXTOS) s[k] = f[k].value;
   s.modelo = wzModelo();
+  s.tipo = wzTipo(); if (s.tipo !== 'paroquia') s.modelo = 'livro';
   if (s.modelo === 'livro' && s.titulo === 'Bem-vindo!' && WZ.site.titulo !== 'Bem-vindo!') s.titulo = WZ.site.titulo;   // a sugestão era só para o site da paróquia
   s.areas = WZ.areas.filter(a => a.ligado).map(a => a.id);
   s.inicio = WZ.blocos.filter(b => b.ligado).map(b => b.id);
@@ -103,6 +113,8 @@ $('#btnWizard').addEventListener('click', async () => {
     if (!f.fonteTitulos.value) f.fonteTitulos.value = 'classica';
     // quem nunca passou pelo wizard (modelo vazio) começa com o site da paróquia sugerido
     f.querySelector(`input[name=modelo][value=${s.modelo === 'livro' ? 'livro' : 'paroquia'}]`).checked = true;
+    f.querySelector(`input[name=tipo][value=${['pessoal', 'projeto'].includes(s.tipo) ? s.tipo : 'paroquia'}]`).checked = true;
+    wzMostrarTipo();
     WZ.areas = wzItens(cat.areas, s.areas && s.areas.length ? s.areas : cat.areasPadrao, 'pronta');
     WZ.blocos = wzItens(cat.blocos, s.inicio && s.inicio.length ? s.inicio : cat.blocosPadrao, 'pronto');
     wzSugerirChamada();
@@ -133,13 +145,16 @@ async function wzHistComunidades(s) {
 // a chamada "Livro Tombo digital" não serve para o site da paróquia: sugere "Bem-vindo!" (e devolve a antiga se voltar)
 function wzSugerirChamada() {
   const f = $('#fWizard'), antiga = WZ.site.titulo || '';
+  // (30/12/2026) tipos novos: a chamada de paróquia vira o nome do livro do tipo
+  if (wzTipo() !== 'paroquia') { if (['', 'Bem-vindo!', 'Livro Tombo digital', 'Diário', 'Histórico'].includes(f.titulo.value.trim())) f.titulo.value = wzTipo() === 'projeto' ? 'Histórico' : 'Diário'; return; }
+  if (['Diário', 'Histórico'].includes(f.titulo.value.trim())) f.titulo.value = '';
   if (wzModelo() === 'paroquia' && (f.titulo.value.trim() === '' || f.titulo.value === 'Livro Tombo digital')) f.titulo.value = 'Bem-vindo!';
   else if (wzModelo() === 'livro' && f.titulo.value === 'Bem-vindo!' && antiga !== 'Bem-vindo!') f.titulo.value = antiga || 'Livro Tombo digital';
 }
-$('#fWizard').addEventListener('change', ev => { if (ev.target.name === 'modelo') { wzSugerirChamada(); wzIr(WZ.passo); } if (ev.target.name === 'layout') wzMostrarLayout(); });
+$('#fWizard').addEventListener('change', ev => { if (ev.target.name === 'tipo') { wzMostrarTipo(); wzSugerirChamada(); wzIr(WZ.passo); } if (ev.target.name === 'modelo') { wzSugerirChamada(); wzIr(WZ.passo); } if (ev.target.name === 'layout') wzMostrarLayout(); });
 $('#wzCorDoTema').addEventListener('change', () => { $('#wzCor').disabled = $('#wzCorDoTema').checked; });
 $('#wzAvancar').addEventListener('click', () => {
-  if (WZ.passo === 1 && !$('#fWizard').paroquia.value.trim()) { $('#wzErro').textContent = 'Escreva o nome da paróquia.'; return; }
+  if (WZ.passo === 1 && !$('#fWizard').paroquia.value.trim()) { $('#wzErro').textContent = wzTipo() === 'paroquia' ? 'Escreva o nome da paróquia.' : 'Escreva o nome do site.'; return; }
   wzIr(WZ.passo + 1);
 });
 $('#wzVoltar').addEventListener('click', () => wzIr(WZ.passo - 1));
@@ -164,7 +179,7 @@ $('#fWizard').addEventListener('submit', async ev => {
   ev.preventDefault();
   try {
     await trabalhar('Salvando…', () => pedir('salvarSite', { site: wzColetar() }));
-    $('#dWizard').close(); aviso('Site montado e salvo. Use 👁 Ver o site para conferir e ⟳ Atualizar o site para mandar.');
+    $('#dWizard').close(); if (typeof aplicarTipo === 'function') { await aplicarTipo(); await encherSecoes(); } aviso('Site montado e salvo. Use 👁 Ver o site para conferir e ⟳ Atualizar o site para mandar.');
   } catch (e) { $('#wzErro').textContent = e.message; }
 });
 

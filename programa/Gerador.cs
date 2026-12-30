@@ -302,7 +302,17 @@ namespace MiguelAngelusPress
                     corpo = sub.Append("</nav>\n").ToString() + corpo;
                 }
             }
-            else { Item("index.html", "Início", "inicio", ativo); Item("linha-do-tempo.html", "Linha do tempo", "tempo", ativo); Item("secoes.html", "Seções", "secoes", ativo); Item("sobre.html", "Sobre", "sobre", ativo); }
+            else if (!TiposSite.Paroquia(s))
+            {
+                // (30/12/2026) 🧭 tipos novos: Início (blocos) · Diário/Histórico · Categorias · as páginas montadas · Sobre
+                var atual = ativo == "tempo" ? "livro" : ativo;
+                Item("index.html", "Início", "inicio", atual); Item(TiposSite.ArquivoLivro(s), TiposSite.Livro(s), "livro", atual); Item("secoes.html", TiposSite.Secoes(s), "secoes", atual);
+                foreach (var p in (s.Paginas ?? new List<PaginaLivre>()).Where(p => !(s.MenuFora?.Contains("pg-" + p.Id) ?? false)))
+                    Item("pagina-" + p.Id + ".html", p.Titulo, "pg-" + p.Id, atual);
+                Item("sobre.html", TiposSite.NomeSobre(s), "sobre", atual);
+            }
+            else { Item("index.html", "Início", "inicio", ativo); Item("linha-do-tempo.html", "Linha do tempo", "tempo", ativo); Item("secoes.html", TiposSite.Secoes(s), "secoes", ativo); Item("sobre.html", TiposSite.NomeSobre(s), "sobre", ativo); }
+            var par0 = TiposSite.Paroquia(s);   // (30/12/2026) 🧭 tipos novos: sem cruz, sem "Livro Tombo oficial"
             var tituloPag = titulo == null ? $"{H(s.Paroquia)} · {H(s.Titulo)}" : $"{H(titulo)} · {H(s.Paroquia)}";
             return $@"<!DOCTYPE html>
 <html lang=""pt-BR"">
@@ -317,10 +327,10 @@ namespace MiguelAngelusPress
 {(logo1 != null ? $"<link rel=\"icon\" href=\"{raiz}{logo1}\" type=\"image/png\">" : $"<link rel=\"icon\" href=\"{raiz}icone.svg\" type=\"image/svg+xml\">")}
 {(s.ModeloParoquia ? CabecaApp(s, raiz) : "")}
 </head>
-<body{(s.Portal ? " class=\"portal-site\"" : "")}>
+<body{(s.Portal ? " class=\"portal-site\"" : !par0 ? $" class=\"portal-site tipo-{TiposSite.De(s)}\"" : "")}>
 {FaixaAoVivo(s, raiz)}<header class=""topo"">
   <a class=""marca"" href=""{raiz}index.html"">
-    {(logo1 != null ? $"<img class=\"brasao\" src=\"{raiz}{logo1}\" alt=\"\">" : "<span class=\"cruz\" aria-hidden=\"true\">✠</span>")}
+    {(logo1 != null ? $"<img class=\"brasao\" src=\"{raiz}{logo1}\" alt=\"\">" : par0 ? "<span class=\"cruz\" aria-hidden=\"true\">✠</span>" : "")}
     <span class=""marca-txt""><span class=""livro"">{H(s.Paroquia)}</span><span class=""paroquia"">{H(s.Titulo)}</span></span>
   </a>
   <nav class=""menu"">{nav}</nav>
@@ -330,9 +340,9 @@ namespace MiguelAngelusPress
 </main>
 {(aoVivoAtual.Count > 0 && s.ModeloParoquia ? "<script>document.querySelectorAll('[data-ate]').forEach(e=>{if(new Date(e.dataset.ate)<new Date())e.remove()})</script>" : "")}
 <footer class=""rodape"">
-  {(logo1 == null && logo2 == null ? "<p class=\"ornamento\" aria-hidden=\"true\">❦</p>" : "<p class=\"logos\">" + (logo1 != null ? $"<img src=\"{raiz}{logo1}\" alt=\"{H(s.Paroquia)}\">" : "") + (logo2 != null ? $"<img src=\"{raiz}{logo2}\" alt=\"{H(s.Logo2Texto)}\">" : "") + "</p>")}
+  {(logo1 == null && logo2 == null ? (par0 ? "<p class=\"ornamento\" aria-hidden=\"true\">❦</p>" : "") : "<p class=\"logos\">" + (logo1 != null ? $"<img src=\"{raiz}{logo1}\" alt=\"{H(s.Paroquia)}\">" : "") + (logo2 != null ? $"<img src=\"{raiz}{logo2}\" alt=\"{H(s.Logo2Texto)}\">" : "") + "</p>")}
   <p>{H(s.Paroquia)}{(string.IsNullOrWhiteSpace(s.Subtitulo) ? "" : " · " + H(s.Subtitulo))}</p>
-  <p class=""miudo"">{(!s.ModeloParoquia || doLivro ? "Versão digital de divulgação histórica. O Livro Tombo oficial é guardado na secretaria paroquial." : "")}{(string.IsNullOrWhiteSpace(s.Contato) ? "" : " Contato: " + H(s.Contato))}</p>
+  <p class=""miudo"">{(par0 && (!s.ModeloParoquia || doLivro) ? "Versão digital de divulgação histórica. O Livro Tombo oficial é guardado na secretaria paroquial." : "")}{(string.IsNullOrWhiteSpace(s.Contato) ? "" : " Contato: " + H(s.Contato))}</p>
   {(s.ModeloParoquia && s.FundoLiturgico ? "<p class=\"miudo tempo-lit\" hidden></p>" : "")}
   <p class=""miudo"">{(string.IsNullOrWhiteSpace(s.Rodape) ? "" : H(s.Rodape.Trim()) + " · ")}feito com o Clara Press, da série MiguelAngelus.</p>
 </footer>
@@ -379,7 +389,7 @@ namespace MiguelAngelusPress
     <span class=""data"">{H(DataExtenso(e))}</span>
     <span class=""titulo"">{H(e.Titulo)}</span>
     <span class=""resumo"">{H(TextoPuro(e.Texto, 150))}</span>
-    <span class=""secao"">{H(Secoes.Nome(s, e.Secao))}{(e.AConfirmar ? " · <em>a confirmar</em>" : "")}</span>
+    <span class=""secao"">{H(Secoes.Nome(s, e.Secao))}{(e.AConfirmar && TiposSite.Paroquia(s) ? " · <em>a confirmar</em>" : "")}</span>
   </span>
 </a>";
         }
@@ -403,7 +413,7 @@ namespace MiguelAngelusPress
                 var c = "img/" + (nome.StartsWith("embutido:") ? nome.Substring(9) : nome); arq[c] = b; return c;
             }
             logo1 = await PorLogo(s.Logo); logo2 = await PorLogo(s.Logo2);
-            redesAtual = s.ModeloParoquia ? await Redes.Ler() : new List<PostRede>();
+            redesAtual = TiposSite.TemRedes(s) ? await Redes.Ler() : new List<PostRede>();   // (fase 3) tipos novos: só com a vitrine de uma conta do Mídias
             foreach (var p in redesAtual.Where(p => p.Capa != "")) { var b = await Redes.Capa(p.Capa); if (b != null) arq["redes/" + p.Capa] = b; else p.Capa = ""; }
             aoVivoAtual = s.ModeloParoquia ? await AoVivo.Ler() : new List<LiveSite>();
             infantilAtual = s.ModeloParoquia ? await InfantilSite.Ler() : new List<VideoInfantil>();
@@ -469,14 +479,24 @@ namespace MiguelAngelusPress
                     foreach (var pg in pastoraisAtual)
                         Txt(PaginaPastoral(pg.P), Pagina(s, pg.P.Nome, "", "pastorais", PaginaDaPastoral(s, pg, pub), TextoPuro(pg.P.Sobre, 160)));
             }
+            // (30/12/2026) 🧭 tipos novos (fase 2): a página inicial e as páginas montadas com blocos, no Estúdio
+            var novo = !TiposSite.Paroquia(s);
+            if (novo)
+            {
+                imagensBloco = new Dictionary<string, string>();
+                foreach (var n in ImagensDosBlocos(s)) imagensBloco[n] = await PorLogo(n);
+                Txt("index.html", Pagina(s, null, "", "inicio", InicioPortal(s, pub, null)));
+                foreach (var p in s.Paginas ?? new List<PaginaLivre>())
+                    Txt("pagina-" + p.Id + ".html", Pagina(s, p.Titulo, "", "pg-" + p.Id, PaginaLivreHtml(s, pub, null, p), Tem(p.Resumo) ? p.Resumo : null));
+            }
 
             // início do Livro Tombo (no modelo antigo é a página inicial do site)
             var ini = new StringBuilder();
-            ini.Append(par
+            ini.Append(par || novo
                 ? $@"<section class=""capa"">
   <p class=""sobretitulo"">{H(s.Paroquia)}</p>
-  <h1>Livro Tombo</h1>
-  <p class=""subtitulo"">A história da paróquia: a fundação, os padres, as obras, as festas e os acontecimentos que marcaram a comunidade.</p>
+  <h1>{(novo ? H(TiposSite.Livro(s)) : "Livro Tombo")}</h1>
+  <p class=""subtitulo"">{(novo ? H(TiposSite.IntroLinhaDoTempo(s)) : "A história da paróquia: a fundação, os padres, as obras, as festas e os acontecimentos que marcaram a comunidade.")}</p>
 </section>
 "
                 : $@"<section class=""capa"">
@@ -484,26 +504,26 @@ namespace MiguelAngelusPress
   <p class=""sobretitulo"">{H(s.Titulo)}</p>
   <h1>{H(s.Paroquia)}</h1>
   {(string.IsNullOrWhiteSpace(s.Subtitulo) ? "" : $"<p class=\"subtitulo\">{H(s.Subtitulo)}</p>")}
-  {(logo1 != null ? "" : "<p class=\"ornamento\" aria-hidden=\"true\">✠</p>")}
+  {(logo1 != null || !TiposSite.Paroquia(s) ? "" : "<p class=\"ornamento\" aria-hidden=\"true\">✠</p>")}
 </section>
 ");
-            if (!par && !string.IsNullOrWhiteSpace(s.Apresentacao)) ini.Append($"<section class=\"apresentacao folha\">{Marcacao(s.Apresentacao)}</section>\n");
-            if (ordem.Count == 0) ini.Append("<section class=\"folha\"><p class=\"vazio\">Os primeiros registros estão sendo preparados.</p></section>\n");
+            if (!par && !novo && !string.IsNullOrWhiteSpace(s.Apresentacao)) ini.Append($"<section class=\"apresentacao folha\">{Marcacao(s.Apresentacao)}</section>\n");
+            if (ordem.Count == 0) ini.Append($"<section class=\"folha\"><p class=\"vazio\">{H(TiposSite.Vazio(s))}</p></section>\n");
             else
             {
                 var recentes = pub.OrderByDescending(e => e.Publicada).Take(6).ToList();
-                ini.Append("<section><h2 class=\"faixa\">Registros recentes</h2><div class=\"cartoes\">");
+                ini.Append($"<section><h2 class=\"faixa\">{H(TiposSite.Recentes(s))}</h2><div class=\"cartoes\">");
                 foreach (var e in recentes) ini.Append(Cartao(s, e, ""));
                 ini.Append("</div><p class=\"mais\"><a href=\"linha-do-tempo.html\">Ver toda a linha do tempo →</a></p></section>\n");
             }
-            ini.Append("<section><h2 class=\"faixa\">Seções</h2><div class=\"secoes\">");
+            ini.Append($"<section><h2 class=\"faixa\">{H(TiposSite.Secoes(s))}</h2><div class=\"secoes\">");
             foreach (var sc in Secoes.Do(s))
             {
                 var n = ordem.Count(e => e.Secao == sc.id);
-                ini.Append($"<a class=\"secao-card\" href=\"secao/{sc.id}.html\"><span class=\"nome\">{H(sc.nome)}</span><span class=\"desc\">{H(sc.desc)}</span><span class=\"conta\">{(n == 0 ? "em preparo" : n == 1 ? "1 registro" : n + " registros")}</span></a>");
+                ini.Append($"<a class=\"secao-card\" href=\"secao/{sc.id}.html\"><span class=\"nome\">{H(sc.nome)}</span><span class=\"desc\">{H(sc.desc)}</span><span class=\"conta\">{TiposSite.Conta(s, n)}</span></a>");
             }
             ini.Append("</div></section>\n");
-            if (!par && (!string.IsNullOrWhiteSpace(s.Endereco) || !string.IsNullOrWhiteSpace(s.Horarios)))
+            if (!par && TiposSite.Paroquia(s) && (!string.IsNullOrWhiteSpace(s.Endereco) || !string.IsNullOrWhiteSpace(s.Horarios)))
             {
                 ini.Append("<section><h2 class=\"faixa\">Venha nos visitar</h2><div class=\"visita folha\">");
                 if (!string.IsNullOrWhiteSpace(s.Horarios)) ini.Append("<div><h3>Horários</h3><p>" + Linhas(s.Horarios) + "</p></div>");
@@ -512,10 +532,11 @@ namespace MiguelAngelusPress
                 ini.Append("</div></section>\n");
             }
             if (par) Txt("livro-tombo.html", Pagina(s, "Livro Tombo", "", "livro", ini.ToString(), "A história da paróquia"));
+            else if (novo) Txt(TiposSite.ArquivoLivro(s), Pagina(s, TiposSite.Livro(s), "", "livro", ini.ToString()));
             else Txt("index.html", Pagina(s, null, "", "inicio", ini.ToString()));
 
             // linha do tempo: por década e ano
-            var lt = new StringBuilder("<section class=\"folha\"><h1>Linha do tempo</h1><p class=\"intro\">Os registros da paróquia em ordem, do mais antigo ao mais recente.</p></section>\n<section class=\"tempo\">");
+            var lt = new StringBuilder($"<section class=\"folha\"><h1>Linha do tempo</h1><p class=\"intro\">{H(TiposSite.IntroLinhaDoTempo(s))}</p></section>\n<section class=\"tempo\">");
             foreach (var dec in ordem.GroupBy(e => Ano(e).Length == 4 ? Ano(e).Substring(0, 3) + "0" : "?"))
             {
                 lt.Append($"<h2 class=\"decada\">{(dec.Key == "?" ? "Sem data" : "Década de " + dec.Key)}</h2><ol class=\"marcos\">");
@@ -523,26 +544,26 @@ namespace MiguelAngelusPress
                     lt.Append($"<li{(e.Id == realce ? " class=\"realce\"" : "")}><span class=\"ano\">{H(Ano(e))}</span>{Cartao(s, e, "")}</li>");
                 lt.Append("</ol>");
             }
-            if (ordem.Count == 0) lt.Append("<p class=\"vazio\">Ainda não há registros publicados.</p>");
+            if (ordem.Count == 0) lt.Append($"<p class=\"vazio\">Ainda não há {TiposSite.Registro(s, 2)} publicados.</p>");
             lt.Append("</section>\n");
             Txt("linha-do-tempo.html", Pagina(s, "Linha do tempo", "", "tempo", lt.ToString()));
 
             // seções
-            var sec = new StringBuilder("<section class=\"folha\"><h1>Seções</h1></section><section><div class=\"secoes\">");
+            var sec = new StringBuilder($"<section class=\"folha\"><h1>{H(TiposSite.Secoes(s))}</h1></section><section><div class=\"secoes\">");
             foreach (var sc in Secoes.Do(s))
             {
                 var n = ordem.Count(e => e.Secao == sc.id);
-                sec.Append($"<a class=\"secao-card\" href=\"secao/{sc.id}.html\"><span class=\"nome\">{H(sc.nome)}</span><span class=\"desc\">{H(sc.desc)}</span><span class=\"conta\">{(n == 0 ? "em preparo" : n == 1 ? "1 registro" : n + " registros")}</span></a>");
+                sec.Append($"<a class=\"secao-card\" href=\"secao/{sc.id}.html\"><span class=\"nome\">{H(sc.nome)}</span><span class=\"desc\">{H(sc.desc)}</span><span class=\"conta\">{TiposSite.Conta(s, n)}</span></a>");
                 var l = ordem.Where(e => e.Secao == sc.id).ToList();
-                var c = new StringBuilder($"<section class=\"folha\"><p class=\"sobretitulo\">Seção</p><h1>{H(sc.nome)}</h1><p class=\"intro\">{H(sc.desc)}</p></section><section><div class=\"cartoes\">");
+                var c = new StringBuilder($"<section class=\"folha\"><p class=\"sobretitulo\">{TiposSite.Secao(s)}</p><h1>{H(sc.nome)}</h1><p class=\"intro\">{H(sc.desc)}</p></section><section><div class=\"cartoes\">");
                 foreach (var e in l) c.Append(Cartao(s, e, "../"));
                 c.Append("</div>");
-                if (l.Count == 0) c.Append("<p class=\"vazio\">Esta seção ainda está em preparo.</p>");
+                if (l.Count == 0) c.Append($"<p class=\"vazio\">Esta {TiposSite.Secao(s).ToLowerInvariant()} ainda está em preparo.</p>");
                 c.Append("</section>");
                 Txt($"secao/{sc.id}.html", Pagina(s, sc.nome, "../", "secoes", c.ToString(), sc.desc));
             }
             sec.Append("</div></section>");
-            Txt("secoes.html", Pagina(s, "Seções", "", "secoes", sec.ToString()));
+            Txt("secoes.html", Pagina(s, TiposSite.Secoes(s), "", "secoes", sec.ToString()));
 
             // cada registro
             for (int i = 0; i < ordem.Count; i++)
@@ -552,7 +573,7 @@ namespace MiguelAngelusPress
                 c.Append($"<p class=\"data rubrica\">{H(DataExtenso(e))}</p><h1>{H(e.Titulo)}</h1>");
                 c.Append(Secoes.Visivel(s, e.Secao) ? $"<p class=\"secao\"><a href=\"../secao/{H(e.Secao)}.html\">{H(Secoes.Nome(s, e.Secao))}</a></p>"
                     : $"<p class=\"secao\">{H(Secoes.Nome(s, e.Secao))}</p>");   // seção escondida: sem link para página que não existe
-                if (e.AConfirmar) c.Append("<p class=\"aviso\">Registro <strong>a confirmar</strong>: as informações abaixo vêm de relatos e ainda aguardam documento.</p>");
+                if (e.AConfirmar && TiposSite.Paroquia(s)) c.Append("<p class=\"aviso\">Registro <strong>a confirmar</strong>: as informações abaixo vêm de relatos e ainda aguardam documento.</p>");
                 var midias = e.Fotos.ToList();
                 if (midias.Count > 0) c.Append(Midia(e, midias[0], "../", false));
                 c.Append($"<div class=\"texto\">{Marcacao(e.Texto)}</div>");
@@ -573,7 +594,18 @@ namespace MiguelAngelusPress
                 }
             }
 
-            // sobre
+            // sobre (30/12/2026: nos tipos novos, "Sobre mim" / "Sobre o projeto", com o texto de ⚙ Dados do site)
+            if (!TiposSite.Paroquia(s))
+            {
+                var sn = new StringBuilder($"<section class=\"folha sobre-tipo\"><h1>{H(TiposSite.NomeSobre(s))}</h1>");
+                if (logo1 != null) sn.Append($"<p class=\"sobre-foto\"><img src=\"{logo1}\" alt=\"{H(s.Paroquia)}\"></p>");
+                sn.Append(string.IsNullOrWhiteSpace(s.Sobre) ? (string.IsNullOrWhiteSpace(s.Apresentacao) ? $"<p>{H(s.Paroquia)}</p>" : Marcacao(s.Apresentacao)) : Marcacao(s.Sobre));
+                if (!string.IsNullOrWhiteSpace(s.Contato)) sn.Append($"<p class=\"miudo\">Contato: {H(s.Contato)}</p>");
+                sn.Append("</section>");
+                Txt("sobre.html", Pagina(s, TiposSite.NomeSobre(s), "", "sobre", sn.ToString()));
+                Txt("404.html", Pagina(s, "Página não encontrada", "/", "", "<section class=\"folha\"><h1>Página não encontrada</h1><p>Esta página não existe (ou mudou de lugar). <a href=\"/index.html\">Voltar ao início</a>.</p></section>"));
+                return arq;
+            }
             var sobre = new StringBuilder($@"<section class=""folha""><h1>Sobre o Livro Tombo digital</h1>
 <p>O <em>livro tombo</em> é o livro onde cada paróquia registra a sua história: a fundação, os padres que passaram, as obras, as visitas, as festas e os acontecimentos que marcaram a comunidade.</p>
 <p>Esta é a versão digital, aberta a todos, da história da <strong>{H(s.Paroquia)}</strong>{(string.IsNullOrWhiteSpace(s.Congregacao) ? "" : ", confiada aos " + H(s.Congregacao.Trim()))}. Os registros são escritos por voluntários da paróquia e revisados antes de serem publicados.</p>

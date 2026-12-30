@@ -56,6 +56,55 @@ function papeis() {
   $$('[data-papel="designer"]').forEach(b => b.hidden = !designer());
 }
 
+// ------------------------------------------------------------ (30/12/2026) 🧭 tipo do site: paroquia | pessoal | projeto
+// Nos tipos novos o Livro Tombo vira Diário/Histórico, as seções viram categorias e some o que é de paróquia.
+// Os textos de paróquia ficam no HTML (data-tt / data-tt-ph); aqui só os dos tipos novos.
+let TIPO = 'paroquia';
+const TEXTOS_TIPO = {
+  pessoal: {
+    trilhoLivro: ['📔 Diário', 'Os posts do diário: texto, fotos e vídeos'], trilhoSecoes: ['🏷 Categorias', 'As categorias dos posts: nome, ordem, esconder, criar'],
+    novo: '＋ Novo post', escolha: 'Escolha um post à esquerda ou crie um novo.', escolhaDica: 'Cada post é uma página do diário: um dia, uma viagem, uma ideia, um vídeo.',
+    secao: 'Categoria', secoesTitulo: '🏷 Categorias do Diário', secoesDica: 'Cada post fica numa categoria, e cada categoria vira uma página do site.',
+    nomeSite: 'Nome do site (o seu nome ou o nome do blog)', subtitulo: 'Frase de apresentação', sobre: 'Sobre mim', contato: 'Contato (e-mail ou rede)',
+    logo1: 'Foto ou logo', logo1Dica: 'topo, capa e rodapé (sua foto ou a marca do site)', logo1Vazio: 'sem imagem',
+    ph: { chamada: 'Diário', contato: 'voce@…', rodape: '', tituloPost: 'Ex.: Um fim de semana na serra', textoPost: 'Escreva o post. Para um vídeo, use ＋ Vídeo do YouTube abaixo.' },
+  },
+  projeto: {
+    trilhoLivro: ['🕘 Histórico', 'Os posts do projeto: novidades, lançamentos e bastidores'], trilhoSecoes: ['🏷 Categorias', 'As categorias dos posts: nome, ordem, esconder, criar'],
+    novo: '＋ Novo post', escolha: 'Escolha um post à esquerda ou crie um novo.', escolhaDica: 'Cada post é uma página do histórico: um lançamento, uma novidade, um marco do projeto.',
+    secao: 'Categoria', secoesTitulo: '🏷 Categorias do Histórico', secoesDica: 'Cada post fica numa categoria, e cada categoria vira uma página do site.',
+    nomeSite: 'Nome do projeto (título do site)', subtitulo: 'Slogan', sobre: 'Sobre o projeto', contato: 'E-mail de contato',
+    logo1: 'Logo do projeto', logo1Dica: 'topo, capa e rodapé', logo1Vazio: 'sem logo',
+    ph: { chamada: 'Histórico', contato: 'contato@…', rodape: '', tituloPost: 'Ex.: Versão 2.0 no ar', textoPost: 'Conte a novidade: o que é, para quem, como usar. Para um vídeo, use ＋ Vídeo do YouTube abaixo.' },
+  },
+};
+function textosOriginais() {   // guarda os textos de paróquia do HTML (para voltar quando o site for de paróquia)
+  $$('[data-tt]').forEach(e => { if (e.dataset.ttOrig == null) { e.dataset.ttOrig = e.textContent; e.dataset.ttTitle = e.title || ''; } });
+  $$('[data-tt-ph]').forEach(e => { if (e.dataset.ttOrig == null) e.dataset.ttOrig = e.placeholder; });
+}
+async function aplicarTipo(tipo) {
+  if (tipo == null) { try { tipo = (await pedir('site')).tipo; } catch { tipo = TIPO; } }
+  TIPO = ['pessoal', 'projeto'].includes(tipo) ? tipo : 'paroquia';
+  textosOriginais();
+  const t = TEXTOS_TIPO[TIPO];
+  $$('[data-tt]').forEach(e => {
+    const v = t?.[e.dataset.tt];
+    if (Array.isArray(v)) { e.textContent = v[0]; e.title = v[1]; }
+    else if (typeof v === 'string') e.textContent = v;
+    else { e.textContent = e.dataset.ttOrig; if (e.dataset.ttTitle) e.title = e.dataset.ttTitle; }
+  });
+  $$('[data-tt-ph]').forEach(e => { const v = t?.ph?.[e.dataset.ttPh]; e.placeholder = v != null ? v : e.dataset.ttOrig; });
+  papeis();
+  // (os que dependem do papel já voltaram com o papeis(); os outros mostram/escondem só pelo tipo)
+  $$('[data-so-tipo="paroquia"]').forEach(e => { if (TIPO !== 'paroquia') e.hidden = true; else if (!e.dataset.papel) e.hidden = false; });
+  $$('[data-so-tipo="novo"]').forEach(e => { e.hidden = TIPO === 'paroquia'; });
+  document.body.dataset.tipo = TIPO;
+  if (typeof ES !== 'undefined' && ES.cat && ES.cat.tipo && ES.cat.tipo !== TIPO) { ES.cat = null; ES.site = null; }   // (fase 2) o catálogo do Estúdio é do tipo
+  // a tela aberta sumiu do trilho (ex.: 🏠 Página inicial num site Pessoal) → vai para o Diário/Histórico
+  const aberta = typeof ES !== 'undefined' && $(`#trilho [data-vista="${ES.vista}"]`);
+  if (aberta && aberta.hidden && typeof esVista === 'function') await esVista('livro');
+}
+
 // ------------------------------------------------------------ início
 async function comecar() {
   EST = await pedir('estado');
@@ -80,6 +129,7 @@ async function comecar() {
   $('#telaPrincipal').hidden = false;
   $('#quem').textContent = EST.logado.nome + ' · ' + { editor: 'redator', designer: 'designer', revisor: 'revisor', admin: 'administrador' }[EST.logado.papel];
   papeis();
+  await aplicarTipo();   // (30/12/2026) 🧭 tipo do site
   if (!SECOES.length) await encherSecoes();
   if (EST.logado.trocarSenha) abrirSenha(true);
   await carregarLista();
@@ -124,7 +174,7 @@ $('#fConvite').addEventListener('submit', async ev => {
 $('#fAdmin').addEventListener('submit', async ev => {
   ev.preventDefault(); const f = ev.target; $('#configErro').textContent = '';
   try {
-    await trabalhar('Conferindo os repositórios no GitHub…', () => pedir('configurarAdmin', { nome: f.nome.value, dono: f.dono.value, redacao: f.redacao.value, site: f.site.value, token: f.token.value }));
+    await trabalhar('Conferindo os repositórios no GitHub…', () => pedir('configurarAdmin', { tipo: f.tipo.value, nome: f.nome.value, dono: f.dono.value, redacao: f.redacao.value, site: f.site.value, token: f.token.value }));
     f.token.value = ''; location.reload();
   } catch (e) { $('#configErro').textContent = e.message; }
 });
@@ -364,7 +414,12 @@ $('#fSenha').addEventListener('submit', async ev => {
   catch (e) { $('#senhaErro').textContent = e.message; }
 });
 
-const CAMPOS_SITE = ['titulo', 'paroquia', 'subtitulo', 'apresentacao', 'horarios', 'endereco', 'dominio', 'contato', 'tema', 'fonteTitulos', 'logo2Texto', 'congregacao', 'rodape', 'appIcone', 'appIconeAte'];
+const CAMPOS_SITE = ['titulo', 'paroquia', 'subtitulo', 'apresentacao', 'horarios', 'endereco', 'dominio', 'contato', 'tema', 'fonteTitulos', 'logo2Texto', 'congregacao', 'rodape', 'appIcone', 'appIconeAte', 'sobre', 'vitrineMidias'];
+// (30/12/2026, fase 3) 📱 código da vitrine do Clara Mídias: o código puro ou um link do Drive com ele
+function codigoVitrine(t) {
+  t = (t || '').trim(); const m = t.match(/(?:[?&]id=|\/d\/)([A-Za-z0-9_-]{20,80})/);
+  return m ? m[1] : /^[A-Za-z0-9_-]{20,80}$/.test(t) ? t : null;
+}
 const LOGOS = { 1: '', 2: '' };
 let SITE_CARREGADO = null;
 async function mostrarLogo(n) {
@@ -401,7 +456,17 @@ $('#fSite').addEventListener('submit', async ev => {
   for (const k of CAMPOS_SITE) site[k] = f[k].value;
   site.corDestaque = $('#corDoTema').checked ? '' : $('#corDestaque').value;
   site.logo = LOGOS[1]; site.logo2 = LOGOS[2];
-  try { await pedir('salvarSite', { site }); $('#dSite').close(); aviso('Dados do site salvos. Use ⟳ Atualizar o site para mandar.'); }
+  // (fase 3) a vitrine do Clara Mídias: confere o código e, se mudou, já lê as redes
+  const vit = site.vitrineMidias.trim() === '' ? '' : codigoVitrine(site.vitrineMidias);
+  if (vit === null) { $('#siteErro').textContent = 'O código da vitrine do Clara Mídias não está certo. Copie de novo no Clara Mídias (🔌 Conexões › 📱 Nas redes do site).'; return; }
+  site.vitrineMidias = vit; const vitMudou = TIPO !== 'paroquia' && vit !== '' && vit !== ((SITE_CARREGADO || {}).vitrineMidias || '');
+  try {
+    await pedir('salvarSite', { site }); $('#dSite').close();
+    if (!vitMudou) { aviso('Dados do site salvos. Use ⟳ Atualizar o site para mandar.'); return; }
+    const info = await trabalhar('Lendo as redes da vitrine do Clara Mídias…', () => pedir('varrerAgora'));
+    const r = info && info.redes || {};
+    aviso(r.erro ? '📱 Nas redes: ' + r.erro : 'Dados do site salvos. 📱 Nas redes: ' + (r.resultado || 'lido') + '. Use ⟳ Atualizar o site para mandar.', !!r.erro);
+  }
   catch (e) { $('#siteErro').textContent = e.message; }
 });
 

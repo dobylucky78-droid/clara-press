@@ -11,7 +11,7 @@ const ES = {
   linhas: [], sel: null, rolagem: 0, menu: [], nomeInicio: '', ap: {}, sujo: false, timer: 0, pedido: 0,
 };
 // blocos que ficam apertados numa coluna estreita (a do lado, 330 px, ou uma de 3)
-const ES_LARGOS = ['manchetes', 'tirinha', 'redes', 'eventos', 'campanhas', 'pastorais', 'livro', 'banner', 'video'];
+const ES_LARGOS = ['manchetes', 'tirinha', 'redes', 'eventos', 'campanhas', 'pastorais', 'livro', 'banner', 'video', 'blog', 'videos'];
 const ES_ESTREITAS = { '1': [], '2-1': [1], '1-2': [0], '1-1': [], '1-1-1': [0, 1, 2] };
 const ES_AP_VAZIA = { corApoio: '', corFundo: '', corTexto: '', fonteTexto: '', cantos: -1, sombra: '', largura: 0, css: '' };
 
@@ -51,7 +51,7 @@ function esLugaresDe(s) {
   for (const b of (s.portalBlocos || []))
     if (b && cat.some(c => c.id === b.id) && zonas.includes(b.zona) && !vistos.has(b.id)) { vistos.add(b.id); r.push({ id: b.id, zona: b.zona, oculto: !!b.oculto }); }
   cat.forEach((c, i) => {
-    if (vistos.has(c.id)) return;
+    if (vistos.has(c.id) || !c.zona) return;   // zona vazia = começa na paleta (tipos novos)
     const antes = cat.slice(0, i).map(x => x.id).filter(id => r.some(l => l.id === id && l.zona === c.zona)).pop();
     const pos = antes ? r.findIndex(l => l.id === antes) + 1 : r.findIndex(l => l.zona === c.zona);
     r.splice(pos < 0 ? r.length : pos, 0, { id: c.id, zona: c.zona, oculto: false }); vistos.add(c.id);
@@ -151,6 +151,11 @@ function esAjusteHtml() {
     botao: esCampo('Texto do botão', `<input data-a="texto" maxlength="60" value="${esc(b.texto)}" placeholder="Inscreva-se">`) + esCampo('Para onde vai', `<input data-a="link" maxlength="500" value="${esc(b.link)}">${linkDica}`),
     video: esCampo('Endereço do vídeo no YouTube', `<input data-a="link" maxlength="500" value="${esc(b.link)}" placeholder="https://www.youtube.com/watch?v=…">`) + esCampo('Legenda (opcional)', `<input data-a="texto" maxlength="200" value="${esc(b.texto)}">`),
     contagem: esCampo('A data', `<input type="date" data-a="data" value="${b.data}">`) + esCampo('Frase (opcional)', `<input data-a="texto" maxlength="200" value="${esc(b.texto)}" placeholder="para a Festa de São José">`),
+    // (30/12/2026) 🧭 Projeto: 📦 programa/produto (com o GitHub, o botão baixa a última versão) e 🤝 parceiros
+    produto: `<div class="est-imagem"><img class="est-mini" alt="" ${b.imagem ? '' : 'hidden'}><button type="button" data-imagem>${b.imagem ? 'Trocar o ícone…' : 'Escolher o ícone…'}</button></div>`
+      + esCampo('Descrição', `<textarea data-a="texto" rows="4" maxlength="4000" placeholder="O que ele faz; **negrito**">${esc(b.texto)}</textarea>`)
+      + esCampo('Link', `<input data-a="link" maxlength="500" value="${esc(b.link)}" placeholder="https://github.com/conta/programa"><span class="dica">Com o endereço de um repositório do GitHub, o botão vira "⬇ Baixar a última versão" e o site mostra o número da versão sozinho. Outro endereço vira um botão "Conhecer →".</span>`),
+    parceiros: esCampo('Os nomes, um por linha', `<textarea data-a="texto" rows="6" maxlength="4000" placeholder="Nome | https://endereço">${esc(b.texto)}</textarea><span class="dica">Com " | " e um endereço depois do nome, ele vira link.</span>`),
     // (24/12/2026) 📰 matéria da paróquia: imagem de destaque, texto, página própria; manchete por alguns dias; Livro Tombo
     materia: `<div class="est-imagem"><img class="est-mini" alt="" ${b.imagem ? '' : 'hidden'}><button type="button" data-imagem>${b.imagem ? 'Trocar a imagem de destaque…' : 'Escolher a imagem de destaque…'}</button></div>`
       + esCampo('Dia da matéria', `<input type="date" data-a="data" value="${b.data}">`)
@@ -165,7 +170,7 @@ function esAjusteHtml() {
   }[tipo] || '';
   return `<div class="est-ajuste" data-id="${b.id}"><h4>${esc(c.nome)}</h4><p class="dica">${esc(c.desc)}</p>
     ${apertado ? '<p class="est-largo">⚠ Este bloco foi feito para coluna larga: numa coluna estreita ele fica apertado.</p>' : ''}
-    ${o.titulo ? esCampo(tipo === 'materia' ? 'Título da matéria' : esNovo(b.id) ? 'Título (opcional)' : 'Título', `<input data-a="titulo" maxlength="${tipo === 'materia' ? 140 : 80}" value="${esc(b.titulo)}" placeholder="${esNovo(b.id) ? '' : esc(c.nome)}">`) : ''}
+    ${o.titulo ? esCampo(tipo === 'materia' ? 'Título da matéria' : tipo === 'produto' ? 'Nome do programa / produto' : esNovo(b.id) ? 'Título (opcional)' : 'Título', `<input data-a="titulo" maxlength="${tipo === 'materia' ? 140 : 80}" value="${esc(b.titulo)}" placeholder="${esNovo(b.id) ? '' : esc(c.nome)}">`) : ''}
     ${conteudo}
     ${o.max ? esCampo(`Quantos ${esc(o.conta)}`, `<input type="number" data-a="qtd" min="1" max="${o.max}" value="${b.qtd || ''}" placeholder="${o.qtd} (de fábrica)">`) : ''}
     ${o.variantes && o.variantes.length ? esCampo('Jeito', `<select data-a="variante">${o.variantes.map(v => `<option value="${v.id}"${v.id === b.variante ? ' selected' : ''}>${esc(v.nome)}</option>`).join('')}</select>`) : ''}
@@ -252,6 +257,8 @@ function esBlocoDe(id) {
     if (tipo === 'texto') b.texto = 'Escreva aqui o seu texto.';
     if (tipo === 'botao') b.texto = 'Saiba mais';
     if (tipo === 'materia') Object.assign(b, { titulo: 'Título da matéria', texto: 'Escreva aqui o texto da matéria.', data: esHoje(), dias: 7 });
+    if (tipo === 'produto') Object.assign(b, { titulo: 'Nome do programa', texto: 'O que ele faz, em uma ou duas frases.' });
+    if (tipo === 'parceiros') b.texto = 'Parceiro 1\nParceiro 2';
     return b;
   }
   return esCfg({ id });
@@ -261,7 +268,7 @@ function esMexer(mv) {
   const p = esAchar(ES.sel); if (!p) return;
   const col = ES.linhas[p.li].colunas[p.ci];
   if (mv === 'fechar') { ES.sel = null; esDesenharBlocos(); esMarcar(false); return; }
-  if (mv === 'limpar') { const g = esCfg({ id: p.b.id }); for (const k of ['texto', 'link', 'imagem', 'data'].concat(esTipo(p.b.id) === 'materia' ? ['titulo', 'manchete', 'dias', 'livro', 'registro'] : [])) g[k] = p.b[k]; Object.assign(p.b, g); }
+  if (mv === 'limpar') { const g = esCfg({ id: p.b.id }); for (const k of ['texto', 'link', 'imagem', 'data'].concat(esTipo(p.b.id) === 'materia' ? ['titulo', 'manchete', 'dias', 'livro', 'registro'] : esTipo(p.b.id) === 'produto' ? ['titulo'] : [])) g[k] = p.b[k]; Object.assign(p.b, g); }
   else if (mv === 'fora') { col.splice(p.bi, 1); ES.sel = null; }
   else if (mv === 'cima' || mv === 'baixo') {
     const d = mv === 'cima' ? -1 : 1, j = p.bi + d;
@@ -471,7 +478,8 @@ function esCarregarDe(s) {
   ES.sel = null; ES.menu = esMenuDe(s); ES.nomeInicio = (s.menuNomes || {}).inicio || '';
   ES.ap = Object.assign({ tema: s.tema || 'livro', corDestaque: s.corDestaque || '', fonteTitulos: s.fonteTitulos || 'classica' }, ES_AP_VAZIA, s.aparencia || {});
   esSincronizar();
-  const portal = s.modelo === 'paroquia' && s.layout !== 'blocos';
+  // (30/12/2026) 🧭 os tipos novos (Pessoal, Projeto) sempre montam a página com blocos
+  const portal = (s.modelo === 'paroquia' && s.layout !== 'blocos') || (s.tipo && s.tipo !== 'paroquia');
   const av = $('#estAvisoModelo');
   av.hidden = portal;
   av.textContent = s.modelo !== 'paroquia' ? 'Este site está como "📜 Só o Livro Tombo". Para ter a página inicial em blocos e o menu de áreas, escolha "⛪ Site da paróquia" em 🪄 Montar o site.'
@@ -516,9 +524,9 @@ async function esVista(v) {
 }
 // chamado por app.js depois de entrar (e ao trocar de site): o administrador e o designer começam no site; os outros, no Livro Tombo
 async function esDepoisDeEntrar() {
-  ES.site = null; ES.sujo = false; ES.perfil = '';
+  ES.site = null; ES.sujo = false; ES.perfil = ''; ES.cat = null;   // (30/12/2026) o catálogo muda com o tipo do site
   let v = 'livro';
-  if (designer()) try { const s = await pedir('site'); if (s.modelo === 'paroquia') v = 'inicio'; } catch { }
+  if (designer()) try { const s = await pedir('site'); if (s.modelo === 'paroquia' || (s.tipo && s.tipo !== 'paroquia')) v = 'inicio'; } catch { }
   await esVista(v);
 }
 

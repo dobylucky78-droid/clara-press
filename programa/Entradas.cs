@@ -124,7 +124,13 @@ namespace MiguelAngelusPress
         [System.Text.Json.Serialization.JsonIgnore] public bool Portal => ModeloParoquia && Layout != "blocos";
         [System.Text.Json.Serialization.JsonIgnore] public List<string> FontesNoticias => Noticias ?? global::MiguelAngelusPress.Noticias.Padrao.ToList();
         public bool PublicarSozinho { get; set; } = true; // varredura: com postagens novas das redes, o Press atualiza o site sozinho (se quem estiver logado for revisor)
-        [System.Text.Json.Serialization.JsonIgnore] public bool ModeloParoquia =>Modelo == "paroquia";
+        [System.Text.Json.Serialization.JsonIgnore] public bool ModeloParoquia => Modelo == "paroquia" && TiposSite.Paroquia(this);
+        // (30/12/2026) 🧭 tipo do site: paroquia (o de sempre) | pessoal | projeto (TiposSite.cs). "Sobre" = Sobre mim / Sobre o projeto
+        public string Tipo { get; set; } = "paroquia";
+        public string Sobre { get; set; } = "";
+        // (30/12/2026, fase 3) 📱 código da vitrine de uma conta do Clara Mídias (o arquivo público das redes no Drive daquela conta);
+        // vazio = os tipos novos não têm "Nas redes" (nunca leem a nuvem da paróquia)
+        public string VitrineMidias { get; set; } = "";
 
         public static SiteCfg Novo(string nome) => new SiteCfg
         {
@@ -227,7 +233,9 @@ namespace MiguelAngelusPress
         public static string Nome(string id) => Todas.FirstOrDefault(s => s.id == id).nome ?? "Acontecimentos";
         public const string PadraoId = "acontecimentos";   // a de quem não escolhe (não pode sair nem ser escondida)
         // as de fábrica deste site: a da congregação só aparece se houver uma (e leva o nome dela)
-        public static List<SecaoSite> Padrao(SiteCfg s) => Todas.Select(x =>
+        public static List<SecaoSite> Padrao(SiteCfg s) => TiposSite.Categorias(s) is { } cats   // (30/12/2026) tipos novos: categorias
+            ? cats.Select(x => new SecaoSite { Id = x.id, Nome = x.nome, Desc = x.desc }).ToList()
+            : Todas.Select(x =>
         {
             var c = (s.Congregacao ?? "").Trim();
             if (x.id != "msf") return new SecaoSite { Id = x.id, Nome = x.nome, Desc = x.desc };
@@ -462,10 +470,11 @@ namespace MiguelAngelusPress
             return s;
         }
         // primeiro site.json de um site novo (só se a redação ainda não tiver um)
-        public static async Task IniciarSite(string nome)
+        public static async Task IniciarSite(string nome, string tipo = "")
         {
             if (await Repos.Redacao.Ler("site.json") != null) return;
-            await Repos.Redacao.Gravar(new Dictionary<string, byte[]> { ["site.json"] = JsonSerializer.SerializeToUtf8Bytes(SiteCfg.Novo(nome), js) }, "Site novo: " + nome, "Clara Press");
+            var s = SiteCfg.Novo(nome); TiposSite.Iniciar(s, tipo);   // (30/12/2026) 🧭 tipo escolhido na configuração
+            await Repos.Redacao.Gravar(new Dictionary<string, byte[]> { ["site.json"] = JsonSerializer.SerializeToUtf8Bytes(s, js) }, "Site novo: " + nome, "Clara Press");
         }
 
         // logos: reduz (lado maior 600, mantém o fundo transparente), guarda na redação em layout/ e no cache local
@@ -607,6 +616,7 @@ namespace MiguelAngelusPress
             if (!Regex.IsMatch(s.CorDestaque ?? "", "^#[0-9a-fA-F]{6}$")) s.CorDestaque = "";
             if (s.FonteTitulos != "moderna") s.FonteTitulos = "classica";
             if (s.Modelo != "paroquia") s.Modelo = "livro";
+            TiposSite.Arrumar(s);   // (30/12/2026) tipos novos: sempre "livro" na fase 1, sem liturgia
             if (!DateTime.TryParseExact(s.JubileuData ?? "", "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out _)) s.JubileuData = "";
             s.JubileuTitulo = (s.JubileuTitulo ?? "").Trim(); s.JubileuSubtitulo = (s.JubileuSubtitulo ?? "").Trim(); s.NomePadroeiro = (s.NomePadroeiro ?? "").Trim();
             s.ImagemPadroeiro ??= ""; s.JubileuLogo ??= ""; s.JubileuTexto ??= ""; s.JubileuPalavras ??= "";
@@ -628,7 +638,8 @@ namespace MiguelAngelusPress
             if (s.Secoes.Count > 0)
             {
                 var p = s.Secoes.FirstOrDefault(x => x.Id == Secoes.PadraoId);
-                if (p == null) s.Secoes.Add(new SecaoSite { Id = Secoes.PadraoId, Nome = Secoes.Nome(Secoes.PadraoId), Desc = "Festas, visitas, celebrações e marcos" }); else p.Oculta = false;
+                var fab = Secoes.Padrao(s).First(x => x.Id == Secoes.PadraoId);
+                if (p == null) s.Secoes.Add(new SecaoSite { Id = Secoes.PadraoId, Nome = fab.Nome, Desc = fab.Desc }); else p.Oculta = false;
             }
             var arq = new Dictionary<string, byte[]>(junto ?? new Dictionary<string, byte[]>()) { ["site.json"] = JsonSerializer.SerializeToUtf8Bytes(s, js) };
             await Repos.Redacao.Gravar(arq, mensagem, Quem);
