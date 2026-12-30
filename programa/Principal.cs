@@ -31,7 +31,8 @@ namespace MiguelAngelusPress
             ClientSize = new Size(1360, 880); MinimumSize = new Size(1000, 680);
             WindowState = FormWindowState.Maximized;
             Controls.Add(web);
-            Load += async (s, e) => await Iniciar();
+            Load += async (s, e) => { await Iniciar(); if (ConectorIA.Permitido) try { LigarIA(); } catch (Exception ex) { Registro.Erro("🤖 ligar a IA", ex); } };
+            FormClosed += (s, e) => ConectorIA.Desligar();
             // (23/12/2026) varredura com o programa aberto: confere de minuto em minuto se já é hora (1 min depois de entrar, depois a cada hora)
             relogio.Tick += async (s, e) =>
             {
@@ -157,6 +158,99 @@ namespace MiguelAngelusPress
             if (url.StartsWith("https://") || url.StartsWith("http://") || url.StartsWith("mailto:")) try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { }
         }
         void Enviar(object o) { if (web.CoreWebView2 != null && !IsDisposed) web.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(o, js)); }
+        // ---------------------------------------------------------------- (1.1.11) 🤖 IA: ler registros e escrever rascunhos (publicar fica com a pessoa)
+        Task<JsonNode> NaTela(Func<Task<JsonNode>> f)
+        {
+            var tcs = new TaskCompletionSource<JsonNode>(TaskCreationOptions.RunContinuationsAsynchronously);
+            BeginInvoke(new Action(async () => { try { tcs.SetResult(await f()); } catch (Exception e) { tcs.SetException(e); } }));
+            return tcs.Task;
+        }
+        static JsonNode Nó(object o) => JsonSerializer.SerializeToNode(o, js);
+        static string A(JsonNode a, string k) => a?[k] is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
+        static bool? AB(JsonNode a, string k) => a?[k] is JsonValue v && v.TryGetValue<bool>(out var b) ? b : null;
+
+        void LigarIA() => ConectorIA.Ligar((nome, args) => NaTela(() => ExecutarIA(nome, args)));
+
+        async Task<JsonNode> ExecutarIA(string nome, JsonNode a)
+        {
+            JsonNode Res(object o) => new JsonObject { ["resultado"] = o is JsonNode n ? n : o is string s ? JsonValue.Create(s) : Nó(o) };
+            if (!Config.Configurado) throw new ErroUsuario("a Clara Press ainda não está ligada a um site neste computador");
+            if (Equipe.Logado == null) throw new ErroUsuario("ninguém entrou na Clara Press: peça à pessoa para entrar com o usuário dela (o rascunho sai no nome de quem está logado)");
+            switch (nome)
+            {
+                case "ver_site":
+                    {
+                        var s = await Entradas.LerSite(); var (pub, ras) = await Entradas.Todas();
+                        var url = !string.IsNullOrWhiteSpace(s.Dominio) ? "https://" + s.Dominio : Repos.ModoLocal ? "(pastas de teste)"
+                                : Config.Atual.RepoSite.EndsWith(".github.io") ? "https://" + Config.Atual.RepoSite : $"https://{Config.Atual.Dono.ToLowerInvariant()}.github.io/{Config.Atual.RepoSite}/";
+                        return Res(new
+                        {
+                            paroquia = s.Paroquia, titulo = s.Titulo, subtitulo = s.Subtitulo, endereco = url,
+                            logado = new { Equipe.Logado.Nome, Equipe.Logado.Papel, podePublicar = Equipe.Logado.PodePublicar },
+                            secoes = Secoes.Editaveis(s).Select(x => new { x.Id, x.Nome, x.Desc, x.Oculta }).ToList(),
+                            registros = new { noSite = pub.Count, rascunhos = ras.Count(r => r.Estado == "rascunho"), paraRevisar = ras.Count(r => r.Estado == "revisao") },
+                            lembrete = "você só escreve rascunhos; publicar é com um revisor, na Press",
+                        });
+                    }
+                case "listar_registros":
+                    {
+                        var l = Nó(await Tratar("lista", new JsonObject())).AsArray();
+                        var q = (A(a, "busca") ?? "").Trim().ToLowerInvariant(); var est = (A(a, "estado") ?? "").Trim();
+                        var f = new JsonArray();
+                        foreach (var r in l)
+                        {
+                            var txt = ((string)r["titulo"] + " " + (string)r["data"] + " " + (string)r["autor"]).ToLowerInvariant();
+                            if (q != "" && !txt.Contains(q)) continue;
+                            if (est != "" && (string)r["estado"] != est) continue;
+                            r.AsObject().Remove("capa"); f.Add(r.DeepClone());
+                        }
+                        return Res(f);
+                    }
+                case "ler_registro":
+                    return Res(Nó(await Tratar("abrir", new JsonObject { ["id"] = A(a, "id") ?? "" })));
+                case "escrever_rascunho":
+                    {
+                        var id = (A(a, "id") ?? "").Trim();
+                        var e = id == "" ? new Entrada { Secao = Secoes.PadraoId } : await Entradas.Abrir(id) ?? throw new ErroUsuario("não achei o registro " + id);
+                        if (A(a, "titulo") is string t) e.Titulo = t;
+                        if (A(a, "data") is string d) e.Data = d;
+                        if (AB(a, "data_aproximada") is bool da) e.DataAproximada = da;
+                        if (A(a, "secao") is string sc) e.Secao = sc;
+                        if (A(a, "texto") is string tx) e.Texto = tx.Replace("\r\n", "\n");
+                        if (A(a, "fontes") is string fo) e.Fontes = fo;
+                        if (AB(a, "a_confirmar") is bool ac) e.AConfirmar = ac;
+                        var revisao = AB(a, "para_revisao") ?? e.Estado == "revisao";
+                        var antes = e.Estado;
+                        e = await Entradas.Salvar(e, revisao);
+                        Enviar(new { tipo = "iaMudou", id = e.Id, novo = id == "" });
+                        return Res(new { e.Id, e.Estado, mensagem = (id == "" ? "registro novo guardado" : antes == "publicada" ? "alteração guardada (o site só muda quando um revisor aprovar)" : "rascunho guardado") + (revisao ? ", na fila Para revisar" : " como rascunho") });
+                    }
+                case "adicionar_fotos":
+                    {
+                        var id = (A(a, "id") ?? "").Trim();
+                        var e = await Entradas.Abrir(id) ?? throw new ErroUsuario("não achei o registro " + id);
+                        var cams = a?["caminhos"]?.AsArray().Select(x => (string)x).Where(x => !string.IsNullOrWhiteSpace(x)).ToList() ?? new List<string>();
+                        var legs = a?["legendas"]?.AsArray().Select(x => (string)x ?? "").ToList() ?? new List<string>();
+                        var credito = A(a, "credito") ?? "";
+                        if (cams.Count == 0) throw new ErroUsuario("mande pelo menos um caminho de arquivo");
+                        var ok = new List<string>(); var erros = new List<string>();
+                        for (int i = 0; i < cams.Count; i++)
+                        {
+                            var c = cams[i];
+                            if (!File.Exists(c)) { erros.Add(c + ": não achei o arquivo"); continue; }
+                            try { var (tp, n) = Fotos.Preparar(c, e.Id); e.Fotos.Add(new Foto { Tipo = tp, Arquivo = n, Legenda = i < legs.Count ? legs[i] : "", Credito = credito }); ok.Add(Path.GetFileName(c)); }
+                            catch (ErroUsuario eu) { erros.Add(Path.GetFileName(c) + ": " + eu.Message); }
+                        }
+                        if (ok.Count > 0) { e = await Entradas.Salvar(e, e.Estado == "revisao"); Enviar(new { tipo = "iaMudou", id = e.Id, novo = false }); }
+                        return Res(new { entraram = ok, erros, e.Estado });
+                    }
+                case "mostrar_registro":
+                    Enviar(new { tipo = "iaMostrar", id = A(a, "id") ?? "" });
+                    return Res("aberto na tela da Clara Press (se a pessoa não tinha mudanças sem salvar)");
+            }
+            throw new ErroUsuario("ferramenta desconhecida: " + nome);
+        }
+
         void Andamento(string t) { if (InvokeRequired) BeginInvoke(new Action(() => Enviar(new { tipo = "andamento", texto = t }))); else Enviar(new { tipo = "andamento", texto = t }); }
 
         async Task Mensagem(string json)
@@ -540,6 +634,17 @@ case "previaSite":
                     try { return await Nuvem.MudarParaDrive(Andamento); } finally { ocupado = false; }
 
                 // ---------------------------------------------------------------- atualização (versões novas no GitHub)
+                // (1.1.11) 🤖 IA
+                case "iaEstado": return new { ligado = ConectorIA.Ligado, porta = ConectorIA.Porta };
+                case "iaLigar":
+                    if (B(m, "ligado")) { LigarIA(); ConectorIA.Permitido = true; } else { ConectorIA.Desligar(); ConectorIA.Permitido = false; }
+                    return new { ligado = ConectorIA.Ligado };
+                case "iaExtensao":
+                    {
+                        var arq = ConectorIA.GerarExtensao(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Clara Press"));
+                        try { Process.Start("explorer.exe", "/select,\"" + arq + "\""); } catch { }
+                        return arq;
+                    }
                 case "atualizacao": return await Atualizacao.Verificar();
                 case "atualizar":
                     {

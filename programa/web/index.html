@@ -85,6 +85,7 @@
       <button id="btnPublicarTudo" data-papel="revisor" title="Gerar o site de novo e mandar (use depois de mudar os dados do site)">⟳ Atualizar o site</button>
       <button id="btnBuscarVersao" title="Procurar agora se saiu uma versão nova da Clara Press">⬆ Buscar atualização</button>
       <span class="quem" id="quem"></span>
+      <button id="btnIA" title="Deixar uma IA (Claude) ler os registros e escrever rascunhos — publicar continua com você">🤖 IA</button>
       <button id="btnSenha" title="Trocar a minha senha">🔑</button>
       <button id="btnSair">Sair</button>
     </div>
@@ -242,6 +243,22 @@
 <div id="fundo" hidden></div>
 
 <!-- (13/12/2026) Sobre: abre no ícone ou no nome do programa, como nos outros da série -->
+<!-- (1.1.11) 🤖 IA: ler registros e escrever rascunhos; publicar fica com a pessoa -->
+<dialog id="dIA">
+  <h2>🤖 IA na Clara Press</h2>
+  <form method="dialog">
+    <p>Ligado, uma IA no seu computador (o <b>Claude</b>, por exemplo) pode <b>ler os registros</b> do site e <b>escrever rascunhos</b>,
+      que aparecem na lista como os de qualquer pessoa da equipe, no nome de quem está logado aqui.</p>
+    <p><b>Publicar, devolver, tirar do site e apagar continuam só com você</b>: a IA não tem como fazer isso. Ela também só funciona com a
+      Press aberta e alguém logado.</p>
+    <p><label class="ia-chave" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="iaLigado" style="width:auto"> <span><b>Ligar o 🤖 IA</b> (fica ligado nas próximas vezes, até você desligar)</span></label></p>
+    <p id="iaSituacao" class="dica"></p>
+    <p><button type="button" id="btnIAExtensao">🧩 Gerar a extensão para o app Claude</button></p>
+    <p class="dica">No app Claude: <b>Configurações › Extensões</b> e arraste o arquivo gerado (fica em Documentos › Clara Press). Depois é só pedir, por exemplo:
+      "escreva um rascunho sobre a festa de São José de 2026 com estas informações…".</p>
+    <div class="botoes"><span class="espaco"></span><button class="pri">Fechar</button></div>
+  </form>
+</dialog>
 <dialog id="dlgSobre" class="sobre">
   <form method="dialog">
     <div class="sobre-topo"><img src="icone.svg" alt=""><div><div class="sobre-nome"><span class="ouro">Clara</span> <span class="press">Press</span></div>

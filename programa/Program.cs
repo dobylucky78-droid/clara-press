@@ -23,6 +23,7 @@ namespace MiguelAngelusPress
         static int Main(string[] args)
         {
             Directory.CreateDirectory(PastaDados);
+            if (args.Length >= 1 && args[0] == "--mcp") return ConectorIA.Repassar();   // (1.1.11) 🤖 o app da IA abre assim
             if (args.Length == 3 && args[0] == "--teste")
             {
                 Sites.Carregar(); Config.Carregar();

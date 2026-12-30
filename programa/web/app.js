@@ -26,6 +26,14 @@ window.chrome.webview.addEventListener('message', ev => {
     m.ok ? p.ok(m.dados) : p.erro(new Error(m.erro));
   } else if (m.tipo === 'andamento') {
     $('#trabalhandoTxt').textContent = m.texto;
+  } else if (m.tipo === 'iaMudou') {
+    // (1.1.11) 🤖 a IA guardou um rascunho: atualiza a lista; o registro aberto (sem mudanças pendentes) é relido
+    carregarLista().then(() => {
+      if (ATUAL && ATUAL.id === m.id) { if (sujo) aviso('🤖 A IA mudou este registro. Salve com cuidado (ou reabra para ver a versão dela).', true); else abrir(m.id); }
+      else aviso('🤖 A IA guardou um rascunho: ' + (LISTA.find(r => r.id === m.id)?.titulo || m.id));
+    });
+  } else if (m.tipo === 'iaMostrar') {
+    if (sujo) aviso('🤖 A IA pediu para mostrar um registro, mas há mudanças não salvas aqui.', true); else abrir(m.id);
   }
 });
 
@@ -500,6 +508,20 @@ $('#btnBuscarVersao').addEventListener('click', async () => {
   } catch (e) { aviso('Não deu para procurar agora (sem internet?): ' + e.message, true); }
 });
 $('#btnAtualizarDepois').addEventListener('click', () => { $('#faixaAtualizar').hidden = true; });
+// (1.1.11) 🤖 IA: ler registros e escrever rascunhos (publicar fica com a pessoa)
+function desenharIA(ligado) {
+  $('#iaLigado').checked = !!ligado; $('#btnIA').classList.toggle('pri', !!ligado);
+  $('#iaSituacao').textContent = ligado ? '🟢 Ligado: a IA já pode ler os registros e escrever rascunhos enquanto a Press estiver aberta.' : '⚪ Desligado: nenhuma IA consegue falar com a Press.';
+}
+pedir('iaEstado').then(r => desenharIA(r.ligado)).catch(() => { });
+$('#btnIA').addEventListener('click', async () => { try { desenharIA((await pedir('iaEstado')).ligado); } catch { } $('#dIA').showModal(); });
+$('#iaLigado').addEventListener('change', async e => {
+  try { desenharIA((await pedir('iaLigar', { ligado: e.target.checked })).ligado); }
+  catch (er) { aviso('Não deu para mudar o 🤖 IA: ' + er.message, true); desenharIA(!e.target.checked); }
+});
+$('#btnIAExtensao').addEventListener('click', async () => {
+  try { const arq = await pedir('iaExtensao'); aviso('🧩 Extensão gerada: ' + arq); } catch (e) { aviso('Não deu para gerar a extensão: ' + e.message, true); }
+});
 $('#btnAtualizar').addEventListener('click', async () => {
   if (!ATUALIZACAO) return;
   try { await trabalhar('Baixando a versão nova…', () => pedir('atualizar', { url: ATUALIZACAO.url })); }
