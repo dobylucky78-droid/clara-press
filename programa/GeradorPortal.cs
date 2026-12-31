@@ -876,7 +876,7 @@ namespace MiguelAngelusPress
                 {
                     c.Append("<table class=\"pt-horarios\"><tbody>");
                     foreach (var g in cel.GroupBy(x => x.Dia).OrderBy(g => g.Key))
-                        c.Append($"<tr><th>{Comunidades.Dias[g.Key]}</th><td>{string.Join("<br>", g.Select(x => $"<b>{HoraTxt(x.Hora)}</b> {H(Comunidades.NomeTipo(x.Tipo))}{(x.Semana != "todas" ? $" <small>({Comunidades.NoMes(x.Semana, x.Dia)})</small>" : "")}"))}</td></tr>");
+                        c.Append($"<tr><th>{Comunidades.NomeDia(g.Key)}</th><td>{string.Join("<br>", g.Select(x => $"<b>{HoraTxt(x.Hora)}</b> {H(Comunidades.NomeTipo(x.Tipo))}{(Comunidades.Complemento(x) is var cx && cx != "" ? $" <small>({cx})</small>" : "")}"))}</td></tr>");
                     c.Append("</tbody></table>");
                 }
                 c.Append("</article>");
@@ -886,7 +886,7 @@ namespace MiguelAngelusPress
             {
                 c.Append("<article class=\"pt-comunidade\"><h2>Outras celebrações</h2><table class=\"pt-horarios\"><tbody>");
                 foreach (var g in semLocal.GroupBy(x => x.Dia).OrderBy(g => g.Key))
-                    c.Append($"<tr><th>{Comunidades.Dias[g.Key]}</th><td>{string.Join("<br>", g.Select(x => $"<b>{HoraTxt(x.Hora)}</b> {H(Comunidades.NomeTipo(x.Tipo))}"))}</td></tr>");
+                    c.Append($"<tr><th>{Comunidades.NomeDia(g.Key)}</th><td>{string.Join("<br>", g.Select(x => $"<b>{HoraTxt(x.Hora)}</b> {H(Comunidades.NomeTipo(x.Tipo))}{(Comunidades.Complemento(x) is var cx && cx != "" ? $" <small>({cx})</small>" : "")}"))}</td></tr>");
                 c.Append("</tbody></table></article>");
             }
             c.Append("</div></div><aside class=\"pt-lateral\">");

@@ -36,10 +36,20 @@ namespace MiguelAngelusPress
             // (23/12/2026) varredura com o programa aberto: confere de minuto em minuto se já é hora (1 min depois de entrar, depois a cada hora)
             relogio.Tick += async (s, e) =>
             {
-                if (Equipe.Logado == null || ocupado) return;
+                if (Equipe.Logado == null || ocupado || tique || varrendo) return;   // (31/12) um minuto lento não empilha outro
+                tique = true;
+                try {
                 if (DateTime.Now >= proximaVarredura) { proximaVarredura = DateTime.Now.AddMinutes(IntervaloVarredura); proximaAoVivo = DateTime.Now.AddMinutes(2); await Varrer(false); }
+                // (31/12/2026) 📨 atualização empurrada: no minuto em que o Mídias, a Secretaria, o Cast ou o Studio mudam algo do site na nuvem
+                else if (VigiaLigado && await VigiaNuvem.Mudou() is string de && Equipe.Logado != null && !ocupado)
+                {
+                    recebidoDe = $"recebido do {de} às {DateTime.Now:HH}h{DateTime.Now:mm}";
+                    proximaAoVivo = DateTime.Now.AddMinutes(2);
+                    try { await Varrer(false); } finally { recebidoDe = null; }
+                }
                 // (23/12/2026) o Ao vivo (Cast) é conferido a cada 2 minutos: missa no ar não pode esperar uma hora
                 else if (DateTime.Now >= proximaAoVivo) { proximaAoVivo = DateTime.Now.AddMinutes(2); await Varrer(false, soAoVivo: true); }
+                } finally { tique = false; }
             };
             relogio.Start();
             FormClosing += (s, e) =>
@@ -54,6 +64,9 @@ namespace MiguelAngelusPress
         DateTime proximaAoVivo = DateTime.MaxValue;
         static readonly int IntervaloVarredura = int.TryParse(Environment.GetEnvironmentVariable("PRESS_VARREDURA_MIN"), out var v) && v > 0 && Repos.ModoLocal ? v : 60;
         DateTime? publicouSozinho;
+        bool tique;
+        string recebidoDe;   // (31/12/2026) 📨 de onde veio o aviso da nuvem (vai para o registro de atualizações)
+        static bool VigiaLigado => Environment.GetEnvironmentVariable("PRESS_SEM_VIGIA") != "1";
 
         // lê o que os outros programas mandaram (as redes, do Clara Mídias; a agenda, da Secretaria) e, se mudou e o site usa,
         // atualiza o site sozinho — só se estiver ligado no wizard e quem estiver logado puder publicar
@@ -101,7 +114,7 @@ namespace MiguelAngelusPress
                     if (s.PublicarSozinho && Equipe.Logado?.PodePublicar == true && !ocupado)
                     {
                         ocupado = true;
-                        try { await Gerador.PublicarSite(manual ? Andamento : null, string.Join(" e ", oQue) + ": atualizado sozinho"); publicouSozinho = DateTime.Now; }
+                        try { await Gerador.PublicarSite(manual ? Andamento : null, string.Join(" e ", oQue) + (recebidoDe != null ? $" ({recebidoDe})" : "") + ": atualizado sozinho", true); publicouSozinho = DateTime.Now; }
                         finally { ocupado = false; }
                     }
                 }
@@ -110,7 +123,7 @@ namespace MiguelAngelusPress
             Enviar(new { tipo = "varredura", info });
             return info;
         }
-        object InfoVarredura() => new { redes = Redes.Info(), agenda = AgendaSite.Info(), aovivo = AoVivo.Info(), infantil = InfantilSite.Info(), tirinhas = TirinhasSite.Info(), pastorais = PastoraisSite.Info(), campanhas = CampanhasSite.Info(), noticias = Noticias.Info(), publicou = publicouSozinho, proxima = proximaVarredura == DateTime.MaxValue ? (DateTime?)null : proximaVarredura };
+        object InfoVarredura() => new { redes = Redes.Info(), agenda = AgendaSite.Info(), aovivo = AoVivo.Info(), infantil = InfantilSite.Info(), tirinhas = TirinhasSite.Info(), pastorais = PastoraisSite.Info(), campanhas = CampanhasSite.Info(), noticias = Noticias.Info(), publicou = publicouSozinho, vigia = new { aviso = VigiaNuvem.UltimoAviso, consulta = VigiaNuvem.UltimaConsulta, erro = VigiaNuvem.UltimoErro }, proxima = proximaVarredura == DateTime.MaxValue ? (DateTime?)null : proximaVarredura };
 
         async Task Iniciar()
         {
@@ -317,7 +330,7 @@ namespace MiguelAngelusPress
                 case "trocarSite":
                     if (Repos.ModoLocal) throw new ErroUsuario("no modo de teste há um site só");
                     if (ocupado) throw new ErroUsuario("espere terminar o envio para o site");
-                    Sites.Escolher(S(m, "id")); MapearPastas(); Redes.Esquecer(); AgendaSite.Esquecer(); AoVivo.Esquecer(); InfantilSite.Esquecer(); TirinhasSite.Esquecer(); PastoraisSite.Esquecer(); CampanhasSite.Esquecer(); Noticias.Esquecer(); return null;
+                    Sites.Escolher(S(m, "id")); MapearPastas(); Redes.Esquecer(); AgendaSite.Esquecer(); AoVivo.Esquecer(); InfantilSite.Esquecer(); TirinhasSite.Esquecer(); PastoraisSite.Esquecer(); CampanhasSite.Esquecer(); Noticias.Esquecer(); VigiaNuvem.Esquecer(); Atualizacoes.Esquecer(); return null;
                 case "novoSite":
                     if (Repos.ModoLocal) throw new ErroUsuario("no modo de teste há um site só");
                     if (ocupado) throw new ErroUsuario("espere terminar o envio para o site");
@@ -373,6 +386,7 @@ namespace MiguelAngelusPress
                     return null;
                 case "sair": Equipe.Logado = null; proximaVarredura = DateTime.MaxValue; return null;
                 case "varredura": return InfoVarredura();
+                case "atualizacoes": PrecisaLogin(); return await Atualizacoes.Ler(m?["forcar"] is JsonValue fz && fz.TryGetValue<bool>(out var fzb) && fzb);   // (31/12/2026) 🕘 registro de atualizações
                 case "varrerAgora":
                     PrecisaLogin();
                     if (ocupado) throw new ErroUsuario("espere terminar o envio para o site");

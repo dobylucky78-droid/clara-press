@@ -32,6 +32,8 @@ window.chrome.webview.addEventListener('message', ev => {
       if (ATUAL && ATUAL.id === m.id) { if (sujo) aviso('🤖 A IA mudou este registro. Salve com cuidado (ou reabra para ver a versão dela).', true); else abrir(m.id); }
       else aviso('🤖 A IA guardou um rascunho: ' + (LISTA.find(r => r.id === m.id)?.titulo || m.id));
     });
+  } else if (m.tipo === 'varredura') {
+    if (typeof mostrarUltimaAtualizacao === 'function' && EST && EST.logado) mostrarUltimaAtualizacao();
   } else if (m.tipo === 'iaMostrar') {
     if (sujo) aviso('🤖 A IA pediu para mostrar um registro, mas há mudanças não salvas aqui.', true); else abrir(m.id);
   }
@@ -133,6 +135,7 @@ async function comecar() {
   if (!SECOES.length) await encherSecoes();
   if (EST.logado.trocarSenha) abrirSenha(true);
   await carregarLista();
+  mostrarUltimaAtualizacao();     // (31/12/2026) 🕘
   if (typeof esDepoisDeEntrar === 'function') await esDepoisDeEntrar();   // (24/12/2026) 🏠 Estúdio do site (estudio.js)
 }
 
@@ -386,7 +389,31 @@ $('#fecharPrevia').addEventListener('click', () => $('#dPrevia').close());
 $('#btnPublicarTudo').addEventListener('click', async () => {
   if (!confirm('Gerar o site de novo e mandar? (só os registros aprovados entram)')) return;
   try { await trabalhar('Atualizando o site…', () => pedir('publicarSite')); aviso('Site atualizado.'); } catch (e) { aviso(e.message, true); }
+  mostrarUltimaAtualizacao(true);
 });
+
+// ------------------------------------------------------------ (31/12/2026) 🕘 registro de atualizações do site
+let HIST = [];
+const quandoCurto = d => { const x = new Date(d); return `${String(x.getDate()).padStart(2, '0')}/${String(x.getMonth() + 1).padStart(2, '0')} às ${String(x.getHours()).padStart(2, '0')}h${String(x.getMinutes()).padStart(2, '0')}`; };
+async function mostrarUltimaAtualizacao(forcar) {
+  try {
+    HIST = await pedir('atualizacoes', { forcar: !!forcar }) || [];
+    const u = HIST[0], b = $('#btnHistorico');
+    $('#ultimaAtualizacao').textContent = u ? quandoCurto(u.quando) : 'nenhuma ainda';
+    b.classList.toggle('ruim', !!(u && !u.ok));
+    b.title = u ? `Última atualização do site: ${quandoCurto(u.quando)} — ${u.oQue}${u.ok ? '' : ' (DEU ERRO: ' + u.erro + ')'}. Clique para ver o registro.` : 'Registro de atualizações do site';
+  } catch { /* sem login ou sem a redação: fica como está */ }
+}
+function desenharHistorico() {
+  const dia = $('#histDia').value, tipo = $('#histTipo').value;
+  const l = HIST.filter(h => (!dia || String(h.quando).startsWith(dia))
+    && (!tipo || (tipo === 'erro' ? !h.ok : tipo === 'auto' ? h.quem === 'automático' : h.quem !== 'automático')));
+  $('#histLista').innerHTML = l.length ? l.map(h => `<div class="hist ${h.ok ? '' : 'ruim'}"><b>${esc(quandoCurto(h.quando))}</b> <span>${esc(h.oQue)}</span>
+    <small class="dica">${esc(h.quem || '—')}${h.ok ? '' : ' · erro: ' + esc(h.erro)}</small></div>`).join('') : '<p class="dica">Nada neste filtro.</p>';
+}
+$('#btnHistorico').addEventListener('click', async () => { await mostrarUltimaAtualizacao(true); $('#histDia').value = ''; $('#histTipo').value = ''; desenharHistorico(); $('#dHistorico').showModal(); });
+$('#histDia').addEventListener('change', desenharHistorico);
+$('#histTipo').addEventListener('change', desenharHistorico);
 
 // ------------------------------------------------------------ janelas: texto, senha, site, equipe
 $$('dialog .fechar').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
@@ -442,6 +469,7 @@ $('#btnSite').addEventListener('click', async () => {
     const s = await pedir('site'); const f = $('#fSite'); SITE_CARREGADO = s;
     if (!$('#selTema').options.length) $('#selTema').innerHTML = (await pedir('temas')).map(x => `<option value="${x.id}">${esc(x.nome)}</option>`).join('');
     for (const k of CAMPOS_SITE) f[k].value = s[k] || '';
+    f.rodapeAtualizado.checked = s.rodapeAtualizado !== false;     // (31/12/2026) 🕘 ligado por padrão
     if (!f.tema.value) f.tema.value = 'livro';
     if (!f.fonteTitulos.value) f.fonteTitulos.value = 'classica';
     $('#corDoTema').checked = !s.corDestaque; $('#corDestaque').value = s.corDestaque || '#8b1e1e'; $('#corDestaque').disabled = !s.corDestaque;
@@ -454,6 +482,7 @@ $('#fSite').addEventListener('submit', async ev => {
   // parte do que foi carregado, para não perder o que o wizard guarda (áreas, blocos, PIX…)
   ev.preventDefault(); const f = ev.target; const site = Object.assign({}, SITE_CARREGADO || {});
   for (const k of CAMPOS_SITE) site[k] = f[k].value;
+  site.rodapeAtualizado = f.rodapeAtualizado.checked;
   site.corDestaque = $('#corDoTema').checked ? '' : $('#corDestaque').value;
   site.logo = LOGOS[1]; site.logo2 = LOGOS[2];
   // (fase 3) a vitrine do Clara Mídias: confere o código e, se mudou, já lê as redes

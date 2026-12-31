@@ -123,6 +123,7 @@ namespace MiguelAngelusPress
         public List<PerfilSite> Perfis { get; set; } = new List<PerfilSite>();
         [System.Text.Json.Serialization.JsonIgnore] public bool Portal => ModeloParoquia && Layout != "blocos";
         [System.Text.Json.Serialization.JsonIgnore] public List<string> FontesNoticias => Noticias ?? global::MiguelAngelusPress.Noticias.Padrao.ToList();
+        public bool RodapeAtualizado { get; set; } = true; // (31/12/2026) 🕘 "Site atualizado em… às…" no rodapé de todas as páginas
         public bool PublicarSozinho { get; set; } = true; // varredura: com postagens novas das redes, o Press atualiza o site sozinho (se quem estiver logado for revisor)
         [System.Text.Json.Serialization.JsonIgnore] public bool ModeloParoquia => Modelo == "paroquia" && TiposSite.Paroquia(this);
         // (30/12/2026) 🧭 tipo do site: paroquia (o de sempre) | pessoal | projeto (TiposSite.cs). "Sobre" = Sobre mim / Sobre o projeto

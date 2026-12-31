@@ -345,6 +345,7 @@ namespace MiguelAngelusPress
   <p class=""miudo"">{(par0 && (!s.ModeloParoquia || doLivro) ? "Versão digital de divulgação histórica. O Livro Tombo oficial é guardado na secretaria paroquial." : "")}{(string.IsNullOrWhiteSpace(s.Contato) ? "" : " Contato: " + H(s.Contato))}</p>
   {(s.ModeloParoquia && s.FundoLiturgico ? "<p class=\"miudo tempo-lit\" hidden></p>" : "")}
   <p class=""miudo"">{(string.IsNullOrWhiteSpace(s.Rodape) ? "" : H(s.Rodape.Trim()) + " · ")}feito com o Clara Press, da série MiguelAngelus.</p>
+  {(s.RodapeAtualizado ? $"<p class=\"miudo atualizado\" data-atualizado hidden></p><script src=\"{raiz}{ArqRodape}\" defer></script>" : "")}
 </footer>
 </body>
 </html>
@@ -1233,20 +1234,37 @@ namespace MiguelAngelusPress
             ? $"<a class=\"live-capa\" href=\"{H(l.Link)}\" target=\"_blank\" rel=\"noopener\" aria-hidden=\"true\" tabindex=\"-1\"><img src=\"https://i.ytimg.com/vi/{l.Id}/hqdefault.jpg\" alt=\"\" loading=\"lazy\" onerror=\"this.parentNode.remove()\"><span class=\"pt-play\">▶</span></a>"
             : "";
         public static string ArqManchetes => Path.Combine(Program.PastaSite, "manchetes-no-ar.txt");
-        public static async Task PublicarSite(Action<string> andamento, string mensagem)
+        // (31/12/2026) automatico = a varredura publicou sozinha (o registro diz "automático" em vez do nome de quem está logado)
+        public static async Task PublicarSite(Action<string> andamento, string mensagem, bool automatico = false)
         {
-            andamento?.Invoke("montando as páginas…");
-            var s = await Entradas.LerSite();
-            var (pub, _) = await Entradas.Todas();
-            var arq = await Gerar(s, pub, MidiaPadrao);
-            andamento?.Invoke("enviando para o site…");
-            var mud = new Dictionary<string, byte[]>(arq);
-            foreach (var k in (await Repos.Site.Listar()).Keys)
-                if (!arq.ContainsKey(k) && k != "LEIA-ME.md" && k != "README.md") mud[k] = null;   // o que saiu do site
-            var mudou = await Repos.Site.Gravar(mud, mensagem, Equipe.Logado?.Nome ?? "Clara Press");
-            // (24/12/2026) as matérias que estão nas Manchetes neste site no ar: quando o dia muda e uma entra ou sai, a varredura atualiza
-            try { File.WriteAllText(ArqManchetes, ChaveManchetes(s)); } catch { }
-            andamento?.Invoke(mudou ? "site atualizado — em cerca de 1 minuto aparece no endereço" : "o site já estava igual");
+            try
+            {
+                andamento?.Invoke("montando as páginas…");
+                var s = await Entradas.LerSite();
+                var (pub, _) = await Entradas.Todas();
+                var arq = await Gerar(s, pub, MidiaPadrao);
+                andamento?.Invoke("enviando para o site…");
+                var mud = new Dictionary<string, byte[]>(arq);
+                var noAr = await Repos.Site.Listar();
+                foreach (var k in noAr.Keys)
+                    if (!arq.ContainsKey(k) && k != "LEIA-ME.md" && k != "README.md" && k != ArqRodape) mud[k] = null;   // o que saiu do site
+                // (31/12/2026) 🕘 "Site atualizado em…" no rodapé: o atualizado.js só muda quando alguma página mudou de verdade
+                // (senão toda varredura viraria uma publicação só por causa da hora)
+                bool algoMudou = mud.Any(m => m.Value == null || !(noAr.TryGetValue(m.Key, out var sha) && sha == Repos.ShaGit(m.Value)));
+                if (s.RodapeAtualizado) { if (algoMudou || !noAr.ContainsKey(ArqRodape)) mud[ArqRodape] = Atualizacoes.ArquivoRodape(DateTime.Now); }
+                else if (noAr.ContainsKey(ArqRodape)) mud[ArqRodape] = null;
+                var mudou = await Repos.Site.Gravar(mud, mensagem, Equipe.Logado?.Nome ?? "Clara Press");
+                // (24/12/2026) as matérias que estão nas Manchetes neste site no ar: quando o dia muda e uma entra ou sai, a varredura atualiza
+                try { File.WriteAllText(ArqManchetes, ChaveManchetes(s)); } catch { }
+                if (mudou) await Atualizacoes.Registrar(mensagem, automatico);
+                andamento?.Invoke(mudou ? "site atualizado — em cerca de 1 minuto aparece no endereço" : "o site já estava igual");
+            }
+            catch (Exception e)
+            {
+                await Atualizacoes.Registrar(mensagem, automatico, e);
+                throw;
+            }
         }
+        public const string ArqRodape = "atualizado.js";
     }
 }

@@ -380,3 +380,13 @@ body.redimensionando iframe { pointer-events: none; }
 .est-perfil.fora { border-color: #c98a00; background: rgba(201, 138, 0, .12); }
 .est-perfil.fora .dica { color: #d9a43a; }
 #perfisLista .hist-item > span:last-child { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+
+/* (31/12/2026) 🕘 registro de atualizações do site */
+.acoes .historico { font-size: .85em; opacity: .85; }
+.acoes .historico.ruim { color: #b3261e; border-color: #b3261e; opacity: 1; }
+.historico-dlg { width: min(720px, 92vw); }
+.historico-dlg .linha { display: flex; gap: 12px; align-items: end; margin: 6px 0 10px; }
+.hist-lista { max-height: 60vh; overflow: auto; }
+.hist { padding: 6px 4px; border-bottom: 1px solid rgba(0,0,0,.08); display: grid; grid-template-columns: 9em 1fr; gap: 2px 10px; }
+.hist small { grid-column: 2; }
+.hist.ruim b, .hist.ruim span { color: #b3261e; }

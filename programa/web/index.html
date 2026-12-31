@@ -87,6 +87,7 @@
     <div class="acoes">
       <button id="btnVerPrevia" title="Ver o site inteiro como está (com o que já foi publicado)">👁 Ver o site</button>
       <button id="btnPublicarTudo" data-papel="revisor" title="Gerar o site de novo e mandar (use depois de mudar os dados do site)">⟳ Atualizar o site</button>
+      <button id="btnHistorico" class="historico" title="Registro de atualizações do site: quando, o quê e quem">🕘 <span id="ultimaAtualizacao">…</span></button>
       <button id="btnBuscarVersao" title="Procurar agora se saiu uma versão nova da Clara Press">⬆ Buscar atualização</button>
       <span class="quem" id="quem"></span>
       <button id="btnIA" title="Deixar uma IA (Claude) ler os registros e escrever rascunhos — publicar continua com você">🤖 IA</button>
@@ -373,6 +374,7 @@
       <div class="linha">
         <label data-so-tipo="paroquia">Congregação que cuida da paróquia <span class="dica">(vazio = não aparece a seção dela; depois de mexer em 📚 Seções, o nome da seção se troca lá)</span><input name="congregacao"></label>
         <label>Frase do rodapé<input name="rodape" data-tt-ph="rodape" placeholder="Mantido pela Pascom da paróquia"></label>
+        <label class="check"><input type="checkbox" name="rodapeAtualizado"> mostrar no rodapé "Site atualizado em 31/12/2026 às 14h32" <span class="dica">(dia e hora da última atualização; só isso)</span></label>
       </div>
       <p class="dica">Para ver como ficou: salve e use <b>👁 Ver o site</b> (a prévia já mostra o tema novo).</p>
     </div>
@@ -583,8 +585,15 @@
   </form>
 </dialog>
 
-<dialog id="dSenha">
-  <h2>Trocar a senha</h2>
+<dialog id="dHistorico" class="historico-dlg">
+  <h2>🕘 Atualizações do site</h2>
+  <p class="dica">Cada vez que o site mudou: quando, o quê e quem fez (“automático” é a atualização sozinha). As vezes em que nada mudou não entram.</p>
+  <div class="linha"><label>Dia <input type="date" id="histDia"></label> <label>Mostrar <select id="histTipo"><option value="">tudo</option><option value="auto">só as automáticas</option><option value="pessoa">só as feitas por alguém</option><option value="erro">só os erros</option></select></label></div>
+  <div id="histLista" class="hist-lista"></div>
+  <div class="botoes"><span class="espaco"></span><button type="button" class="fechar">Fechar</button></div>
+</dialog>
+
+<dialog id="dSenha">  <h2>Trocar a senha</h2>
   <form id="fSenha">
     <p class="dica" id="senhaAviso"></p>
     <label id="senhaAtual">Senha atual<input name="atual" type="password" autocomplete="current-password"></label>

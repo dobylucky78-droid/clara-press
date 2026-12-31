@@ -76,6 +76,37 @@ namespace MiguelAngelusPress
             await Gerador.PublicarSite(null, "sem mudança");
             var depois = File.ReadAllText(Path.Combine(Environment.GetEnvironmentVariable("PRESS_REPO_LOCAL"), "site", "_historico.txt")).Split('\n').Length;
             Ok(antes == depois, "publicar sem mudança não grava nada");
+            // (31/12/2026) 🕘 registro de atualizações + "Site atualizado em…" no rodapé
+            var histAt = await Atualizacoes.Ler();
+            var rod = await Repos.Site.Ler(Gerador.ArqRodape);
+            var idx = System.Text.Encoding.UTF8.GetString(await Repos.Site.Ler("index.html"));
+            Ok(histAt.Count >= 3 && histAt[0].OQue.StartsWith("Publicado: ") && histAt.Any(h => h.OQue.StartsWith("Tirado do site: ")) && histAt.All(h => h.Ok)
+                && !histAt.Any(h => h.OQue == "sem mudança"), "registro de atualizações: publicar e tirar entram; \"já estava igual\" não");
+            Ok(rod != null && System.Text.Encoding.UTF8.GetString(rod).Contains("Site atualizado em") && idx.Contains("data-atualizado") && idx.Contains(Gerador.ArqRodape),
+                "rodapé: \"Site atualizado em…\" pelo atualizado.js");
+            var sAt = await Entradas.LerSite(); sAt.RodapeAtualizado = false; await Entradas.SalvarSite(sAt);
+            await Gerador.PublicarSite(null, "sem o rodapé da hora");
+            Ok(await Repos.Site.Ler(Gerador.ArqRodape) == null && !System.Text.Encoding.UTF8.GetString(await Repos.Site.Ler("index.html")).Contains("data-atualizado")
+                && (await Atualizacoes.Ler())[0].OQue == "sem o rodapé da hora", "rodapé da hora desligado: sai das páginas e o atualizado.js é apagado");
+            sAt = await Entradas.LerSite(); sAt.RodapeAtualizado = true; await Entradas.SalvarSite(sAt);
+
+            // (31/12/2026) 📨 vigia da nuvem: a 1ª consulta só marca o ponto; depois, mudou o arquivo do Cast → "Cast"; sem mudança → nada
+            {
+                var arqVigia = Path.Combine(Path.GetTempPath(), "press-vigia-" + Guid.NewGuid().ToString("N") + ".json");
+                File.WriteAllText(arqVigia, "{}");
+                var antesVigia = Environment.GetEnvironmentVariable("PRESS_AOVIVO_TESTE");
+                Environment.SetEnvironmentVariable("PRESS_AOVIVO_TESTE", arqVigia);
+                try
+                {
+                    VigiaNuvem.Esquecer();
+                    var v1 = await VigiaNuvem.Mudou(); var v2 = await VigiaNuvem.Mudou();
+                    File.SetLastWriteTimeUtc(arqVigia, DateTime.UtcNow.AddMinutes(1));
+                    var v3 = await VigiaNuvem.Mudou(); var v4 = await VigiaNuvem.Mudou();
+                    Ok(v1 == null && v2 == null && v3 == "Cast" && v4 == null && VigiaNuvem.UltimoAviso.StartsWith("Cast às "),
+                        $"vigia da nuvem: avisa só quando muda ({v1 ?? "-"}/{v2 ?? "-"}/{v3 ?? "-"}/{v4 ?? "-"})");
+                }
+                finally { Environment.SetEnvironmentVariable("PRESS_AOVIVO_TESTE", antesVigia); VigiaNuvem.Esquecer(); try { File.Delete(arqVigia); } catch { } }
+            }
 
             var pg = await Gerador.Previa(null);
             Ok(File.Exists(Path.Combine(Gerador.PastaPrevia, pg)), "prévia: " + pg);
@@ -584,6 +615,16 @@ namespace MiguelAngelusPress
                 // (25/12/2026) textos: padroeira/padroeiro, "1ª quinta-feira do mês", horas sem zero, dois dias seguidos
                 Ok(Comunidades.TituloPadroeiro("Nossa Senhora de Fátima") == "Padroeira" && Comunidades.TituloPadroeiro("Santa Luzia") == "Padroeira" && Comunidades.TituloPadroeiro("São Jorge") == "Padroeiro", "padroeira × padroeiro pelo nome");
                 Ok(Comunidades.NoMes("1", 4) == "1ª quinta-feira do mês" && Comunidades.NoMes("ultima", 6) == "último sábado do mês" && Comunidades.NoMes("2", 0) == "2º domingo do mês", "semana do mês no feminino e no masculino");
+                // (31/12/2026) "todo dia X do mês" (MiguelAngelus 1.9.40): diaMes no lugar de dia/semana
+                var hojeM = new DateTime(2027, 1, 5);
+                var comM = Comunidades.Montar(System.Text.Encoding.UTF8.GetBytes("{\"locais\":[{\"id\":\"M\",\"tipo\":\"Matriz\",\"nome\":\"São José\"}],\"regras\":["
+                    + "{\"id\":\"f\",\"diaMes\":13,\"hora\":\"19:30\",\"tipo\":\"Missa\",\"localId\":\"M\",\"ativa\":true},"
+                    + "{\"id\":\"d\",\"dia\":0,\"semana\":\"todas\",\"hora\":\"07:00\",\"tipo\":\"Missa\",\"localId\":\"M\",\"ativa\":true}]}"), hojeM);
+                var mensal = comM.Semana.FirstOrDefault(x => x.DiaMes == 13);
+                Ok(comM.Semana.Count == 2 && mensal != null && mensal.Dia == Comunidades.DiaMensal && comM.Semana.Last() == mensal
+                    && Comunidades.NomeDia(mensal.Dia) == "Todo mês" && Comunidades.Complemento(mensal) == "todo dia 13"
+                    && comM.Proximas.Count(o => o.Hora == "19:30") == 1 && comM.Proximas.Any(o => o.Hora == "19:30" && o.Data == "2027-01-13")
+                    && comM.Proximas.Count(o => o.Hora == "07:00") == 2, "celebração de todo dia 13: linha \"Todo mês\" e só o dia 13 nas próximas");
                 var ev2 = Gerador.QuandoEvento(new EventoSite { Data = "2026-12-24", DataFim = "2026-12-25", Diario = true, Hora = "18:00", HoraFim = "19:30" });
                 var ev9 = Gerador.QuandoEvento(new EventoSite { Data = "2026-12-01", DataFim = "2026-12-09", Diario = true, Hora = "07:30" });
                 Ok(ev2 == "24 e 25 de dezembro · 18h às 19h30" && ev9 == "De 1 a 9 de dezembro, todos os dias · 7h30", "evento de vários dias: " + ev2 + " | " + ev9);                var arqP2 = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(arqP)); arqP2["diasAvisos"] = 60; File.WriteAllText(arqP, arqP2.ToJsonString()); File.SetLastWriteTimeUtc(arqP, DateTime.UtcNow.AddSeconds(new Random().Next(1000, 9999)));

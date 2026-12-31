@@ -31,6 +31,7 @@ namespace MiguelAngelusPress
         public string Tipo { get; set; } = "";
         public int Dia { get; set; }                     // 0 = domingo
         public string Semana { get; set; } = "todas";    // todas | 1..4 | ultima
+        public int DiaMes { get; set; }                  // (31/12/2026) 1–31 = "todo dia X do mês" (aí Dia = Comunidades.DiaMensal)
         public string Hora { get; set; } = "";
     }
     sealed class OcorrenciaSite
@@ -56,6 +57,11 @@ namespace MiguelAngelusPress
         // casamento e batizado ficam de fora (são de famílias, com nomes); "Outro" também (o texto é livre)
         static readonly HashSet<string> Publicos = new HashSet<string> { "Missa", "Crisma", "Primeira Eucaristia", "Adoração", "Celebração da Palavra", "Terço", "Ângelus", "Confissões" };
         public static readonly string[] Dias = { "Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado" };
+        // (31/12/2026) celebração de "todo dia X do mês": vai numa linha própria, "Todo mês", depois do sábado
+        public const int DiaMensal = 8;
+        public static string NomeDia(int d) => d == DiaMensal ? "Todo mês" : Dias[Math.Clamp(d, 0, 6)];
+        // o complemento entre parênteses: "1ª quinta-feira do mês" / "todo dia 13"; "" quando é toda semana
+        public static string Complemento(CelebracaoSite x) => x.Dia == DiaMensal ? $"todo dia {x.DiaMes}" : x.Semana != "todas" ? NoMes(x.Semana, x.Dia) : "";
         static readonly Regex HoraOk = new Regex(@"^\d{2}:\d{2}$"), DataOk = new Regex(@"^\d{4}-\d{2}-\d{2}$");
         static readonly string[] OrdemTipo = { "Matriz", "Santuário", "Capela", "Comunidade", "Outro" };
 
@@ -108,13 +114,19 @@ namespace MiguelAngelusPress
                 if (r?["ativa"]?.GetValueKind() == JsonValueKind.False) continue;
                 var tipo = S(r, "tipo"); var hora = S(r, "hora");
                 if (!Publicos.Contains(tipo) || !HoraOk.IsMatch(hora)) continue;
+                // (31/12/2026) "todo dia X do mês" do MiguelAngelus 1.9.40: diaMes no lugar de dia/semana
+                if (r["dia"] == null && r["diaMes"] is JsonValue dmv && int.TryParse(dmv.ToString(), out var dm) && dm >= 1 && dm <= 31)
+                {
+                    regras.Add((S(r, "id"), new CelebracaoSite { LocalId = Loc(S(r, "localId")), Tipo = tipo, Dia = DiaMensal, DiaMes = dm, Hora = hora }));
+                    continue;
+                }
                 int dia; try { dia = r["dia"]?.GetValueKind() == JsonValueKind.Number ? (int)r["dia"] : int.Parse(S(r, "dia")); } catch { continue; }
                 if (dia < 0 || dia > 6) continue;
                 var sem = r["semana"] is JsonValue sv ? sv.ToString() : "todas"; if (sem == "") sem = "todas";
                 if (!Regex.IsMatch(sem, "^(todas|[1-4]|ultima)$")) sem = "todas";
                 regras.Add((S(r, "id"), new CelebracaoSite { LocalId = Loc(S(r, "localId")), Tipo = tipo, Dia = dia, Semana = sem, Hora = hora }));
             }
-            c.Semana = regras.Select(x => x.c).OrderBy(x => x.Dia == 0 ? 7 : x.Dia).ThenBy(x => x.Hora).ThenBy(x => x.LocalId).ToList();
+            c.Semana = regras.Select(x => x.c).OrderBy(x => x.Dia == 0 ? 7 : x.Dia).ThenBy(x => x.DiaMes).ThenBy(x => x.Hora).ThenBy(x => x.LocalId).ToList();
 
             var exc = v["excecoes"] as JsonObject;
             for (int i = 0; i < 14; i++)
@@ -122,7 +134,7 @@ namespace MiguelAngelusPress
                 var d = hoje.Date.AddDays(i); var iso = d.ToString("yyyy-MM-dd");
                 foreach (var (id, r) in regras)
                 {
-                    if (r.Dia != (int)d.DayOfWeek || !Casa(r.Semana, d)) continue;
+                    if (r.Dia == DiaMensal ? d.Day != r.DiaMes : (r.Dia != (int)d.DayOfWeek || !Casa(r.Semana, d))) continue;
                     var ex = exc?[iso + "|" + id];
                     var hora = HoraOk.IsMatch(S(ex, "hora")) ? S(ex, "hora") : r.Hora;
                     var local = S(ex, "localId") != "" ? Loc(S(ex, "localId")) : r.LocalId;

@@ -28,10 +28,10 @@ namespace MiguelAngelusPress
             var l = cel.ToList(); if (l.Count == 0) return "";
             var sb = new StringBuilder("<table class=\"pt-horarios\"><tbody>");
             foreach (var g in l.GroupBy(x => x.Dia).OrderBy(g => g.Key))
-                sb.Append($"<tr><th>{Comunidades.Dias[g.Key]}</th><td>{string.Join("<br>", g.OrderBy(x => x.Hora).Select(x =>
+                sb.Append($"<tr><th>{Comunidades.NomeDia(g.Key)}</th><td>{string.Join("<br>", g.OrderBy(x => x.Hora).Select(x =>
                     $"<b>{HoraTxt(x.Hora)}</b>{(soMissas ? "" : " " + H(Comunidades.NomeTipo(x.Tipo)))}"
                     + (comLocal && comunidadesAtual.Locais.FirstOrDefault(c => c.Id == x.LocalId) is LocalSite lc ? $" <small>· {H(NomeLocal(lc))}</small>" : "")
-                    + (x.Semana != "todas" ? $" <small>({Comunidades.NoMes(x.Semana, x.Dia)})</small>" : "")))}</td></tr>");
+                    + (Comunidades.Complemento(x) is var cx && cx != "" ? $" <small>({cx})</small>" : "")))}</td></tr>");
             return sb.Append("</tbody></table>").ToString();
         }
 
